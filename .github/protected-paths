@@ -28,8 +28,10 @@
 # docs/product.md, docs/threat-model.md, docs/adr, docs/owner-queue.md,
 # docs/owner, docs/reviews, docs/spec, docs/archive), all of .github/, any
 # build, toolchain or package-manager config, manifests and lock files,
-# licence files, hooks and scripts (tools/), agent and editor config, and
-# every code path outside the regression app's own source.
+# licence files, hooks and scripts (tools/), agent and editor config,
+# test-runner config and build-time Dart code even inside the regression
+# app's source (rule M8), and every code path outside the regression app's
+# own source.
 #
 # ---------------------------------------------------------------------------
 # MATCHING RULES (part of the proposal in E0.1-14). The checker (E0.2) must
@@ -55,11 +57,34 @@
 # M5. Not a symlink target. If any symlink in the new tree points at the
 #     path, or at a directory above it, the path is protected: otherwise a
 #     protected file that is a symlink hands every edit to its safe target.
-# M6. ASCII only. A path with any non-ASCII byte is protected or rejected
-#     (red team 2, N2: look-alike names such as LICЕNSE with a Cyrillic Е).
+#     Resolve each target relative to the folder holding the link, normalise
+#     `.` and `..`, and follow chains of symlinks to the end. A target that
+#     is absolute, leaves the repo, loops, or cannot be resolved counts as
+#     pointing at every path, so the whole change is protected (fail closed)
+#     (flip red team, S4).
+# M6. Printable ASCII only. A path with any non-ASCII byte (red team 2, N2:
+#     look-alike names such as LICЕNSE with a Cyrillic Е) or any control
+#     byte (below 0x20, or 0x7F; flip red team, S4: a newline in a name) is
+#     protected or rejected.
 # M7. Renames off. List changed paths with
-#     `git diff --name-only --no-renames`, so a file moved out of a protected
-#     path shows its old path too (red-team review of E0.1, N2).
+#     `git diff -z --name-only --no-renames`, so a file moved out of a
+#     protected path shows its old path too (red-team review of E0.1, N2),
+#     and split on NUL bytes, never on newlines (flip red team, S4).
+# M8. Test-runner config and build-time code are protected wherever they
+#     sit, even when a safe pattern matches (flip red team, B1 and S1).
+#     M2 forbids ! negation, so this is a rule, not a pattern. A path is
+#     protected if any of these holds:
+#     a. its file name is `flutter_test_config.dart` (flutter test loads it
+#        from the test's folder up to the package root and can skip every
+#        test);
+#     b. any folder in it is named `hook`, `tool`, `bin` or `test_driver`;
+#     c. its file name is `build.yaml`, or it is a .dart file that a
+#        `build.yaml` anywhere in the new tree names (for example a builder
+#        `package:regression/builder.dart`);
+#     d. it sits below a folder, other than the repo root and
+#        apps/regression/, that holds its own pubspec.yaml in the old or
+#        the new tree (a nested package).
+#     Folder and file names here are compared without regard to case (M3).
 # ---------------------------------------------------------------------------
 
 # SAFE LIST (light review). Proposed in owner-queue E0.1-14.
@@ -95,9 +120,12 @@
 # Notes for E0.2 (CI): how CI decides protected or safe.
 #
 # - Algorithm: take the paths from M7 for the commits that land on main (not
-#   only the PR head). For each path apply M6, M4, M5, then M3 and M1/M2
-#   against the safe list above. The change is light review only if EVERY
-#   path passes; one protected path makes the whole change protected. An
+#   only the PR head). For each path apply M6, M4, M5, M8, then M3 and
+#   M1/M2 against the safe list above. Compare each pattern with the whole
+#   path using a full match (Python re.fullmatch, or \A...\Z), never `$`,
+#   which also matches before a final newline (flip red team, S4). The
+#   change is light review only if EVERY path passes; one protected path
+#   makes the whole change protected. An
 #   empty or unreadable safe list means everything is protected (fail
 #   closed). A parse error in this file fails the check.
 # - The safe list is read from the BASE branch (main), never from the PR:
@@ -112,7 +140,22 @@
 #   path; a protected symlink whose target is a safe file; an executable
 #   .dart file; a submodule; a non-ASCII path; a rename from core/ into
 #   apps/regression/lib/; apps/regression/lib/build.yaml (not .dart, so
-#   protected); a nested CLAUDE.md under apps/regression/lib/.
+#   protected); a nested CLAUDE.md under apps/regression/lib/;
+#   apps/regression/test/flutter_test_config.dart,
+#   apps/regression/integration_test/flutter_test_config.dart and
+#   apps/regression/test/sub/flutter_test_config.dart (all protected, M8a);
+#   apps/regression/lib/fixture_pkg/hook/build.dart and
+#   apps/regression/test/fixtures/pkg/tool/gen.dart (protected, M8b);
+#   apps/regression/lib/x/bin/main.dart and
+#   apps/regression/integration_test/test_driver/app.dart (protected, M8b);
+#   a .dart file under apps/regression/lib/ named as a builder by a
+#   build.yaml (protected, M8c); apps/regression/test/fixtures/pkg/a.dart
+#   with apps/regression/test/fixtures/pkg/pubspec.yaml beside it
+#   (protected, M8d); README.md followed by a newline and
+#   apps/regression/lib/a<newline>b.dart (protected, M6); a symlink whose
+#   target uses .., one that chains through a second symlink, an absolute
+#   target and a looping target (M5, the last two protect the whole
+#   change).
 # - CI jobs that run safe-path code (regression app tests) must hold no
 #   release or deploy secrets: light review must not reach a secret.
 # - The commit check is skipped by --no-verify, rebase, cherry-pick,

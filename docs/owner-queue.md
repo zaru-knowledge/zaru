@@ -336,24 +336,69 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 
 - **Date:** 2026-12-09 (from applying E0.1-12, hive card HAG-59)
 - **Stop condition:** 1 (clarification: security property). Your answer to E0.1-12 named the kinds of path that stay light review; it did not name the paths.
-- **Question:** (a) May these paths, and only these, get the light review? Every other path is protected. (b) Who should be the default code owner for every path not named in `.github/CODEOWNERS`?
+- **Card:** hive card HAG-71, "Zaru E0.1-14: approve the light-review list", asked 2026-12-09T19:28:34.235Z. The questions and options below are copied from the card word for word.
+- **Question (a), as the card asked it:**
+
+  > **Approve the light-review list.** With "protected by default", every change gets a second review and red team unless *every* file it touches is on this list:
+  >
+  > 1. Research notes: `docs/research/*.md`
+  > 2. The regression test app`s own Dart code: `apps/regression/lib`, `test`, `integration_test`
+  > 3. READMEs, by exact path (9 files): the root `README.md` and those in `apps/regression`, `circuits`, `core`, `infra`, `redteam`, `sdk/flutter`, `sdk/server`, `services`. Note: READMEs inside code folders can steer agents working there, so a light-reviewed README edit could mislead later work.
+  >
+  > Always protected, even inside those folders: symlinks, executables, odd file names, test-runner config files (the red team showed one can switch off every test) and anything that runs at build time.
+
+- **Options for (a), as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **Approve as is**
+  >
+  > Exactly the list above.
+
+  Option 2:
+
+  > **Also READMEs at any depth**
+  >
+  > Any README.md in any folder is light review.
+
+  Option 3:
+
+  > **Trim it**
+  >
+  > Remove research notes and/or regression tests from the list; say which in your answer.
+
+- **Question (b), as the card asked it:**
+
+  > **Who is the default code owner for everything not owned by you?** CODEOWNERS (GitHub`s list of who must approve changes to which files) gets a first line for every path. Your files (licences, owner queue, ADRs) stay yours. Architecture, product, threat-model, owner and review docs would fall to the default.
+
+- **Options for (b), as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **The Engineering team**
+  >
+  > `@zaru-knowledge/engineering` approves by default.
+
+  Option 2:
+
+  > **Me (tnghieu) by default**
+  >
+  > You approve every change not owned by the team.
+
+  Option 3:
+
+  > **Team by default, and every CLAUDE.md at any depth is mine**
+  >
+  > Today only the root CLAUDE.md is yours; agent instruction files in sub-folders would also need your approval.
+
 - **The proposed safe list, in full** (branch `e0.1-protect-by-default`, `.github/protected-paths`):
-  1. Docs prose that is not a binding or record doc: `/docs/research/*.md` (the four research notes, one folder level only).
+  1. Research notes: `/docs/research/*.md` (one folder level only).
   2. The regression app's own source: `/apps/regression/lib/**/*.dart`, `/apps/regression/test/**/*.dart`, `/apps/regression/integration_test/**/*.dart` (Dart files only).
-  3. READMEs, one by one: `/README.md`, `/apps/regression/README.md`, `/circuits/README.md`, `/core/README.md`, `/infra/README.md`, `/redteam/README.md`, `/sdk/flutter/README.md`, `/sdk/server/README.md`, `/services/README.md`.
-- **Matching rules that come with it** (a path that fails any one is protected): the whole path must match, and a pattern never makes a directory's contents safe; matched without regard to case; regular non-executable files only, so any symlink, executable or submodule is protected; a file that a symlink points at is protected; any non-ASCII path is protected; renames are listed as delete plus add.
+  3. READMEs, one by one: `/README.md`, `/apps/regression/README.md`, `/circuits/README.md`, `/core/README.md`, `/infra/README.md`, `/redteam/README.md`, `/sdk/flutter/README.md`, `/sdk/server/README.md`, `/services/README.md`. Five of them sit at the top of code folders (`core`, `circuits`, `sdk/flutter`, `sdk/server`, `services`) and can steer agents working there.
+- **Matching rules that come with it** (rules M1 to M8; a path that fails any one is protected): the whole path must match, and a pattern never makes a directory's contents safe; matched without regard to case; regular non-executable files only, so any symlink, executable or submodule is protected; a file that a symlink points at is protected, and a symlink that cannot be resolved inside the repo protects the whole change; any path with a non-ASCII or control byte is protected; renames are listed as delete plus add; `flutter_test_config.dart`, anything in a `hook`, `tool`, `bin` or `test_driver` folder, `build.yaml` and any Dart file it names, and anything inside a nested package (a folder with its own `pubspec.yaml`) are protected wherever they sit.
 - **Left protected on purpose:** every binding and record doc (`CLAUDE.md` at any depth, `docs/decisions.md`, `docs/implementation-plan.md`, `docs/architecture.md`, `docs/product.md`, `docs/threat-model.md`, `docs/adr/`, `docs/owner-queue.md`, `docs/owner/`, `docs/reviews/`, `docs/spec/`, `docs/archive/`), all of `.github/`, every build, toolchain and package-manager config, manifest, lock file and licence file, `tools/` (hooks and scripts), agent and editor config, the regression app's platform folders, manifests and build files, a regression-app backend (no layout yet), the READMEs inside `docs/adr/` and `docs/reviews/`, and any README added later until it is listed.
 - **Blocks:** merging branch `e0.1-protect-by-default`, and so the end of E0.1. E0.2 builds the check from this list.
-- **Options for (a):**
-  - A. Approve the list as proposed. Pro: narrow; every new file is protected until someone lists it, so the class of gaps stays closed. Con: adding a README or a new research folder needs a protected edit to this list.
-  - B. Approve it, but make READMEs safe by name at any depth (`README.md` anywhere, except inside the folders above). Pro: new READMEs need no list edit. Con: a README inside a code folder (for example `core/` or `sdk/`) can tell agents how to treat that code and would get the light review.
-  - C. Approve it without some items (say which: for example drop `docs/research/`, whose notes feed your decisions, or the regression app tests, which are the D-025 gate and could be weakened under light review). Pro: even less light review. Con: more heavy reviews.
-  - D. Name other paths. Pro: your list. Con: waits for you.
-- **Options for (b):**
-  - A. The Engineering team (as on the branch). Pro: matches E0.1-1, where code goes to the team; your lines for binding docs, licences, the queue and the ADRs stay last and win. Con: `docs/architecture.md`, `docs/product.md`, `docs/threat-model.md`, `docs/owner/` and `docs/reviews/` get the team, not you.
-  - B. You. Pro: nothing changes without your review unless the team is named. Con: you are asked to review nearly every change.
-  - C. The team, plus your own line for some of the docs in A's con (say which). Pro: the docs ranked high in `CLAUDE.md` stay yours. Con: more owner reviews.
-- **Recommendation:** (a) A: it follows your E0.1-12 words, keeps new files protected and closes the class of gaps. Look hardest at the regression app tests in C. (b) A: it follows E0.1-1, and the heavy review covers those docs anyway.
+- **Recommendation:** (a) option 1, "Approve as is": it follows your E0.1-12 words, keeps new files protected and closes the class of gaps. (b) option 1, "The Engineering team": it follows E0.1-1, and the heavy review covers those docs anyway. The card recommended the same.
 - **Answer:** _open_
 
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names
