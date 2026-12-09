@@ -1,34 +1,101 @@
-# Zaru protected paths (E0.1), copied from CLAUDE.md "Merge policy".
+# Zaru protected paths (E0.1).
 #
 # A change to any path below needs, on top of CI, the regression app and one
 # independent review: the red-team check (E13) and a second independent
 # review. Tasks marked ★ in the plan also need 3 red-team agents and
-# consultant sign-off. Source of truth: CLAUDE.md. Keep both in step.
+# consultant sign-off.
 #
-# Format: one pattern per line, paths from the repo root. Lines starting
-# with # are comments. Each pattern is CLAUDE.md's pattern exactly, with a
-# leading / to anchor it at the repo root: a trailing / appears only where
-# CLAUDE.md writes one. CI enforcement is E0.2.
+# Sources: CLAUDE.md "Merge policy", widened by owner answers E0.1-5 (all of
+# .github/) and E0.1-8 (red-team review of E0.1, hive card HAG-16: build and
+# toolchain config, manifests and lock files, licence files, planning docs,
+# and sdk/**/keys widened to sdk/**/*key*). CLAUDE.md's protected list lags
+# until the owner edits it; until then this file is the longer list, and a
+# path in either list is protected.
+#
+# Format: one pattern per line, gitignore syntax, paths from the repo root.
+# Lines starting with # are comments. A pattern with a leading / is anchored
+# at the repo root; a pattern with no / matches a file or directory of that
+# name at any depth. A trailing / matches a directory and everything in it.
+#
+# MATCHING RULE (owner answer E0.1-8): patterns match WITHOUT REGARD TO CASE.
+# gitignore syntax cannot say this, so the checker must apply it: compare
+# paths and patterns case-insensitively (for git's matcher, run it with
+# core.ignorecase=true). Cargo.lock, cargo.lock and CARGO.LOCK are all
+# protected; so are sdk/x/KeyStore.kt and /CLAUDE.MD. CI enforcement is E0.2.
 
 /core/
 /circuits/
 /services/identity
 /services/vault
 /services/pir
-/sdk/**/keys
+/sdk/**/*key*
 /docs/spec/
 /CLAUDE.md
 /docs/decisions.md
 
 # All of .github/ is protected (owner answer E0.1-5, 2026-12-09). It holds
-# this file, CODEOWNERS and the CI config. CLAUDE.md does not list it yet.
+# this file, CODEOWNERS and the CI config.
 /.github/
+
+# Build and toolchain config at the repo root (owner answer E0.1-8).
+# .cargo/config.toml can swap the registry, linker or rustc wrapper;
+# rust-toolchain(.toml) picks the compiler; .gitattributes can hide a diff
+# (-diff) or run a filter; .gitignore can hide a new file from review.
+/.cargo/
+/rust-toolchain*
+/.gitattributes
+/.gitignore
+
+# Manifests and lock files at any depth (owner answer E0.1-8): they choose
+# which third-party code is built and run.
+# Rust (Cargo)
+Cargo.toml
+Cargo.lock
+# Dart and Flutter (pub)
+pubspec.yaml
+pubspec.lock
+pubspec_overrides.yaml
+# Node (regression backend, server SDK, WASM binding): npm, yarn, pnpm, bun
+package.json
+package-lock.json
+npm-shrinkwrap.json
+yarn.lock
+pnpm-lock.yaml
+bun.lock
+bun.lockb
+# Flutter iOS builds: CocoaPods and Swift Package Manager
+Podfile
+Podfile.lock
+*.podspec
+Package.swift
+Package.resolved
+# Flutter Android builds: Gradle
+build.gradle
+build.gradle.kts
+settings.gradle
+settings.gradle.kts
+gradle.lockfile
+gradle-wrapper.properties
+*.versions.toml
+
+# Every licence file, at any depth (owner answer E0.1-8, D-022). LICENSE*
+# also covers LICENSE.md, LICENSE-APACHE and a REUSE LICENSES/ directory.
+LICENSE*
+
+# Planning and decision records (owner answer E0.1-8).
+/docs/implementation-plan.md
+/docs/owner-queue.md
+/docs/adr/
 
 # "CI and release config" is protected too (CLAUDE.md). CI config under
 # .github/ is covered above; E0.2 adds any CI or release config path outside
 # .github/ when it picks the CI system.
 #
 # Notes for E0.2 (red-team review of E0.1, 2026-12-09):
+# - N1: match without regard to case (owner answer E0.1-8, see MATCHING RULE
+#   above). On a case-insensitive file system (macOS, Windows by default) a
+#   file committed as CARGO.TOML is read as Cargo.toml, so a case-sensitive
+#   check would let it through unreviewed. Test with mixed-case paths.
 # - N2: list changed paths with `git diff --name-only --no-renames`. With
 #   rename detection (-M, git's default) a file moved out of a protected path
 #   shows only its new, unprotected path, so the move escapes the check.
