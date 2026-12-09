@@ -17,7 +17,7 @@ Each entry needs:
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names
 - **Date:** 2026-12-09
 - **Stop condition:** 1 (clarification) and 4 (public, irreversible action).
-- **Question:** Both registries claim a name only by publishing, and both forbid publishing only to reserve a name (https://pub.dev/policy, https://rust-lang.github.io/rfcs/3463-crates-io-policy-update.html). Published versions are permanent. Should we wait for the first real release, publish a minimal genuine version early, or publish placeholders?
+- **Question:** Both registries claim a name only by publishing, and both forbid publishing only to reserve a name (https://pub.dev/policy, https://rust-lang.github.io/rfcs/3463-crates-io-policy-update.html). Publishing is hard to undo: on crates.io a publish "is generally permanent" and the code "cannot be deleted" (https://doc.rust-lang.org/cargo/reference/publishing.html); on pub.dev a package "typically cannot be unpublished or deleted", with exceptions at the moderators' discretion, such as a package published by mistake and reported within 48 hours (https://pub.dev/policy). Should we wait for the first real release, publish a minimal genuine version early, or publish placeholders?
 - **Blocks:** H1 completion for those two handles.
 - **Options:**
   - Wait for E12.3 and E8.10. Pro: within policy, nothing public early. Con: a name could be taken.
@@ -28,7 +28,7 @@ Each entry needs:
 ### H1-2 · Paid plans for Docker Hub and GitHub
 - **Date:** 2026-12-09
 - **Stop condition:** 6 (money).
-- **Question:** A Docker Hub organization needs at least the Team plan ($15 per user per month annual, from 2 seats; https://www.docker.com/pricing/). GitHub rulesets and protected branches on private repos need GitHub Team ($4 per user per month; https://github.com/pricing). Approve both now, GitHub only now, or neither?
+- **Question:** A Docker Hub organization needs at least the Team plan ($15 per user per month annual, $16 monthly; https://www.docker.com/pricing/; a minimum seat count is UNVERIFIED). GitHub rulesets and protected branches on private repos need GitHub Team ($4 per user per month; https://github.com/pricing). Approve both now, GitHub only now, or neither?
 - **Blocks:** the Docker Hub namespace `zaruknowledge` (H1); merge-policy enforcement on the private repo (E0.2).
 - **Options:**
   - Both now. Pro: all handles held in week 1. Con: Docker spend before any image exists.
@@ -62,10 +62,15 @@ Each entry needs:
 ### H4-2 · BSI advises against Classic McEliece in new designs (D-007)
 - **Date:** 2026-12-09
 - **Stop condition:** 3 (binding decision D-007).
-- **Question:** BSI's notes dated 29 Sep 2026 say Classic McEliece "should currently no longer be used in new developments". They also say no practical attack on the recommended parameters is known and that hybrid use keeps the other scheme's security (https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Crypto/Notes_Classic_McEliece.pdf?__blob=publicationFile&v=2). Should D-007 be reviewed?
+- **Question:** BSI's notes dated 29 Sep 2026 say Classic McEliece "should currently no longer be used in new developments". Source: https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Crypto/Notes_Classic_McEliece.pdf?__blob=publicationFile&v=2. The same notes also say (exact quotes):
+  - [Wei26] (https://eprint.iacr.org/2026/1984) states key recovery at "between 2^99 and 2^102 operations" for the parameter sets TR-02102-1 recommends, below "the security level of at least 120 bits recommended in TR-02102"; "the most recent publications in particular have not yet completed a full peer-review process"; "So far, the results do not enable a practical attack".
+  - Hybrid: McEliece combined "with a further key negotiated using a classical scheme" ... "At present, such a hybrid combination with Classic McEliece therefore still provides at least the security of the classical scheme."
+  - "The recommendation on Classic McEliece will be revised in the next version of TR-02102-1 ... expected to be published in early 2027."
+
+  This queue's own reading, not BSI's: D-007 pairs McEliece with ML-KEM-1024, not with a classical scheme, so BSI's hybrid sentence does not cover D-007 directly. Should D-007 be reviewed?
 - **Blocks:** nothing yet. It affects E1.1, E1.2 and E3.3 (QR pairing is designed around McEliece key size) and the E0.9 spec.
 - **Options:**
-  - Keep D-007 unchanged. Pro: hybrid design keeps ML-KEM security even if McEliece weakens. Con: goes against a national agency's current advice.
+  - Keep D-007 unchanged. Pro: D-007's combiner is designed so that "both must break" (D-007 rationale); whether that holds for this combiner is for the PQ consultant to confirm, and BSI did not say it. Con: goes against a national agency's current advice; BSI will revise its guidance in early 2027.
   - Ask the H4 PQ consultant for an opinion before E1.1 pins libraries. Pro: expert input before any code depends on it. Con: needs H4 first.
   - Replace or add a second code-based KEM, such as HQC once standardized. Pro: follows BSI's preference. Con: changes a binding decision; HQC standard timing unverified.
 - **Recommendation:** ask the PQ consultant (option 2) before E1.1 pins libraries, then decide under H7.

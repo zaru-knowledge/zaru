@@ -7,8 +7,13 @@ Prepared 2026-12-09 by an agent from public pages (URLs inline). Nobody was cont
 ## Two findings to read first
 
 1. **The German federal cyber-security agency (BSI) now advises against Classic McEliece in new designs.**
-   - Its notes are dated 29 Sep 2026: Classic McEliece "should currently no longer be used in new developments". They prefer ML-KEM, FrodoKEM, or HQC once standardized.
-   - The same notes say no practical attack is known against the recommended parameter sets, the newest papers are not yet peer-reviewed, and hybrid use still gives at least the other scheme's security.
+   **What BSI wrote** (notes dated 29 Sep 2026; quotes are exact):
+   - Classic McEliece "should currently no longer be used in new developments or when planning new cryptographic applications". For key agreement it advises "FrodoKEM, ML-KEM or HQC (once the corresponding standard has been published)".
+   - Among the recent papers it lists, [Wei26] (https://eprint.iacr.org/2026/1984) claims key recovery at "between 2^99 and 2^102 operations" for the parameter sets TR-02102-1 recommends. BSI's own target is "the security level of at least 120 bits recommended in TR-02102". BSI adds that "the most recent publications in particular have not yet completed a full peer-review process", and that "So far, the results do not enable a practical attack on Classic McEliece with the parameter sets recommended in TR-02102-1".
+   - On hybrids, BSI describes McEliece combined "with a further key negotiated using a classical scheme" and says: "At present, such a hybrid combination with Classic McEliece therefore still provides at least the security of the classical scheme."
+   - "The recommendation on Classic McEliece will be revised in the next version of TR-02102-1 ... This version is expected to be published in early 2027."
+
+   **This pack's own reading (not BSI's words):** D-007 pairs McEliece with ML-KEM-1024, a post-quantum scheme, not with a classical one, so BSI's hybrid sentence does not speak to D-007 directly. Whether the D-007 combiner keeps ML-KEM-1024's security if McEliece falls is a question for the PQ consultant, not something BSI stated.
    - Sources: https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Crypto/Notes_Classic_McEliece.pdf?__blob=publicationFile&v=2 and a secondary summary listing the cited papers: https://postquantum.com/security-pqc/classic-mceliece-key-recovery-bsi/
    - This bears on **D-007**, the hybrid ML-KEM-1024 plus Classic McEliece key exchange. Changing D-007 is yours alone (stop condition 3). Raised as **H4-2**; this pack takes no position.
 2. **Conjectures behind some STARK parameter choices have been disproved.**
@@ -16,7 +21,7 @@ Prepared 2026-12-09 by an agent from public pages (URLs inline). Nobody was cont
      - https://eprint.iacr.org/2025/2046
      - https://eprint.iacr.org/2026/782
      - https://eprint.iacr.org/2026/2424
-   - Deployed FRI parameters were shown to be 21–63 bits below their conjectured security: https://eprint.iacr.org/2024/1161
+   - For the deployed parameters studied, in all but one set the *provable* security of non-interactive FRI is "anywhere between 21- and 63-bits less secure than the conjectured security": https://eprint.iacr.org/2024/1161
    - D-006 already requires *proven* soundness of at least 128 bits, so this confirms the decision rather than conflicting with it. It is a first question for the ZK consultant.
 
 ## Shortlist A · ZK / STARK specialists
@@ -36,7 +41,7 @@ Prepared 2026-12-09 by an agent from public pages (URLs inline). Nobody was cont
 |---|---|---|
 | **PQShield** | Staff publications on KEMTLS, Signal handshake security and an ML-KEM evaluation for CRYPTREC: https://pqshield.com/publications/bundled-authenticated-key-exchange-a-concrete-treatment-of-signals-handshake-protocol-and-post-quantum-security/ and https://pqshield.com/wp-content/uploads/2026/03/cryptrec-ex-3502-2025.pdf | Yes, UK NCSC-assured consultancy: https://pqshield.com/ncsc-assured-cyber-security-consultancy/ . No page found offering protocol review as a service (unverified) |
 | **Trail of Bits (cryptography team)** | liboqs review (https://github.com/trailofbits/publications/blob/master/reviews/2025-04-quantum-open-safe-liboqs-securityreview.pdf); ML-DSA library review, 2026 (https://github.com/trailofbits/publications/blob/master/reviews/2026-07-thequantumresistantledger-go-qrlliblibrarysecurityreview.pdf); "automated protocol verification" listed as a service | Yes: https://www.trailofbits.com/services/cryptography/ |
-| **Symbolic Software** | Verifpal protocol verifier; ML-KEM/ML-DSA conformance suite (https://github.com/symbolicsoft/crucible); Rust PQ audit work (https://symbolic.software/blog/2026-03-07-cryptographic-hygiene/) | Yes: https://symbolic.software/ . Note: some of this comes from a public dispute with another vendor |
+| **Symbolic Software** | Verifpal protocol verifier; ML-KEM/ML-DSA conformance suite (https://github.com/symbolicsoft/crucible); audit of a Rust post-quantum encryption library (pq-rerand), Nov 2026 (https://symbolic.software/blog/2026-11-30-massa-audit/) | Yes: https://symbolic.software/ . Note (UNVERIFIED: the post it rested on no longer loads): some of this firm's PQ work comes from a public dispute with another vendor |
 | **Quarkslab** | Found HQC implementation bugs, including CVE-2024-54137 (https://blog.quarkslab.com/finding-bugs-in-implementations-of-hqc-the-fifth-post-quantum-standard.html); Signal PQ ratchet analysis | Yes: https://content.quarkslab.com/talk-to-our-experts-blog |
 | **pereq (formerly Cryspen)** | ProVerif/CryptoVerif analysis of PQXDH (https://pereq.eu/blog/pqxdh/) and Signal's PQ ratchet (https://pereq.eu/blog/signal-spqr-verification/) | **Unverified**: the site lists products only. Contact https://pereq.eu/contact/ |
 | Authors of the X-Wing hybrid KEM combiner paper (https://eprint.iacr.org/2024/039) | Paper as linked; directly relevant to the D-007 combiner | **Unverified** |
@@ -53,7 +58,7 @@ Prepared 2026-12-09 by an agent from public pages (URLs inline). Nobody was cont
 > - signatures are SLH-DSA-SHAKE-256s and ML-DSA-87;
 > - all traffic runs over OHTTP with post-quantum HPKE.
 >
-> Engineering is done by AI agents under strict rules; I'm looking to retain independent human experts to review the protocol design. [Your work on <specific paper or audit from the shortlist>] is why I'm writing to you.
+> [Owner choice: whether to tell outsiders who does the engineering. If yes: "Engineering is done by AI agents under strict rules;" If no: leave this out.] I'm looking to retain independent human experts to review the protocol design. [Your work on <specific paper or audit from the shortlist>] is why I'm writing to you.
 >
 > The first deliverable to review is the protocol specification (enrollment, anonymous sign-in, pairing, recovery, revocation), together with design records on seven open problems. After that we'd like ongoing review of high-risk design decisions and of our responses to external audits.
 >
@@ -63,7 +68,7 @@ Prepared 2026-12-09 by an agent from public pages (URLs inline). Nobody was cont
 > - your rates and availability from [month];
 > - any conflicts of interest?
 >
-> I can share our architecture and decision log under NDA or publicly, as you prefer.
+> [Owner choice: whether to offer documents before engagement, and on what terms. Not decided: you have not chosen to share documents before H6/H12 (H6 keeps the repo private), and an NDA is a commitment. Possible lines: "I can share our architecture and decision log under NDA." / "I can share our architecture and decision log once we have agreed terms." / leave this out.]
 >
 > Thanks,
 > [owner]
@@ -89,6 +94,7 @@ Agents will tailor the bracketed parts for each candidate once you pick whom to 
 
 - **Whether a firm may both consult (H4) and audit (H5).** Several firms appear on both lists. The docs require "independent" reviews but don't say whether the same firm can do both. Raised as **H4-1**.
 - **Whether to revisit Classic McEliece in D-007.** A binding decision. Raised as **H4-2**.
+- **What the first message discloses.** Whether to say who does the engineering, and whether to offer documents (with or without an NDA), are yours to choose; they are bracketed in the message.
 
 ## Decision for the owner
 
@@ -96,8 +102,12 @@ Agents will tailor the bracketed parts for each candidate once you pick whom to 
 
 | Option | Pros | Cons |
 |---|---|---|
-| **ZK: zkSecurity. PQ/protocol: PQShield** | Each has the most directly relevant public work: FRI soundness proofs and STARK audits; KEMTLS and Signal handshake analysis. Neither is on the shortlist as a STARK auditor for H5, which helps keep roles separate (H4-1) | PQShield does not explicitly list protocol review as a service; it may decline |
-| ZK: Nethermind. PQ/protocol: Trail of Bits | Large teams; Trail of Bits explicitly offers protocol verification | Trail of Bits is also a strong H5 audit candidate, so using it here may cost you an auditor (H4-1) |
+| **ZK: zkSecurity. PQ/protocol: PQShield** | Each has the most directly relevant public work: FRI soundness proofs and STARK audits; KEMTLS and Signal handshake analysis | PQShield does not explicitly list protocol review as a service; it may decline. zkSecurity is also row 1 of H5 Shortlist A and in the H5 recommendation; if H4-1 is answered "strict separation", retaining it here removes it from the H5 ZK audit |
+| ZK: Nethermind. PQ/protocol: Trail of Bits | Large teams; Trail of Bits explicitly offers protocol verification | Trail of Bits and Nethermind are also on the H5 shortlists, and Trail of Bits is in the H5 recommendation; if H4-1 is answered "strict separation", retaining either here removes it from H5 |
 | Approach two or three per role in parallel and choose on the replies | Fastest path to a signed retainer; compares rates and availability | More messages for you to send and track (H11) |
 
-**Recommendation: approach two per role in parallel**, zkSecurity and Nethermind for ZK, PQShield and Symbolic Software for PQ/protocol, and keep Trail of Bits free for H5. E0.9 can't start until a consultant is in place, so parallel enquiries cut the lead time. These four have public work closest to D-006 and D-007. Final choice once replies come in.
+**Recommendation: approach two per role in parallel**, zkSecurity and Nethermind for ZK, PQShield and Symbolic Software for PQ/protocol. E0.9 can't start until a consultant is in place, so parallel enquiries cut the lead time. These four have public work closest to D-006 and D-007. Final choice once replies come in.
+
+This recommendation does not assume an answer to **H4-1** (may one firm both consult and audit?). Both cases:
+- **If H4-1 allows one firm to do both** (with or without separate teams): no conflict. Any of these four can be retained here and still be booked for H5.
+- **If H4-1 requires strict separation:** every firm retained here drops out of H5. Of these four, zkSecurity (H5 Shortlist A and the H5 ZK recommendation), Nethermind (H5 Shortlist A) and Symbolic Software (H5 Shortlist B) are on H5 lists; PQShield is not. Retaining zkSecurity here leaves Veridise as the only recommended H5 ZK firm (see H5). Answering H4-1 before sending enquiries lets you choose with this in view.

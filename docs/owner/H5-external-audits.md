@@ -15,7 +15,7 @@ Prepared 2026-12-09 by an agent from public pages (URLs inline). Nobody was cont
 | **Veridise** | RISC Zero zkVM recursion circuits, 2024, 96 person-weeks: https://veridise.com/wp-content/uploads/2025/04/VAR-Risc0-241028-Round2-V4.pdf ; more RISC Zero reports: https://veridise.com/audits-archive/company/risc-zero/ | Yes: https://veridise.com/audits-archive/ | https://veridise.com/request-audit/ |
 | **Trail of Bits** | StarkEx diff review, 2025: https://github.com/trailofbits/publications/blob/master/reviews/2025-08-starkware-starkex-diff-review-securityreview.pdf ; Miden library audit described at https://blog.trailofbits.com/2026/09/18/auditing-in-the-age-of-good-enough-ai/ (no report linked) | Yes: https://github.com/trailofbits/publications | https://www.trailofbits.com/contact/ |
 | Nethermind Security | ZK audit page lists zkVM audits: https://www.nethermind.io/zk-audits-and-zero-knowledge-security . No STARK-prover report found | Partly | https://www.nethermind.io/contact-us |
-| Cantina (Spearbit), Zellic | SP1 STARK work referenced (https://osv.dev/vulnerability/GHSA-c873-wfhp-wx5m); reports not retrieved | UNVERIFIED | not checked |
+| Cantina; Zellic | The SP1 STARK-verifier advisory says the code "was audited twice, once as a part of the audit by KALOS and once by Cantina for v1.0.0" (https://osv.dev/vulnerability/GHSA-c873-wfhp-wx5m). Zellic is not named there, and no other source was checked (UNVERIFIED). The Cantina–Spearbit link is also UNVERIFIED. Reports not retrieved | UNVERIFIED | not checked |
 
 ## Shortlist B · Crypto library and protocol audit firms (PQ and Rust evidence)
 
@@ -23,7 +23,7 @@ Prepared 2026-12-09 by an agent from public pages (URLs inline). Nobody was cont
 |---|---|---|---|
 | **Trail of Bits** | liboqs review, published Apr 2025: https://github.com/trailofbits/publications/blob/master/reviews/2025-04-quantum-open-safe-liboqs-securityreview.pdf (confirmed at https://openquantumsafe.org/liboqs/security.html); ML-DSA and XMSS library, 2026: https://github.com/trailofbits/publications/blob/master/reviews/2026-07-thequantumresistantledger-go-qrlliblibrarysecurityreview.pdf ; wrote RustCrypto's SLH-DSA: https://blog.trailofbits.com/2024/08/15/we-wrote-the-code-and-the-code-won/ | Yes | https://www.trailofbits.com/contact/ |
 | **Quarkslab** | HQC implementation bugs incl. CVE-2024-54137: https://blog.quarkslab.com/finding-bugs-in-implementations-of-hqc-the-fifth-post-quantum-standard.html | Blogs; client reports UNVERIFIED | https://content.quarkslab.com/talk-to-our-experts-blog |
-| **Symbolic Software** | ML-KEM/ML-DSA conformance suite: https://github.com/symbolicsoft/crucible ; Rust PQ library findings: https://symbolic.software/blog/2026-03-07-cryptographic-hygiene/ | Yes | https://symbolic.software/ |
+| **Symbolic Software** | ML-KEM/ML-DSA conformance suite: https://github.com/symbolicsoft/crucible ; audit of pq-rerand, a Rust post-quantum encryption library, with two High findings, Nov 2026: https://symbolic.software/blog/2026-11-30-massa-audit/ | Yes | https://symbolic.software/ |
 | **Cure53** | Noble crypto libraries, 2024: https://cure53.de/audit-report_noble-crypto-libs.pdf ; Rust crypto_box, 2022: https://cure53.de/pentest-report_rust-libs_2022.pdf . No PQ-titled report | When the client asks | https://cure53.de/#contact |
 | **X41 D-Sec** | Hash-based XMSS chain review, 2018: https://raw.githubusercontent.com/theQRL/audits/master/X41-theQRL-Review-2018-Final-Report.pdf ; QUIC libraries for OSTIF, 2025: https://www.x41-dsec.de/static/reports/X41-OSTIF-NG-2025-Audit-Report-Public.pdf | Yes: https://www.x41-dsec.de/references/ | https://www.x41-dsec.de/contact/ |
 | NCC Group Cryptography Services | PQ research (https://www.nccgroup.com/research/bat-a-fast-and-small-key-encapsulation-mechanism/); no public ML-KEM/ML-DSA audit report found | Yes: https://research.nccgroup.com/category/public-reports/ | https://www.nccgroup.com/contact-us/ |
@@ -48,7 +48,7 @@ Prepared 2026-12-09 by an agent from public pages (URLs inline). Nobody was cont
 > - whether you publish reports, and your fix-review process;
 > - any conflicts of interest?
 >
-> I can share our architecture and decision log now.
+> [Owner choice: whether to offer documents before booking, and on what terms. Not decided: you have not chosen to share documents before H6/H12 (H6 keeps the repo private), and an NDA is a commitment. Possible lines: "I can share our architecture and decision log under NDA." / "I can share our architecture and decision log once we have agreed terms." / leave this out.]
 >
 > Thanks,
 > [owner]
@@ -86,6 +86,7 @@ The audit window depends on when the dependent tasks finish, so the dates are le
 
 - **Whether audit reports will be published.** D-022 says open source everything, but it doesn't cover audit reports. Firms ask this up front. Raised as **H5-1**.
 - **Whether one firm may both consult and audit.** Raised as **H4-1** (see H4).
+- **Whether the first message offers documents** (with or without an NDA). Yours to choose; bracketed in the message.
 
 ## Decision for the owner
 
@@ -97,4 +98,6 @@ The audit window depends on when the dependent tasks finish, so the dates are le
 | One firm for both areas (Trail of Bits has STARK and PQ evidence) | One contract and one report; simpler | One team's blind spots cover everything; contradicts the plan's "a ZK-circuit firm and a crypto/protocol firm" |
 | Least Authority for ZK and NCC Group for crypto | Long audit histories; Least Authority audited Plonky3, a likely proving-stack candidate (E2.1) | NCC has no public PQ audit report; E2.1 has not chosen a stack yet |
 
-**Recommendation: ask all four now and book one per area.** Lead time is the risk the plan names for H5, so parallel enquiries are the fastest way to a confirmed window. zkSecurity is on both this list and the H4 list. If you retain it as a consultant and H4-1 rules that one firm may not do both, book Veridise for the ZK audit instead.
+**Recommendation: ask all four now and book one per area.** Lead time is the risk the plan names for H5, so parallel enquiries are the fastest way to a confirmed window. This does not assume an answer to **H4-1** (may one firm both consult and audit?). Both cases:
+- **If H4-1 allows one firm to do both** (with or without separate teams): ask all four as above, whatever you choose in H4.
+- **If H4-1 requires strict separation:** leave out any firm you retain under H4. zkSecurity is on the H4 shortlist and in the H4 recommendation; if you retain it there, Veridise is the remaining recommended ZK firm. Trail of Bits is in H4 option 2; if you retain it there, Quarkslab is the remaining recommended crypto/protocol firm. Either way that area loses the two-firm protection described above.

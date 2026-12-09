@@ -43,7 +43,7 @@ Prepared 2026-12-09 by an agent from each registry's official documentation (URL
 
 1. Create an npm user account with 2FA on.
 2. Avatar → **Add an Organization** → name `zaru` → plan **Free** ("Unlimited public packages") → Create. https://docs.npmjs.com/creating-an-organization
-3. The paid plan ($7 per member per month) is only needed for private packages. https://docs.npmjs.com/upgrading-to-a-paid-organization-plan
+3. The paid plan ("seven (7) dollars a month per user") is only needed for private packages. https://docs.npmjs.com/upgrading-to-a-paid-organization-plan
 4. Facts the agents will need later (E12.3 and onwards):
    - Scoped packages publish as **private by default** and need `npm publish --access public`. https://docs.npmjs.com/creating-and-publishing-an-organization-scoped-package
    - Each package can require 2FA and disallow tokens. https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification
@@ -55,10 +55,10 @@ Prepared 2026-12-09 by an agent from each registry's official documentation (URL
 1. Create a Docker ID with 2FA on. 2FA uses an authenticator app and gives **one** recovery code; store it offline. https://docs.docker.com/security/2fa/
 2. Docker Home → **Create new organization** → plan, billing, seats → namespace `zaruknowledge` → **Purchase**. https://docs.docker.com/admin/organization/orgs/
    - The namespace is permanent. https://docs.docker.com/admin/faqs/organization-faqs/
-   - **Creating an organization goes through a paid checkout.** Organizations start at Team: $15 per user per month billed annually, or $16 monthly, from 2 seats. https://www.docker.com/pricing/
+   - **Creating an organization goes through a paid checkout.** Organizations start at Team: $15 per user per month billed annually, or $16 monthly. https://www.docker.com/pricing/ A minimum seat count ("from 2 seats") is not on that page: UNVERIFIED.
 3. Facts on the name and the alternatives:
    - **Hyphens:** the docs say Docker IDs "can only contain letters and numbers". They don't state the rule for org namespaces (UNVERIFIED), but `zaruknowledge` complies either way. https://docs.docker.com/accounts/create-account/
-   - **Enforcing 2FA:** Docker orgs can't enforce 2FA without SSO, and SSO needs Business ($24 per user per month). https://docs.docker.com/security/2fa/ and https://www.docker.com/pricing/
+   - **Enforcing 2FA:** the 2FA page says "Organization and company settings do not include 2FA. To control how members sign in across an organization, use single sign-on." https://docs.docker.com/security/2fa/ The pricing page lists Single Sign-On (SSO) as included only in Business ($24 per user per month). https://www.docker.com/pricing/ Whether SSO can force 2FA is not stated on either page: UNVERIFIED.
    - **Docker-Sponsored Open Source (DSOS):** free benefits for projects with "no pathway to commercialization". https://docs.docker.com/docker-hub/repos/manage/trusted-content/dsos-program/ Zaru Cloud is a managed service (product.md), so eligibility is doubtful. Only Docker can answer that, and asking is outside contact (H11).
 4. The plan is spending, so it is raised as **H1-2**.
 
@@ -74,14 +74,14 @@ Prepared 2026-12-09 by an agent from each registry's official documentation (URL
 
 ### 6. crates.io `zaru`
 
-1. Log in to crates.io with **GitHub** ("currently required") and verify an email address. https://doc.rust-lang.org/cargo/reference/publishing.html
+1. Log in to crates.io with **GitHub** ("required for now") and verify an email address. https://doc.rust-lang.org/cargo/reference/publishing.html
 2. **A name is claimed only by publishing a crate.** Names are first come, first served, and a published version can never be deleted, only yanked. Same source.
 3. crates.io policy forbids content that "exists only to reserve a name for a prolonged period of time". https://rust-lang.github.io/rfcs/3463-crates-io-policy-update.html
 4. The first release needs a manual API token; trusted publishing (GitHub OIDC) can be set up after that. https://blog.rust-lang.org/2025/07/11/crates-io-development-update-2025-07
 
 ## What this pack leaves out (and why)
 
-- **How to hold `zaru` on crates.io and `zaru_flutter` on pub.dev before there is real code.** Both registries forbid publishing only to reserve a name. Any publish is public and permanent (stop condition 4). The docs don't settle it. Raised as **H1-1**.
+- **How to hold `zaru` on crates.io and `zaru_flutter` on pub.dev before there is real code.** Both registries forbid publishing only to reserve a name. Any publish is public and, in practice, permanent (stop condition 4): crates.io code "cannot be deleted"; pub.dev packages "typically cannot be unpublished or deleted", with narrow exceptions (see H1-1). The docs don't settle it. Raised as **H1-1**.
 - **Paid plans** for Docker Hub (needed for any org) and GitHub Team (needed for protected branches on private repos). Spending is stop condition 6. Raised as **H1-2**.
 
 ## Decision for the owner

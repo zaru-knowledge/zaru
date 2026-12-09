@@ -7,7 +7,7 @@ Prepared 2026-12-09 by an agent. **This is not legal advice.** It collects the o
 ## Owner steps
 
 1. **Choose and engage counsel.** The decision is at the end of this file. Engaging counsel is spending (stop condition 6) and outside contact, which only you do (H11).
-2. **Send counsel the cover message** below, with this brief and the public docs: `docs/decisions.md`, `docs/architecture.md`, `docs/product.md`.
+2. **Send counsel the cover message** below, with this brief. [Owner choice: whether to also send `docs/decisions.md`, `docs/architecture.md` and `docs/product.md`, and on what terms. These are not public yet (step 5 keeps the repo private).]
 3. **Answer H6-1** (who publishes and operates Zaru, and from where) before or with the engagement. Most answers below depend on it.
 4. **Relay counsel's answers back.** Agents record them; lasting rules go to `decisions.md` through H7.
 5. **Keep the repo private** until counsel has cleared items 1 and 2. Making it public is H12.
@@ -18,7 +18,7 @@ Prepared 2026-12-09 by an agent. **This is not legal advice.** It collects the o
 >
 > Hello [name],
 >
-> I'm starting an open-source software project called Zaru: anonymous sign-in and end-to-end encrypted storage for app developers, using only post-quantum and hash-based cryptography. It also includes a hosted service that stores only client-encrypted data and is designed to be unable to identify its users. Source code will be published under Apache-2.0 and AGPL-3.0. Packages will go to npm, pub.dev, crates.io and Docker Hub, and mobile apps through the Apple and Google stores. The planned domain is zaruknowledge.com.
+> I'm starting an open-source software project called Zaru: anonymous sign-in and end-to-end encrypted storage for app developers, built on post-quantum and hash-based cryptography. An optional compatibility mode also issues standard ES256 (elliptic-curve) tokens, documented as classical security only. It also includes a hosted service that stores only client-encrypted data and is designed to be unable to identify its users. Source code will be published under Apache-2.0 and AGPL-3.0. Packages will go to npm, pub.dev, crates.io and Docker Hub, and mobile apps through the Apple and Google stores. The planned domain is zaruknowledge.com.
 >
 > Before the repository goes public I need advice on three things:
 > 1. trademark clearance for "Zaru" in the US, EU and Japan, and a filing recommendation;
@@ -150,7 +150,7 @@ Prepared 2026-12-09 by an agent. **This is not legal advice.** It collects the o
 - **Australia TOLA Act:** s.317ZG bars requiring a "systemic weakness". https://www.homeaffairs.gov.au/about-us/our-portfolios/national-security/lawful-access-telecommunications/assistance-and-access-limitations-safeguards
 - **US CALEA:**
   - 47 U.S.C. §1002(b): the requirements do not apply to "information services"; carriers are not responsible for decrypting customer-encrypted traffic unless the carrier provided the encryption and holds the means to decrypt. https://www.govinfo.gov/content/pkg/USCODE-2023-title47/html/USCODE-2023-title47-chap9-subchapI-sec1002.htm
-  - FCC page: https://www.fcc.gov/calea
+  - FCC page: https://www.fcc.gov/calea (UNVERIFIED: returned 403, could not be read)
 
 **Questions for counsel**
 1. Under GDPR, is the operator a controller or processor for:
