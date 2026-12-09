@@ -73,7 +73,23 @@ Tools, versions and the three policies (licence allow-list, `pubspec.lock` and `
 
 ## CI on GitHub
 
-Filled in after the first push (see below).
+Draft pull request [#1](https://github.com/zaru-knowledge/zaru/pull/1). First run, on commit `f0590ab` (event `pull_request`), 2026-12-09:
+
+| Workflow | Job | Result | Time | Runner |
+|---|---|---|---|---|
+| rust | find workspaces | pass | 4 s | ubuntu-24.04 |
+| rust | rust (core): fmt, clippy, test, cargo-deny | pass | 149 s (cold caches, cargo-deny built from source) | ubuntu-24.04 |
+| supply-chain | SBOM and reproducibility (core) | pass | 179 s (cold, cargo-cyclonedx built from source) | ubuntu-24.04 |
+| policy | commits, PR title, SPDX, tool tests, self-grade | pass | 13 s | ubuntu-24.04 |
+| flutter | analyze, test, Android, Web | pass: no Flutter package yet, stopped after the check-out | 6 s | ubuntu-24.04 |
+| flutter | iOS build | skipped (manual only) | 0 | macos-15 |
+| review-gate | grade and label | did not run: `pull_request_target` uses `main`'s workflows | 0 | - |
+
+Billed minutes (each job rounded up to the minute): about 9 Linux minutes, no macOS minutes. Later runs should be shorter: the tool caches skip the two `cargo install` builds.
+
+The self-grade (policy job, informational) and the local run of `tools/protected_paths.py --base ee50556 --head HEAD` both say **protected**: every path is off the safe list, and the five workflows also fail M8(b).
+
+After the first run, an automated security review flagged that a `light` label could survive a re-grade that is cancelled or fails part way (fail-open drift). Fixed in the second commit: the review gate removes any `light` label before grading, labels with `always()`, gives `light` only for a successful grade of exactly `light`, and fails the run on any grade step that did not finish cleanly.
 
 ## Still open
 

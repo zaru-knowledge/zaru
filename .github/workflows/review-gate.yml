@@ -51,6 +51,21 @@ jobs:
       HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
       PR: ${{ github.event.pull_request.number }}
     steps:
+      # Drop any earlier "light" label before grading, so a run that is
+      # cancelled or fails part way never leaves a stale "light" behind.
+      - name: remove an earlier light label
+        if: github.event_name == 'pull_request_target'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
+          if printf '%s\n' "$labels" | grep -qx light; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/light" > /dev/null
+            echo "removed the earlier light label"
+          fi
+
       - name: check out the base branch (trusted code)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,24 +108,28 @@ jobs:
           fi
 
       - name: label the pull request
-        if: github.event_name == 'pull_request_target'
+        # always(): a failed or skipped grade still gets the "protected" label.
+        if: always() && github.event_name == 'pull_request_target'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          GRADE: ${{ steps.grade.outputs.grade }}
+          GRADE: ${{ steps.grade.outcome == 'success' && steps.grade.outputs.grade || 'protected' }}
         run: |
           set -eu
+          # Only a successful grade of exactly "light" gives "light".
           case "$GRADE" in light) other=protected ;; *) GRADE=protected; other=light ;; esac
           gh label create light --repo "$REPO" --color 0e8a16 \
             --description "Light review: every path is on the safe list (.github/protected-paths)" 2>/dev/null || true
           gh label create protected --repo "$REPO" --color b60205 \
             --description "Heavy review: red-team check and second review (.github/protected-paths)" 2>/dev/null || true
           gh pr edit "$PR" --repo "$REPO" --add-label "$GRADE"
-          gh pr edit "$PR" --repo "$REPO" --remove-label "$other" 2>/dev/null || true
+          if gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name' | grep -qx "$other"; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/$other" > /dev/null
+          fi
           echo "labelled $GRADE"
 
       - name: fail on a checker error
-        if: steps.grade.outputs.failed == 'true'
+        if: always() && steps.grade.outputs.failed != 'false'
         run: |
           echo "::error::the protected-path check could not grade this change; it is treated as protected"
           exit 1
