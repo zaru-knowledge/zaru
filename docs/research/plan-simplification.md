@@ -20,7 +20,7 @@ Owner answers this review applies (word for word, from the cards):
 |---|---|---|
 | HAG-68 | "No elliptic-curve signatures in Zaru at all. We must be quantum secure." | [ADR-0076](../adr/0076-no-elliptic-curve-signatures-anywhere.md) |
 | HAG-69 (ask 2) | "zero knowledge is important to be to get correct earlier" | [ADR-0077](../adr/0077-zero-knowledge-authorization-early.md) |
-| HAG-51 (ask 2) | "No web release until signed bundles exist; Ask the consultants what more can be done for app delivery" | **Not yet recorded in the repo.** It changes D-032 as approved and needs an ADR (next number 0078) in the next fix pass. The option the owner picked said, as the card showed it: "D-032 changes: web support waits for E12.11. Mobile is unaffected. This moves web out of the first release." |
+| HAG-51 (ask 2) | "No web release until signed bundles exist; Ask the consultants what more can be done for app delivery" | [ADR-0078](../adr/0078-no-web-release-until-signed-bundles.md), with the question and both chosen options word for word. It changes D-032 as approved; D-031 stays; the app-delivery question is on the [H4 consultant list](../owner/H4-crypto-consultants.md). |
 | HAG-61 | "E10.5 owns the check and how each SDK build runs it" | [ADR-0070](../adr/0070-e10-5-owns-the-sdk-build-check.md) |
 | HAG-62 | "Whichever answer has the best strong security and allows the end-user developer to decide." | [ADR-0072](../adr/0072-hash-output-lengths-best-security-developer-choice.md) |
 | HAG-49 (ask 2) | "Determine the best solution such that the developer can determine what their definition of delete. Zaru as a system as a whole can attempt to securely delete at various levels." | [ADR-0071](../adr/0071-delete-levels-chosen-by-the-developer.md) |
@@ -39,11 +39,11 @@ Terms used here:
 ## 1. Summary
 
 - **Compatibility mode leaves the MVP.** With no ES256 (HAG-68) it cannot exist as D-012 defines it. Its tasks (E5.2, E5.4) are deferred, not deleted, until the owner words D-012. E5.5 merges into E15.2. Strict mode is the one sign-in mode in the MVP.
-- **ZK authorization moves into the MVP (M3)** as three new tasks (E2.7 ★, E5.8 ★, E8.12) and replaces E16.1. It adds roughly 8 to 12 agent-weeks of build, one more circuit and one issuer protocol to the audit, and three more red-team briefs. The reading fits **if** E0.9 can use a hash-based attribute tree rather than verifying a signature inside the circuit (section 4).
-- **Web releases only once signed bundles exist** (HAG-51). Web development and the regression app on web continue; the web release moves to M4 with E12.11, as the chosen option said. D-016 must be reworded by the owner.
+- **ZK authorization moves into the MVP (M3)** as three new tasks (E2.7 ★, E5.8 ★, E8.12 ★) and replaces E16.1. M3 placement is the agent reading of ADR-0077, pending the owner's confirmation on hive card HAG-70 (last question). It adds, as an estimate, 8 to 12 agent-weeks for the three new tasks (15 to 22 in all with design, formal model and red team), one more circuit and one issuer protocol to the audit, and three more red-team briefs. The reading fits **if** E0.9 can use a hash-based attribute tree rather than verifying a signature inside the circuit (section 4).
+- **Web releases only once signed bundles exist** (HAG-51, [ADR-0078](../adr/0078-no-web-release-until-signed-bundles.md)). Web development and the regression app on web continue; the web release moves to M4 with E12.11, as the chosen option said. D-016 must be reworded by the owner.
 - **E10.5 moves into the MVP (M3).** The owner made the build check required (D-031, approved) and gave it to E10.5; the MVP publishes the SDK (E8.10), so the check has to exist by then.
 - **One default per function, behind an algorithm id** (section 3). E1.5 becomes the registry. The two KEM families stay together because the mix *is* the protection (D-007).
-- **One signature scheme is possible**: SLH-DSA-SHAKE-256s alone, once compatibility mode is gone (section 5). It is a D-008 change and is tied to H2-1 (no managed KMS holds SLH-DSA-SHAKE-256s). Owner question.
+- **One signature scheme is possible**: SLH-DSA-SHAKE-256s alone, once compatibility mode is gone (section 5). It is a D-008 change and is tied to H2-1 (no managed KMS holds SLH-DSA-SHAKE-256s). It is gated on the strict channel authenticating the backend by KEM decapsulation (ADR-0074, research). Owner question.
 - **PIR stays in the MVP.** A read without PIR would tell Zaru which records each anonymous user reads, link a user's records to one another, and, for the Merkle-path fetch, which device signs in (section 6). Deferring it would lower D-002 and D-013; this review does not recommend it.
 
 ## 2. Per epic: keep, merge, defer or cut
@@ -60,11 +60,11 @@ Terms used here:
 | E5 Anonymous identity service | **Merge and defer** | E5.2 (compat sign-in) and E5.4 (OIDC provider) deferred until the owner words D-012. E5.5 merged into E15.2. E5.6 loses mode and redirect URIs; its API keys wait for the E0.9 meter design. New E5.8 ★ attribute issuance. E5.7 stays post-MVP | No ES256 (ADR-0076). In strict mode the backend stores the nullifier, so Zaru needs no sign-in endpoint. KMS work was split across two tasks |
 | E6 Private vault | **Keep** | No change. Deletion levels (ADR-0071) wait for E0.9. E6.5 stays post-MVP | Data CRUD is a core promise |
 | E7 Recovery | **Keep** | E7.3 and E7.4 stay post-MVP | D-015 |
-| E8 Flutter SDK | **Keep, trim** | E8.3 and E8.5 drop compat mode and `oidcToken()`. New E8.12 attribute proof API. E8.11 stays post-MVP | One mode; ZK authorization needs an API |
-| E9 Developer platform | **Keep** | E9.2 no longer waits on E5.4. E9.4 stays at M4 | — |
+| E8 Flutter SDK | **Keep, trim** | E8.3 and E8.5 drop compat mode and `oidcToken()`. New E8.12 ★ attribute proof API. E8.11 stays post-MVP | One mode; ZK authorization needs an API |
+| E9 Developer platform | **Keep** | E9.2 no longer waits on E5.4. E9.4 stays at M4; which algorithm and policy choices it offers waits for Q6 | — |
 | E10 Security assurance | **Keep, reorder** | E10.5 moves to M3 and owns the build check (ADR-0070). E10.1 and E10.2 cover attribute proofs | D-031 is required; the MVP publishes the SDK |
 | E11 PIR | **Keep** | One PIR scheme by default, chosen by E11.1; whole-shard download costed as an option (section 6). E11.3 stays post-MVP | D-013; see the leak analysis |
-| E12 Multi-framework and server SDKs | **Keep** | E12.3 verifies attribute proofs too and is now the only way to verify a sign-in. E12.4 waits on E5.3, not E5.4. E12.6 to E12.10 stay at M5. E12.11 gates the web release | Strict is the only mode, so the server SDKs are mandatory |
+| E12 Multi-framework and server SDKs | **Keep** | E12.3 ★ is now the only way to verify a sign-in, enforces single-use challenges, and verifies attribute proofs once E2.7 lands. E12.4 waits on E5.3, not E5.4, and on E12.11 (web). E12.6 to E12.10 stay at M5. E12.11 gates the web release | Strict is the only mode, so the server SDKs are mandatory |
 | E13 Red team | **Keep** | E13.3 and E13.5 cover the attribute circuit and issuance; "compat-token boundaries" removed | D-024 |
 | E14 Network privacy | **Keep** | No change | D-014 |
 | E15 Multi-cloud operations | **Merge** | E15.2 absorbs E5.5 (key custody and rotation runbook) and becomes an M2 gate | Production signing keys are needed before M2 (H13); no gate held E15.2 before |
@@ -101,7 +101,7 @@ Where the developer may choose, the choice is among options that all meet the fl
 
 ## 4. ZK authorization in the MVP (M3): design shape, size, audit cost, and whether the reading fits
 
-The orchestrator's reading (HAG-67, ADR-0077): ZK authorization is designed in E0.9 and built inside the MVP (M3), beside the sign-in circuit in E2; the MVP line stays at M3.
+The orchestrator's reading (HAG-67, ADR-0077): ZK authorization is designed in E0.9 and built inside the MVP (M3), beside the sign-in circuit in E2; the MVP line stays at M3. This is an agent reading, not an owner answer: the owner is asked to confirm it on hive card HAG-70 (last question, open). Until then the plan's M3 placement rests on that reading.
 
 ### 4.1 Design shape (for E0.9 and the consultants, not decided here)
 
@@ -113,6 +113,8 @@ Banned options: BBS+ and CL-style anonymous credentials rest on pairings or numb
 Two forms the API must keep apart, because their value differs:
 - **Bound to the user ID (`P`).** The app learns "user `P` has role X". The app already knows `P` (D-003(2)), so the app-decides pattern (keep roles in the backend against `P`) gives the same result with no new cryptography.
 - **Not bound to `P`.** The app learns "some user with role X did this" and not which one. This is what only ZK authorization can give (for example anonymous moderation, voting, or an age check that does not reveal the account).
+
+If the issuer is also the verifier (the app's own backend), the unbound form can be undone by that same party unless E0.9 forbids it (red team of plan review 1): many roots or tiny trees narrow the user down (as F-10); an attribute value given to one or a few users names them; a stable per-verifier nullifier with a verifier-chosen challenge links one user's proofs (as F-09); and a proof sent in the session where the user is signed in as `P` is linked by connection or timing. E0.9 part 4 must therefore set: log-published, rate-limited issuer roots; a minimum anonymity set per attribute value; challenge and nullifier rules; leaf binding to the enrolled account (as F-08); and a transport that does not tie the proof to the signed-in session.
 
 ### 4.2 Tasks and size
 
@@ -131,13 +133,13 @@ S is up to 1 week, M 2–3 weeks, L 4 weeks or more, for one agent-assisted engi
 
 **Audit (E10.2).** One more circuit and one more issuer protocol, beside the membership, revocation and rate-limit circuits. As an estimate, about a quarter to a third more circuit-audit scope; the money figure comes from the audit firms' quotes (H5), which this review cannot give. The booking (H5) should say now that this scope is coming.
 
-**Schedule.** E2.7 starts after E2.2 and runs beside E2.3, E2.4 and E2.6. The longest chain to M3 still runs through E2.6, E5.1, E5.3, E8.4 and E8.7, so on paper the critical path does not lengthen. The real pressure is on E0.9 (critical path, consultants) and on the audit, which now also waits for E2.7.
+**Schedule.** E2.7 follows E2.3 (the plan makes it depend on E2.2, E2.3 and E0.9). The audit (E10.2) now waits on E2.7 and E5.8, so it waits on the chain E2.2 → E2.3 (M) → E2.7 (L) → E5.8 (M), which is likely longer than the SDK chain E2.2 → E2.6 → E8.4 → E8.7. As an estimate, M3 may slip by that difference. The pressure is also on E0.9 (critical path, consultants).
 
 ### 4.3 Does the reading fit?
 
 **It fits, with three conditions.** Said plainly:
 1. E0.9 must be able to use shape A (no signature inside the circuit). If only shape B works, the extra proving cost may break the 60-second budget (D-026) on mid-range phones, and M3 slips by the length of the extra work.
-2. The MVP's issuer should be the app's own backend. Third-party issuers (an attribute issued by one party and shown to another app) add cross-app unlinkability and revocation questions that E0.9 would also have to settle; that is Q4.
+2. Who issues attributes in the MVP is the owner's answer to Q4 (open). This review recommends the app's own backend, with the linking cost in section 4.1. Third-party issuers (an attribute issued by one party and shown to another app) add cross-app unlinkability and revocation questions that E0.9 would also have to settle.
 3. `product.md` lists "Zaru Policy (post-MVP)" and the plan's out-of-scope list named "ZK attribute policies". This branch edits the plan; `product.md` is outside this review and needs its own edit.
 
 ## 5. ML-DSA-87 now that ES256 is gone: is one signature scheme possible?
@@ -157,7 +159,7 @@ Where the docs use or would use ML-DSA-87 today:
 
 Sizes from FIPS 204 and FIPS 205: ML-DSA-87 signature 4,627 bytes, public key 2,592 bytes; SLH-DSA-SHAKE-256s signature 29,792 bytes, public key 64 bytes.
 
-**Answer: yes, one signature scheme (SLH-DSA-SHAKE-256s) is possible**, if: (a) the strict-mode channel authenticates the backend with its certified KEM key, not a per-handshake signature; (b) log heads are signed no faster than SLH-DSA-256s signing allows (E1.1 measures; batching heads is the fallback); (c) H2-1 is answered with a custody that holds SLH-DSA keys. Gains: one less primitive to wrap, test and audit (half of E1.3, part of E13.2), and no signature that rests on lattices; every signature rests on hashes only. Cost: D-008 changes; ML-DSA-87 stays a registered algorithm id that is not built. This raises the security floor rather than lowering it, but it is a `decisions.md` change, so it is Q2.
+**Answer: yes, one signature scheme (SLH-DSA-SHAKE-256s) is possible**, if: (a) the strict-mode channel authenticates the backend by decapsulating with its certified KEM key, not a per-handshake signature. This is a **gate on applying Q2, not an assumption**: it is still a research candidate under ADR-0074, so Q2 is not applied until that research settles it, and E10.1 must prove implicit authentication, resistance to key-compromise impersonation and forward secrecy for that channel; (b) log heads are signed no faster than SLH-DSA-256s signing allows (E1.1 measures; batching heads is the fallback); (c) H2-1 is answered with a custody that holds SLH-DSA keys. Gains: one less primitive to wrap, test and audit (half of E1.3, part of E13.2), and no signature that rests on lattices; every signature rests on hashes only. Cost: D-008 changes; ML-DSA-87 stays a registered algorithm id that is not built. This raises the security floor rather than lowering it, but it is a `decisions.md` change, so it is Q2.
 
 ## 6. What a private read without PIR would leak (before any word on deferring PIR)
 
@@ -182,10 +184,10 @@ All edits are in `docs/implementation-plan.md`. "Owner basis" is the answer or r
 
 | # | Edit | Owner basis | Rows touched | Still needs the owner |
 |---|---|---|---|---|
-| P1 | Compatibility mode out of the MVP: definition of done; M1 and M2 text; E0.9 "(strict and compat)"; E5.2 and E5.4 deferred (rows kept); E5.6 loses mode and redirect URIs; E8.3 and E8.5 strict only, `oidcToken()` removed; E8.1 "tokens" becomes "attribute proofs"; E9.1 and E9.4 lose "modes"; E13.5 "compat-token boundaries" removed; dependencies on E5.2 and E5.4 moved (E8.4, E9.2, E12.4, E13.4, E13.5, E5.6); critical path through E5.3; key risk "Compat mode mistaken for full security" retired; out-of-scope list | HAG-68 (ADR-0076: "No task may build or pin an ES256 signer") | D-003(1), D-008 ("such as tokens"), D-012, D-017 (server SDK becomes mandatory; consistent), D-019 (OIDC key in the log), D-025 ("both modes") | D-012 and D-003(1) wording (Q1); D-025 "both modes" wording |
-| P2 | E5.5 merged into E15.2 (row kept, marked merged); E15.2 deliverable gains key custody per H2-1 and the rotation runbook; E15.2 joins the M2 gate | ADR-0076 (E5.5 holds no ES256 key); plan mechanics | D-008, D-020 | H2-1 (open) |
-| P3 | ZK authorization in M3: new E2.7 ★, E5.8 ★, E8.12; E16.1 marked merged; M3 gate and M6 text; definition of done gains a line; E0.9, E2.5, E10.1, E10.2, E12.3, E13.3, E13.5 rows extended; out-of-scope list | HAG-69 ask 2 (ADR-0077, agent reading as stated there) | D-002, D-003(2), D-005, D-006, D-008, D-019 (issuer roots in the log, if E0.9 puts them there), D-023, D-024, D-026, D-030 (approved, not yet in the file) | Q4 (who issues attributes); `product.md` "Zaru Policy (post-MVP)" |
-| P4 | Web behind signed bundles: definition of done (iOS and Android at M3; web released with E12.11 at M4); M1 text; E8.10 publishes for iOS and Android, web support published only after E12.11; M4 text | HAG-51 ask 2 ("No web release until signed bundles exist"; the option said "This moves web out of the first release") | D-016 ("MVP client platforms: iOS, Android, Web"), D-032 (approved; this answer changes it), D-010 | D-016 and D-032 wording (Q3); an ADR to record the HAG-51 second answer |
+| P1 | Compatibility mode out of the MVP: definition of done; M1 and M2 text; E0.9 "(strict and compat)"; E5.2 and E5.4 deferred (rows kept); E5.6 loses mode and redirect URIs; E8.3 and E8.5 strict only, `oidcToken()` removed; E8.1 "tokens" becomes "attribute proofs"; E9.1 and E9.4 lose "modes"; E13.5 "compat-token boundaries" removed; dependencies on E5.2 and E5.4 moved (E8.4, E9.2, E12.4, E13.4, E13.5, E5.6); critical path through E5.3; key risk "Compat mode mistaken for full security" retired; out-of-scope list | HAG-68 (ADR-0076: "No task may build or pin an ES256 signer") | D-003(1), D-008 ("such as tokens"), D-012, D-017 (server SDK becomes mandatory; consistent), D-019 (server keys in the log; the OIDC key is named in `architecture.md`), D-025 ("both modes") | D-012 and D-003(1) wording (Q1); D-025 "both modes" wording |
+| P2 | E5.5 merged into E15.2 (row kept, marked merged); E15.2 deliverable gains key custody per H2-1 and the rotation runbook, and keeps E5.5's criterion: private signing keys never leave the custody boundary (KMS per D-020, or what the H2-1 answer sets), no plaintext export; E15.2 joins the M2 gate | ADR-0076 (E5.5 holds no ES256 key); plan mechanics | D-008, D-020 | H2-1 (open) |
+| P3 | ZK authorization in M3: new E2.7 ★, E5.8 ★, E8.12; E16.1 marked merged; M3 gate and M6 text; definition of done gains a line; E0.9, E2.5, E10.1, E10.2, E12.3, E13.3, E13.5 rows extended; out-of-scope list | HAG-69 ask 2 (ADR-0077, agent reading as stated there; confirmation asked on HAG-70, last question) | D-002, D-003(2), D-005, D-006, D-008, D-019 (issuer roots in the log, if E0.9 puts them there), D-023, D-024, D-026, D-030 (approved, not yet in the file) | Q4 (who issues attributes); M3 placement (HAG-70); `product.md` "Zaru Policy (post-MVP)"; a threat-model issuer entry (docs-sync list, [fix report 2](../reviews/e0.6-threat-model/4-fix-report-2.md)) |
+| P4 | Web behind signed bundles: definition of done (iOS and Android at M3; web released with E12.11 at M4); M1 text; E8.10 publishes for iOS and Android, web support published only after E12.11; M4 text | HAG-51 ask 2 ("No web release until signed bundles exist"; the option said "This moves web out of the first release") | D-016 ("MVP client platforms: iOS, Android, Web"), D-032 (approved; this answer changes it), D-010 | D-016 and D-032 wording (Q3); recorded in ADR-0078 |
 | P5 | E10.5 moves to M3, owns the developer build check and how each SDK build runs it; E8.10 depends on E10.5 | HAG-61 (ADR-0070); D-031 approved on HAG-51 | D-019 (release hashes), D-031 (approved, not yet in the file), D-022 | None. It raises, not lowers, a promise |
 | P6 | E1.5 becomes the algorithm registry (one default per function, an id per function) | Owner's simplicity rule (chat) | D-005 to D-009, D-011, D-013, D-014 (none reworded) | Q6 (developer choices only above the floor) |
 | P7 | E0.9 delivered in four reviewable parts | Plan mechanics | — | None |
@@ -195,14 +197,14 @@ Not edited here (left for the docs-sync pass, fix report 2 items 1–5 and 7–1
 
 ## 8. Questions for the owner
 
-Each can be answered in one reply. The first option is the recommended one.
+Each can be answered in one reply. The first option is the recommended one. The card's wording of Q1 to Q6 is copied into `owner-queue.md` as PLAN-3 to PLAN-8.
 
 **Q1. Compatibility mode: what should D-012 now say?** Without elliptic curves, the standard sign-in token (ES256) cannot exist, so today there is one sign-in mode: strict, where the app's backend checks the proof with the Zaru server SDK and Zaru is not contacted. Rows: D-012, D-003 limit 1, D-008, D-025.
 - **Strict only for now, room left for a later compatibility path that uses only post-quantum signatures (recommended).** The plan keeps E5.2 and E5.4 as deferred rows. Pro: developers who cannot add an SDK may get a path later, still quantum-safe. Con: a later path would bring back D-003 limit 1 (Zaru sees the pseudonym, app and time) for apps that use it; standard OIDC libraries do not accept post-quantum signatures today.
-- **Drop compatibility for good.** Pro: one mode, forever; D-003 limit 1 is deleted. Con: every backend must add a Zaru server SDK.
+- **Drop compatibility for good.** Pro: one mode, forever; D-003 limit 1 is deleted. Con: every backend must always add a Zaru server SDK, with no later path (in the MVP this holds under both options).
 
 **Q2. One signature scheme: SLH-DSA only?** With the token gone, nothing in the docs needs ML-DSA-87 (section 5). Rows: D-008, D-020; tied to H2-1.
-- **SLH-DSA-SHAKE-256s only; ML-DSA-87 kept as a registered id, not built (recommended).** Pro: every signature rests on hashes alone; one primitive less to build, test and audit. Con: signatures are about 30 KB and slow to make; the strict channel must authenticate the backend by its KEM key; key custody depends on the H2-1 answer, since no managed KMS holds SLH-DSA-SHAKE-256s.
+- **SLH-DSA-SHAKE-256s only; ML-DSA-87 kept as a registered id, not built (recommended).** Pro: every signature rests on hashes alone; one primitive less to build, test and audit. Con: signatures are about 30 KB and slow to make; applied only once the strict channel is shown to authenticate the backend by decapsulation with its certified KEM key (gate, section 5; ADR-0074 research); key custody depends on the H2-1 answer, since no managed KMS holds SLH-DSA-SHAKE-256s.
 - **Keep both as D-008 says.** Pro: ML-DSA-87 is in AWS and Google KMS today. Con: a second primitive and a lattice assumption for signatures, with no current use.
 
 **Q3. Web: when does it release?** You chose "No web release until signed bundles exist"; the option said this moves web out of the MVP. D-016 still lists Web as an MVP platform. Rows: D-016, D-032.
@@ -210,7 +212,7 @@ Each can be answered in one reply. The first option is the recommended one.
 - **Pull E12.11 into the MVP, so web releases at M3 with signed bundles.** E10.5 is already moved to M3 for the build check, so the added task is E12.11 (size M). Pro: D-016 stays as written. Con: more MVP work; signed bundles still rest on what browsers support.
 
 **Q4. ZK authorization in the MVP: who may issue attributes?** A user proves a role or fact (for example "moderator", "over 18") without revealing which user they are. Rows: D-002, D-003(2), D-006, D-030.
-- **The app's own backend only, in the MVP; other issuers later (recommended).** Pro: keeps the added size at about 8 to 12 agent-weeks of new tasks and keeps the audit scope to one circuit and one issuer library. Con: a fact proven to one app by another party (for example an age check from a third party) comes after M3.
+- **The app's own backend only, in the MVP; other issuers later (recommended).** Pro: keeps the added size at an estimated 8 to 12 agent-weeks for the new tasks, 15 to 22 in all, plus about a quarter to a third more circuit-audit scope, with one circuit and one issuer library. Con: a fact proven to one app by another party (for example an age check from a third party) comes after M3. Con: issuer and verifier are the same party, so the unbound form protects only if E0.9 enforces log-published, rate-limited issuer roots, a minimum anonymity set per attribute value, nullifier and challenge rules, and a transport that does not link the proof to the signed-in session.
 - **Any issuer from the start.** Pro: the full feature. Con: E0.9 must also settle cross-app unlinkability and revocation across issuers; M3 likely slips.
 
 **Q5. Private reads: may the PIR spike (E11.1) cost a "download the whole shard" option that rests on no lattice assumption?** It gives the same privacy as PIR over a shard, at more bandwidth per read. Row: D-013 says "lattice-based".

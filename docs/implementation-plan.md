@@ -2,7 +2,7 @@
 
 2026-12-08 · Tony Nghieu · v1. It replaces v0 (`docs/archive/`). Decisions are in [decisions.md](decisions.md), design in [architecture.md](architecture.md), product in [product.md](product.md).
 
-**Plan review 1 (2026-12-09).** Edited on the owner's request to simplify the plan while keeping every security promise (card HAG-67). Reasons, the decision rows each change touches, and the open owner questions (Q1 to Q6) are in [research/plan-simplification.md](research/plan-simplification.md). In short: compatibility mode leaves the MVP (ADR-0076); zero-knowledge authorization joins it (ADR-0077); the web releases only with signed bundles (owner answer on HAG-51, to be recorded as an ADR); E10.5 joins M3 (ADR-0070). Where a `decisions.md` row still says otherwise (D-003(1), D-012, D-016, D-025), its new wording is the owner's to approve and the row is listed in that doc.
+**Plan review 1 (2026-12-09).** Edited on the owner's request to simplify the plan while keeping every security promise (card HAG-67). Reasons, the decision rows each change touches, and the open owner questions (Q1 to Q6) are in [research/plan-simplification.md](research/plan-simplification.md). In short: compatibility mode leaves the MVP (ADR-0076); zero-knowledge authorization joins it (agent reading of ADR-0077, pending the owner's confirmation on hive card HAG-70, last question); the web releases only with signed bundles ([ADR-0078](adr/0078-no-web-release-until-signed-bundles.md)); E10.5 joins M3 (ADR-0070). Q1 to Q6 are owner-queue entries PLAN-3 to PLAN-8. Where a `decisions.md` row still says otherwise (D-003(1), D-008, D-012, D-016, D-025, and D-032 as approved), its new wording is the owner's to approve and the row is listed in that doc.
 
 ## Goal and definition of done
 
@@ -10,22 +10,22 @@ The MVP is done when a developer can take an existing Flutter app, add one packa
 
 **Definition of done (milestone M3)**
 
-- [ ] `flutter pub add zaru_flutter` works on iOS and Android. Web is built and tested on the same schedule but released only with signed bundles (E12.11, M4), per the owner's answer on HAG-51
+- [ ] `flutter pub add zaru_flutter` works on iOS and Android. Web is built and tested on the same schedule but released only with signed bundles (E12.11, M4; ADR-0078). Until then web builds carry the lower-assurance statement (ADR-0068)
 - [ ] `ZaruSignInButton` signs a user in with biometric unlock and a background STARK proof; Zaru can't tell which user
 - [ ] Strict mode: a backend verifies sign-in with the Rust or Node server SDK, and Zaru isn't contacted
-- [ ] Zero-knowledge authorization: a backend checks with the server SDK that a user holds a role or attribute, without learning which user (ADR-0077)
+- [ ] Zero-knowledge authorization: a backend checks with the server SDK that a user holds a role or attribute, without learning which user (agent reading of ADR-0077, pending the owner's confirmation on hive card HAG-70)
 - [ ] `Zaru.vault` stores and reads records in three lines; writes are anonymous and rate-limited, reads use PIR
 - [ ] All client traffic goes through OHTTP with post-quantum HPKE
 - [ ] A second device pairs by QR; a printed recovery kit restores the account on a new device and revokes the old ones
 - [ ] `docker run zaruknowledge/emulator` runs the whole stack locally for development and CI
 - [ ] The regression app passes every scenario in CI, in strict mode (the only mode in the MVP, ADR-0076), on iOS, Android and Web
 - [ ] The red-team suite is green: no open break against crypto, ZK soundness, anonymity or protocol
-- [ ] A formal model proves authentication, secrecy and unlinkability for enrollment, sign-in, attribute proofs, pairing and recovery
+- [ ] A formal model proves authentication, secrecy and unlinkability for enrollment, sign-in and the strict-mode channel, attribute proofs, pairing and recovery
 - [ ] A developer's build verifies the SDK files against the release log (D-031 as approved; E10.5, ADR-0070)
 - [ ] External audits of the core, circuits, protocol and services have passed, with all high findings fixed
 - [ ] Three outside testers go from zero to signed-in on a sample app in under 60 minutes
 
-**Out of MVP scope** (tracked below): compatibility mode (E5.2, E5.4; deferred until the owner words D-012, ADR-0076), the web release (E12.11, M4; owner answer on HAG-51), sharing (E6.5), guardians and recovery operators (E7.3, E7.4), ORAM (E11.3), attributes issued by anyone other than the app's own backend (owner question Q4 in the plan review), migration bridges (E5.7, E8.11), the developer console (E9.4), other client SDKs (E12.4+), FIPS mode, and the second cloud (E15.5, required by M4).
+**Out of MVP scope** (tracked below): compatibility mode (E5.2, E5.4; deferred until the owner words D-012, ADR-0076), the web release (E12.11, M4; ADR-0078), sharing (E6.5), guardians and recovery operators (E7.3, E7.4), ORAM (E11.3), attribute issuers beyond those allowed by the owner's answer to Q4 (open; owner-queue PLAN-6), migration bridges (E5.7, E8.11), the developer console (E9.4), other client SDKs (E12.4+), FIPS mode, and the second cloud (E15.5, required by M4).
 
 **Reading the tables.** Each task has an ID such as E5.3. **Depends on** lists tasks that must be finished first. **Size:** S is up to 1 week, M is 2–3 weeks, L is 4 weeks or more, for one agent-assisted engineer. ★ marks a high-risk task: it gets the red-team protocol and consultant review (see "Agent operating model"). 👤 marks a task only the owner can do.
 
@@ -41,7 +41,7 @@ The MVP is done when a developer can take an existing Flutter app, add one packa
 | **M5 · More frameworks** | React Native, Swift, Kotlin, Vue, Angular, Next.js; Python, Go and Java server SDKs; migration bridges | E5.7, E8.11, E12.6, E12.7, E12.8, E12.9, E12.10 |
 | **M6 · Extended privacy** | Sharing, guardians, recovery operators, ORAM (ZK attribute policies moved into M3 as E2.7, E5.8, E8.12) | E6.5, E7.3, E7.4, E11.3 |
 
-**Critical path to M3:** E0.6 → E0.9 → E1.1 → E2.1 → E2.2 → E2.6 → E5.1 → E5.3 → E8.4 → E8.7 → E10.2. The external audit (E10.2) is the longest lead item, so it's booked in week 1 (H5).
+**Critical path to M3** (every arrow is a **Depends on** link): E0.6 → E1.1 → E0.9 → E2.2 → E2.3 → E2.7 → E5.8 → E10.2, with E2.1 beside E0.9 (both follow E1.1 and join at E2.2). The SDK chain E2.2 → E2.6 → E8.4 → E8.7 runs beside it, with E5.1 and E5.3 joining at E8.4. Which chain is longer is an estimate; since the attribute circuit, the audit chain likely is, and M3 may slip. The external audit (E10.2) is the longest lead item, so it's booked in week 1 (H5).
 
 ## Owner tasks (the only human work)
 
@@ -80,7 +80,7 @@ Repositories, pipelines, cloud-neutral scaffolding, the protocol spec, and the s
 | E0.6 | Threat model and ADR log, seeded from `decisions.md` and `architecture.md` | — | `docs/adr/0001…`; threat model including the D-004 attacker | S |
 | E0.7 | Stub services: fake enroll, sign-in, vault and log endpoints. A build flag excludes them from production, and production servers refuse stub requests | E0.5, E8.1 | Stubs the regression app runs against | S |
 | E0.8 | Stub core crate: the frozen API with fake crypto, bound for Dart and WASM | E8.1 | SDK work can start before E1 | S |
-| E0.9 ★ | **Protocol specification:** enrollment, sign-in (strict mode, the only mode, ADR-0076), the strict-mode channel, anonymous writes and deletes, pairing, recovery, revocation, zero-knowledge authorization (ADR-0077); resolves OP-1 to OP-7 | E0.6, E1.1, H4 | Spec in `docs/spec/`, signed off by consultants; input to E10.1 and every E2–E7 task. Delivered in four parts that consultants can review in parallel: (1) enrollment, sign-in, devices, revocation and recovery; (2) vault writes, deletes, quotas and reads; (3) the strict-mode channel and how the client learns the backend's key; (4) zero-knowledge authorization: issuer model, statement, revocation, unlinkability, preferring a design with no signature check inside the circuit | L |
+| E0.9 ★ | **Protocol specification:** enrollment, sign-in (strict mode, the only mode, ADR-0076), the strict-mode channel, anonymous writes and deletes, pairing, recovery, revocation, zero-knowledge authorization (ADR-0077); resolves OP-1 to OP-7 | E0.6, E1.1, H4 | Spec in `docs/spec/`, signed off by consultants; input to E10.1 and every E2–E7 task. Delivered in four parts that consultants can review in parallel: (1) enrollment, sign-in, devices, revocation and recovery; (2) vault writes, deletes, quotas and reads; (3) the strict-mode channel and how the client learns the backend's key; (4) zero-knowledge authorization: issuer model, statement, revocation, unlinkability, preferring a design with no signature check inside the circuit. Part 4 carries the sign-in findings over to attribute trees: the attribute leaf is bound to the enrolled account (as F-08), how the challenge and nullifier scope are formed (as F-09), how often issuer roots are published and which root a client uses (as F-10), and a minimum anonymity set per attribute value | L |
 
 ## E1 — Crypto core (Rust)
 
@@ -141,7 +141,7 @@ The STARK that proves "I'm an enrolled, non-revoked user, and this is my pseudon
 | E5.5 | **Merged into E15.2** (plan review 1): signing-key custody and the rotation runbook now sit with the KMS adapters. With no ES256 key (ADR-0076), what remains to sign is log heads, the policy list, releases and, per E0.9, issuer roots | — | See E15.2 | — |
 | E5.6 | Projects: `app_id` registration and its binding to the app (ADR-0061). API keys only if the E0.9 meter design allows them (ADR-0042, ADR-0068). No mode or redirect URIs: there is one mode | E5.1 | Project config. M1 uses a static stub config | M |
 | E5.7 | Passkey, social and password migration bridges (post-MVP) | E5.1 | Migration paths from product.md | M |
-| E5.8 ★ | Attribute issuance for zero-knowledge authorization (ADR-0077): the issuer keeps its attribute tree, signs and publishes roots, and revokes, per E0.9 part 4. In the MVP the issuer is the app's own backend, through the server SDK, unless the owner answers Q4 of the plan review otherwise | E2.7, E4.1, E12.3 | Issuer library with tests; roots verifiable by clients and server SDKs | M |
+| E5.8 ★ | Attribute issuance for zero-knowledge authorization (ADR-0077, agent reading pending HAG-70): the issuer keeps its attribute tree, signs and publishes roots, and revokes, per E0.9 part 4. Issuer per the owner's answer to Q4 (open; owner-queue PLAN-6) | E2.7, E4.1, E12.3 | Issuer library with tests; roots verifiable by clients and server SDKs | M |
 
 ## E6 — Private vault
 
@@ -172,15 +172,15 @@ The STARK that proves "I'm an enrolled, non-revoked user, and this is my pseudon
 | E8.2a | Package scaffold over the stub core (E0.8): federated plugin for iOS, Android, Web | E8.1, E0.8 | `zaru_flutter` builds on all targets | S |
 | E8.2b | Wire in the real core | E8.2a, E1.7a, E1.7b | Same API, real crypto | M |
 | E8.3 | `Zaru.init()`: project ID, emulator flag (strict mode is the only mode, ADR-0076) | E8.2a | One-line setup | S |
-| E8.4 | Auth API: `signIn()`, `signOut()`, `currentUser`, `authStateChanges`, proving progress | E8.3, E8.2b, E5.3, E2.6, E3.2 | Shaped like `firebase_auth`, on purpose | M |
+| E8.4 | Auth API: `signIn()`, `signOut()`, `currentUser`, `authStateChanges`, proving progress | E8.3, E8.2b, E5.1, E5.3, E2.6, E3.2 | Shaped like `firebase_auth`, on purpose | M |
 | E8.5 | Strict API: `proveFor(challenge)`; http and dio interceptors | E8.4, E5.3 | Backend calls carry proofs automatically | S |
 | E8.6 | Vault API: `collection()`, `put()`, `get()`, `query()`, `watch()` | E8.3, E8.2b, E6.2, E6.3 | Encrypted records in three lines | M |
 | E8.7 | Drop-in widgets: `ZaruSignInButton`, `ZaruSignInScreen`, `ZaruPairDevice`, `ZaruRecoveryKit`, `ZaruSecurityCenter` | E8.4, E3.3, E7.2 | Themeable, Material 3 and Cupertino | L |
 | E8.8 ★ | Biometric and PIN prompts bound to hardware keys, never `local_auth` booleans (D-011) | E8.4, E3.4 | Consistent unlock on each platform | M |
 | E8.9 | Tests: widget tests, integration tests on device farms, fake sealing for CI | E8.7 | 90% coverage of the public API | M |
-| E8.10 | Docs and pub.dev release: quickstart, API reference, integration guide. Released for iOS and Android; web support is published only after E12.11 (owner answer on HAG-51) | E8.9, E9.3, E9.5, E10.5 | Published 1.0.0-beta | S |
+| E8.10 | Docs and pub.dev release: quickstart, API reference, integration guide. Released for iOS and Android; web support is published only after E12.11 (ADR-0078): until then the published package declares no web platform, or its web implementation refuses to start | E8.9, E9.3, E9.5, E10.5 | Published 1.0.0-beta | S |
 | E8.11 | Migration helpers: `ZaruMigration.fromFirebaseAuth()` (post-MVP) | E8.4, E5.7 | Signed-in users move over without re-registering | M |
-| E8.12 | Attribute proof API (ADR-0077): `proveAttribute(policy, challenge)` in Dart, with or without the pseudonym; `verifyAttribute` in the server SDKs (E12.3); regression app scenarios (D-025) | E8.5, E2.7, E5.8 | A backend checks a role or attribute without learning which user | M |
+| E8.12 ★ | Attribute proof API (ADR-0077): `proveAttribute(policy, challenge)` in Dart, with or without the pseudonym; `verifyAttribute` in the server SDKs (E12.3); regression app scenarios (D-025) | E8.5, E2.7, E5.8 | A backend checks a role or attribute without learning which user | M |
 
 ## E9 — Developer platform and regression app
 
@@ -189,7 +189,7 @@ The STARK that proves "I'm an enrolled, non-revoked user, and this is my pseudon
 | E9.1 | **Regression app** (D-025): a dummy Flutter app plus a Node test backend that exercises every public API in strict mode, the only mode in the MVP (ADR-0076). v0 runs against the stubs at M0; it grows with each feature and runs in CI on iOS, Android and Web | E8.2a, E0.7 | `apps/regression/`; CI job required on every PR | M, then continuous |
 | E9.2 | Full emulator: every MVP service, OHTTP relay and gateway, PIR, log, test devices | E0.5, E5.1, E5.6, E6.3, E4.1, E14.2 | `docker run zaruknowledge/emulator` matches production APIs | M |
 | E9.3 | CLI: `zaru init`, `zaru project create`, `zaru log verify` | E5.6 | Signed binaries for macOS, Linux, Windows | M |
-| E9.4 | Developer console: projects, algorithm and policy choices, usage, ciphertext-only request view | E5.6, E6.1 | Web console (M4) | L |
+| E9.4 | Developer console: projects, usage, ciphertext-only request view; which algorithm and policy choices it offers waits for the owner's answer to Q6 (owner-queue PLAN-8) | E5.6, E6.1 | Web console (M4) | L |
 | E9.5 | Docs site at zaruknowledge.com: quickstart, concepts, developer threat model, integration guide | E8.1, H1 | Docs site | M |
 | E9.6 | Usability study: three outside testers, zero to signed-in in under 60 minutes; agents fix every blocker found | E8.10, H8 | Study report with all blockers closed | S |
 
@@ -219,15 +219,15 @@ Every SDK is a thin layer over the Rust core and the shared spec. The conformanc
 |---|---|---|---|---|
 | E12.1 | Public spec repo: wire format, OHTTP API, naming guide, drop-in screen designs | E1.5, E8.1 | Versioned spec every SDK cites | M |
 | E12.2 | Conformance suite: shared vectors plus regression scenarios against the emulator | E12.1, E9.2 | Test kit every SDK must pass | M |
-| E12.3 | Server SDKs for strict mode, the only way to verify a sign-in (ADR-0076): Rust crate and `@zaru/server` (Node, via WASM); attribute verification and issuance hooks for E5.8 and E8.12 | E2.5, E5.3, E1.7b | Published packages; regression backend uses them | M |
-| E12.4 | TypeScript client SDK `@zaru/sdk` | E1.7b, E5.3, E6.3, E12.1, E3.1 | npm package | L |
+| E12.3 ★ | Server SDKs for strict mode, the only way to verify a sign-in (ADR-0076): Rust crate and `@zaru/server` (Node, via WASM); enforces single-use challenges in the E0.9 challenge format (F-09); attribute verification added once E2.7 lands (E8.12), issuance hooks in E5.8 | E2.5, E5.3, E1.7b | Published packages; regression backend uses them | M |
+| E12.4 | TypeScript client SDK `@zaru/sdk` | E1.7b, E5.3, E6.3, E12.1, E3.1, E12.11 | npm package | L |
 | E12.5 | React adapter `@zaru/react` | E12.4 | npm package plus example | M |
 | E12.6 | Next.js helpers `@zaru/nextjs` | E12.5 | npm package | S |
 | E12.7 | Vue and Angular adapters | E12.5 | `@zaru/vue`, `@zaru/angular` | M |
 | E12.8 | React Native SDK | E1.7c, E3.1, E12.4 | `@zaru/react-native` | L |
 | E12.9 | Native Swift and Kotlin SDKs | E1.7c, E3.1, E12.1 | Swift Package and Maven artifact | L |
 | E12.10 | Server SDKs for Python, Go and Java | E12.3 | Published packages | M |
-| E12.11 | Signed web bundle delivery (Flutter web and TypeScript): subresource integrity plus release-log entries. Gates every web release (owner answer on HAG-51) | E10.5, E8.2b | Web clients verifiable like native ones; web support published | M |
+| E12.11 | Signed web bundle delivery (Flutter web and TypeScript): subresource integrity plus release-log entries. Gates every web release (ADR-0078) | E10.5, E8.2b | Web clients verifiable like native ones; web support published | M |
 
 ## E13 — Red team (D-024)
 
@@ -255,7 +255,7 @@ Independent agents try to break what the other agents build. Each ★ task gets 
 | ID | Task | Depends on | Deliverable | Size |
 |---|---|---|---|---|
 | E15.1 | Continuous deployment to cloud A: dev, staging, prod | E0.3, E0.4 | Hosted environments | M |
-| E15.2 | KMS adapter per cloud; ADR confirming ML-DSA-87 and SLH-DSA support per provider. Absorbs E5.5: custody of the production signing keys (log heads, policy list, releases, issuer roots per E0.9) as the owner answers H2-1, and the rotation runbook | E0.3, E1.3 | `zaru::kms` adapters; keys held as the H2-1 answer says; rotation runbook | M |
+| E15.2 | KMS adapter per cloud; ADR confirming ML-DSA-87 and SLH-DSA support per provider. Absorbs E5.5: custody of the production signing keys (log heads, policy list, releases, issuer roots per E0.9) as the owner answers owner-queue entry H2-1, otherwise an ADR, and the rotation runbook | E0.3, E1.3 | `zaru::kms` adapters; private signing keys never leave the custody boundary (KMS per D-020, or what the owner's H2-1 answer sets), with no plaintext export; rotation runbook | M |
 | E15.3 | Observability with no identifiers or IPs; SLOs; alerting; incident runbooks agents can follow | E15.1 | Dashboards and runbooks | M |
 | E15.4 | Backups and disaster recovery for the log, membership tree, nullifier store and ciphertext | E15.1 | Restore drill passed | M |
 | E15.5 | Second cloud, active-active | E15.1, E15.2, H2 | Survives the loss of one cloud | L |
@@ -312,6 +312,6 @@ Standing rules live in `CLAUDE.md`. In brief:
 | Split-view deanonymization before witnesses exist | Two-endpoint cross-check; red-team attack; witnesses at M4 | E4.2, E13.4, E4.3 |
 | No independent relay at beta | Labelled self-run relay until M4; relay contract is an owner task | E14.2, H9 |
 | Audit lead time | Book in week 1 | H5 |
-| ZK authorization grows M3 (ADR-0077) | Design with no signature check inside the circuit; issuer is the app's own backend in the MVP; tell the audit firms the added scope at booking | E0.9, E2.7, H5 |
-| Flutter web loads server-delivered code | No web release until signed bundles exist (owner answer on HAG-51); signed bundles at M4 | E12.11 |
+| ZK authorization grows M3 (agent reading of ADR-0077, pending HAG-70) | Design with no signature check inside the circuit; issuer per the owner's answer to Q4 (open; owner-queue PLAN-6); tell the audit firms the added scope at booking | E0.9, E2.7, H5 |
+| Flutter web loads server-delivered code | No web release until signed bundles exist (ADR-0078); web builds before then carry the lower-assurance statement (ADR-0068); signed bundles at M4 | E12.11 |
 | Small early anonymity set | One global tree; published set-size metrics | E5.1 |

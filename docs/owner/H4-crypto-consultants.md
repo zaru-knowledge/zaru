@@ -88,6 +88,7 @@ Agents will tailor the bracketed parts for each candidate once you pick whom to 
    - PQ: is the KEM combiner sound (both secrets and ciphertexts bound)?
    - PQ: should D-007 change in light of the BSI note (H4-2)?
    - Protocol: does the formal-model scope (E10.1) cover the guarantees?
+   - App delivery: what more can be done for app delivery? Zaru does not vouch for app code as delivered by app stores, registries and operating systems (D-031, approved, stays for now); the developer build verifies SDK files against the release log (E10.5). What could harden delivery beyond that build check? The owner's answer that adds this question is recorded in [ADR-0078](../adr/0078-no-web-release-until-signed-bundles.md).
 7. **Out of scope** for consultants: code audits, which are H5.
 
 ## What this pack leaves out (and why)
