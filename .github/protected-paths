@@ -1,134 +1,191 @@
-# Zaru protected paths (E0.1).
+# Zaru protected paths (E0.1): PROTECTED BY DEFAULT.
 #
-# A change to any path below needs, on top of CI, the regression app and one
-# independent review: the red-team check (E13) and a second independent
-# review. Tasks marked ★ in the plan also need 3 red-team agents and
-# consultant sign-off.
+# Every path in the repo is protected, except the paths on the light-review
+# (safe) list below. A change that touches any protected path needs, on top
+# of CI, the regression app and one independent review: the red-team check
+# (E13) and a second independent review. Tasks marked ★ in the plan also
+# need 3 red-team agents and consultant sign-off. A change whose every path
+# is on the safe list gets the light review only (CLAUDE.md "Merge policy").
 #
-# Sources: CLAUDE.md "Merge policy", widened by owner answers E0.1-5 (all of
-# .github/), E0.1-8 (red-team review of E0.1, hive card HAG-16: build and
-# toolchain config, manifests and lock files, licence files, planning docs,
-# and sdk/**/keys widened to sdk/**/*key*), E0.1-9 (build config at any
-# depth, plus package-manager config files) and E0.1-10 (.yarnrc and
-# bunfig.toml). CLAUDE.md's "Merge policy" names this file as the full list.
+# The file keeps its name because CLAUDE.md, CODEOWNERS and the reviews
+# point at it; its content is now the inverse of a protected list.
 #
-# Format: one pattern per line, gitignore syntax, paths from the repo root.
-# Lines starting with # are comments. A pattern with a leading / is anchored
-# at the repo root; a pattern with no / matches a file or directory of that
-# name at any depth. A pattern matches a file or a directory of that name,
-# and everything in that directory. Directory patterns carry no trailing /:
-# with one, git matches directories only, so a symlink of that name (a file
-# entry) would escape the list (red team 2, B1).
+# Source: owner answer E0.1-12 (hive card HAG-59), 2026-12-09, owner's words:
+# "Flip: protected by default". The chosen option's detail, as the card
+# showed it: "Every change gets the second review and red team, except a
+# short light-review list: docs prose that is not a binding or record doc,
+# the regression app own source, and READMEs. Closes the whole class of
+# gaps. More review work per change."
 #
-# MATCHING RULE (owner answer E0.1-8): patterns match WITHOUT REGARD TO CASE.
-# gitignore syntax cannot say this, so the checker must apply it: compare
-# paths and patterns case-insensitively (for git's matcher, run it with
-# core.ignorecase=true). Cargo.lock, cargo.lock and CARGO.LOCK are all
-# protected; so are sdk/x/KeyStore.kt and /CLAUDE.MD. CI enforcement is E0.2.
-
-/core
-/circuits
-/services/identity
-/services/vault
-/services/pir
-/sdk/**/*key*
-/docs/spec
-/CLAUDE.md
-/docs/decisions.md
-
-# All of .github/ is protected (owner answer E0.1-5, 2026-12-09). It holds
-# this file, CODEOWNERS and the CI config.
-/.github
-
-# Build and toolchain config at any depth (owner answer E0.1-8, widened
-# from the repo root to any depth by owner answer E0.1-9).
-# .cargo/config.toml can swap the registry, linker or rustc wrapper;
-# rust-toolchain(.toml) picks the compiler; Cargo and rustup read both from
-# the build directory and every directory above it. .gitattributes can hide
-# a diff (-diff) or run a filter; .gitignore can hide a new file from review;
-# git applies both to every file below the directory that holds them.
-.cargo
-rust-toolchain*
-.gitattributes
-.gitignore
-
-# Package-manager config at any depth (owner answers E0.1-9 and E0.1-10):
-# each can point downloads at another registry. .yarnrc is Yarn 1's config
-# file, bunfig.toml is Bun's (E0.1-10).
-.npmrc
-.yarnrc.yml
-.yarnrc
-bunfig.toml
-gradle.properties
-
-# Manifests and lock files at any depth (owner answer E0.1-8): they choose
-# which third-party code is built and run.
-# Rust (Cargo)
-Cargo.toml
-Cargo.lock
-# Dart and Flutter (pub)
-pubspec.yaml
-pubspec.lock
-pubspec_overrides.yaml
-# Node (regression backend, server SDK, WASM binding): npm, yarn, pnpm, bun
-package.json
-package-lock.json
-npm-shrinkwrap.json
-yarn.lock
-pnpm-lock.yaml
-bun.lock
-bun.lockb
-# Flutter iOS builds: CocoaPods and Swift Package Manager
-Podfile
-Podfile.lock
-*.podspec
-Package.swift
-Package.resolved
-# Flutter Android builds: Gradle
-build.gradle
-build.gradle.kts
-settings.gradle
-settings.gradle.kts
-gradle.lockfile
-gradle-wrapper.properties
-*.versions.toml
-
-# Every licence file, at any depth (owner answer E0.1-8, D-022). LICENSE*
-# also covers LICENSE.md, LICENSE-APACHE and a REUSE LICENSES/ directory.
-LICENSE*
-
-# Planning and decision records (owner answer E0.1-8).
-/docs/implementation-plan.md
-/docs/owner-queue.md
-/docs/adr
-
-# "CI and release config" is protected too (CLAUDE.md). CI config under
-# .github/ is covered above; E0.2 adds any CI or release config path outside
-# .github/ when it picks the CI system.
+# STATUS: the list below follows owner answer E0.1-14 (a) (hive card
+# HAG-71), 2026-12-09, owner's words: "Trim it". The chosen option's
+# detail, as the card showed it: "Remove the regression app code (and/or
+# research notes); say which in your answer. Recommended: remove the
+# regression app code." The owner did not say which; agent reading (god):
+# the owner picked the recommended trim, so the regression app's Dart code
+# left the list and the research notes stay. The owner may say otherwise.
+# The protected
+# patterns this file held before (E0.1-1 to E0.1-11) are no longer needed:
+# every one of those paths is protected by default now. See
+# docs/reviews/e0.1-protect-by-default/1-change.md.
 #
-# Notes for E0.2 (red-team review of E0.1, 2026-12-09):
-# - N1: match without regard to case (owner answer E0.1-8, see MATCHING RULE
-#   above). On a case-insensitive file system (macOS, Windows by default) a
-#   file committed as CARGO.TOML is read as Cargo.toml, so a case-sensitive
-#   check would let it through unreviewed. Test with mixed-case paths.
-# - N2: list changed paths with `git diff --name-only --no-renames`. With
-#   rename detection (-M, git's default) a file moved out of a protected path
-#   shows only its new, unprotected path, so the move escapes the check.
-# - N3: this file once said "gitignore / CODEOWNERS syntax". Those are two
-#   different matchers. E0.2 must name the one its check uses; the E0.1
-#   reviews tested with git's own matcher (git check-ignore --no-index).
-# - Symlinks (red team 2, B1): any added or changed symlink (mode 120000) is
-#   protected or rejected. Otherwise a protected file that is a symlink
-#   (Cargo.toml, LICENSE, rust-toolchain.toml) hands every later edit to its
-#   unprotected target.
-# - Non-ASCII paths are rejected (red team 2, N2): a look-alike such as
-#   LICЕNSE with a Cyrillic Е escapes every pattern.
+# Never on the safe list: binding and record docs (CLAUDE.md at any depth,
+# docs/decisions.md, docs/implementation-plan.md, docs/architecture.md,
+# docs/product.md, docs/threat-model.md, docs/adr, docs/owner-queue.md,
+# docs/owner, docs/reviews, docs/spec, docs/archive), all of .github/, any
+# build, toolchain or package-manager config, manifests and lock files,
+# licence files, hooks and scripts (tools/), agent and editor config, and
+# every code path, the regression app's own source included (E0.1-14 (a)).
+#
+# ---------------------------------------------------------------------------
+# MATCHING RULES (part of the list approved in E0.1-14). The checker (E0.2) must
+# apply all of them; a path that fails any one is PROTECTED.
+#
+# M1. Whole path, file only. A pattern is compared with the whole path of a
+#     changed file, from the repo root. A pattern never makes the contents of
+#     a directory safe: a directory named README.md, and everything in it,
+#     stays protected. (This differs from gitignore, where a pattern also
+#     covers everything below a matching directory; do not use git
+#     check-ignore as the matcher for this list.)
+# M2. Syntax. Every pattern starts with / (anchored at the repo root). `*`
+#     matches any run of characters except /; `**/` matches zero or more
+#     whole directories. No other wildcards, no ! negation, and no pattern
+#     ends in / (red team 2, B1: a trailing slash matches directories only).
+# M3. Without regard to case (owner answer E0.1-8). Fold both the path and
+#     the pattern to lower case before comparing. For a safe list this only
+#     widens what is safe to case variants of the same safe file. Exception:
+#     M9 reads the file name exactly as committed, before folding.
+# M4. Regular files only. The path must be a regular, non-executable file
+#     (git mode 100644) in both the old and the new tree, or absent from one
+#     of them. A symlink (120000), an executable (100755) or a submodule
+#     (160000) is protected wherever it sits (red team 2, B1 and N1).
+# M5. Not a symlink target. If any symlink in the new tree points at the
+#     path, or at a directory above it, the path is protected: otherwise a
+#     protected file that is a symlink hands every edit to its safe target.
+#     Resolve each target relative to the folder holding the link, normalise
+#     `.` and `..`, and follow chains of symlinks to the end. A target that
+#     is absolute, leaves the repo, loops, or cannot be resolved counts as
+#     pointing at every path, so the whole change is protected (fail closed)
+#     (flip red team, S4).
+# M6. Printable ASCII only. A path with any non-ASCII byte (red team 2, N2:
+#     look-alike names such as LICЕNSE with a Cyrillic Е) or any control
+#     byte (below 0x20, or 0x7F; flip red team, S4: a newline in a name) is
+#     protected or rejected.
+# M7. Renames off. List changed paths with
+#     `git diff -z --name-only --no-renames`, so a file moved out of a
+#     protected path shows its old path too (red-team review of E0.1, N2),
+#     and split on NUL bytes, never on newlines (flip red team, S4).
+# M8. Agent instruction files are never safe, whatever list they fall in
+#     (fix report 5, Open: /docs/research/*.md also matched
+#     docs/research/CLAUDE.md; check 3: an exact name list missed
+#     CLAUDE.local.md and AGENTS.override.md, so M8 matches name prefixes).
+#     After folding to lower case (M3), a path is protected if:
+#     (a) its last part (the file name) STARTS WITH any of: claude, agents,
+#         agent., gemini, copilot, cursor, windsurf, cline, codex, qwen,
+#         crush, grok or warp (check 4 added the last four); or
+#     (b) any folder in the path is named .claude, .cursor, .github,
+#         .codex, .gemini, .windsurf or .vscode (so everything under such a
+#         folder, at any depth); or
+#     (c) its file name, with one leading dot removed, starts with any of
+#         the prefixes in (a) (so .cursorrules, .clinerules,
+#         .windsurfrules and .codex are covered too; without this,
+#         .cursorrules, protected by the earlier M8, would fall out).
+#     This applies at any depth, before and regardless of the safe list.
+#     Prefixes are deliberately broad: harmless names such as
+#     claude-notes.md or agents-survey.md are protected too (stricter is
+#     fine). A new agent instruction name that none of these prefixes
+#     covers is added here, never assumed safe. Since check 4, M8 is the
+#     backstop: M9 is the rule that keeps agent instruction files out of
+#     the research notes, because a prefix list keeps missing new tools.
+# M9. Research note names (check 4: docs/research/QWEN.md, CRUSH.md,
+#     GROK.md and WARP.md passed as safe because M8 did not name them).
+#     A path that matches /docs/research/*.md is safe only if its file
+#     name, exactly as committed (case-sensitive, NOT folded by M3), fully
+#     matches the regular expression
+#         ^[a-z0-9]+(-[a-z0-9]+)+\.md$
+#     that is: lowercase letters, digits and hyphens, at least one hyphen,
+#     no leading, trailing or doubled hyphen, ending in lowercase .md. Any
+#     other name is protected. Agent instruction files usually have
+#     single-word names (QWEN.md, AGENTS.md, GEMINI.md), so the hyphen
+#     requirement protects them whatever the tool (M8 covers the dotted
+#     ones such as CLAUDE.local.md); it also protects lowercase qwen.md,
+#     which matters because macOS file systems are case-insensitive. Use a
+#     full match (\A...\Z or re.fullmatch), as for the safe list.
+# ---------------------------------------------------------------------------
+
+# SAFE LIST (light review). Owner-queue E0.1-14 (a): "Trim it".
+
+# 1. Docs prose that is not a binding or record doc: the research notes.
+#    One level only: a new folder under docs/research is protected.
+#    Only names that pass M9 (lowercase, digits, hyphens, one hyphen at
+#    least, as committed) are safe; every other name here is protected.
+/docs/research/*.md
+
+# 2. READMEs, path by path: the ones in the repo today. A new README is
+#    protected until it is added here. READMEs inside record or rule folders
+#    (docs/adr, docs/reviews, docs/spec, docs/owner, .github) are never safe.
+/README.md
+/apps/regression/README.md
+/circuits/README.md
+/core/README.md
+/infra/README.md
+/redteam/README.md
+/sdk/flutter/README.md
+/sdk/server/README.md
+/services/README.md
+
+# ---------------------------------------------------------------------------
+# Notes for E0.2 (CI): how CI decides protected or safe.
+#
+# - Algorithm: take the paths from M7 for the commits that land on main (not
+#   only the PR head). For each path apply M6, M4, M5, M8, then M3
+#   and M1/M2 against the safe list above, then M9 for a path that matched
+#   /docs/research/*.md (on the name as committed, not folded). Compare each pattern with the whole
+#   path using a full match (Python re.fullmatch, or \A...\Z), never `$`,
+#   which also matches before a final newline (flip red team, S4). The
+#   change is light review only if EVERY path passes; one protected path
+#   makes the whole change protected. An
+#   empty or unreadable safe list means everything is protected (fail
+#   closed). A parse error in this file fails the check.
+# - The safe list is read from the BASE branch (main), never from the PR:
+#   a PR that adds a path to the safe list must not grade itself. This file
+#   is itself protected, so such a PR always gets the heavy review.
+# - Write the matcher for M1 to M3 directly (a short glob-to-regex with
+#   anchors), not git check-ignore: gitignore semantics make a directory's
+#   contents match (red-team review of E0.1, N3: name the matcher the
+#   check uses).
+# - Tests for the checker: mixed-case safe and protected paths (red team 2,
+#   N7); a directory named README.md holding Cargo.toml; a symlink at a safe
+#   path; a protected symlink whose target is a safe file; an executable
+#   .md file; a submodule; a non-ASCII path; a rename from core/ into
+#   docs/research/; docs/research/sub/a.md (protected: one level only);
+#   apps/regression/lib/main.dart and apps/regression/test/a_test.dart
+#   (protected: the regression app's code is off the list, E0.1-14 (a));
+#   README.md followed by a newline
+#   and docs/research/a<newline>b.md (protected, M6); a symlink whose
+#   target uses .., one that chains through a second symlink, an absolute
+#   target and a looping target (M5, the last two protect the whole
+#   change); docs/research/CLAUDE.md,
+#   docs/research/claude.MD, docs/research/AGENTS.md, docs/research/Gemini.md,
+#   docs/research/.cursorrules, docs/research/.claude/a.md,
+#   docs/research/.Cursor/rules.md, .claude/README.md,
+#   docs/research/CLAUDE.local.md, docs/research/AGENTS.override.md,
+#   docs/research/agents.md, docs/research/Gemini.MD,
+#   docs/research/copilot-instructions.md, docs/research/claude-notes.md
+#   and docs/research/agents-survey.md (all protected, M8: prefixes, so
+#   the last two, once safe controls, are protected now);
+#   docs/research/QWEN.md, docs/research/qwen.md, docs/research/crush.md,
+#   docs/research/Grok.md, docs/research/WARP.md, docs/research/notes.md
+#   and docs/research/Pq-Signatures.md (all protected: M9, and M8 for the
+#   first five); docs/research/pq-signatures.md and
+#   docs/research/host-app-trust.md (safe: pass M9, no M8 prefix).
 # - The commit check is skipped by --no-verify, rebase, cherry-pick,
 #   commit-tree and GitHub squash-merge, which writes the message from the
 #   PR title (red team 2, N4). CI must check the commits that land on main,
 #   or the squash title.
-# - The case rule is only a comment here, so a case-sensitive checker would
-#   miss every case variant (red team 2, N7). Test mixed-case paths.
 # - The SPDX header check must compare each header with the directory's
 #   licence (AGPL-3.0-only under services/, Apache-2.0 elsewhere), not only
 #   check that a header exists (red team 2, S4).
+# - CODEOWNERS is matched by GitHub with regard to case and gitignore-like
+#   rules; it decides who reviews, not how deep. Depth is decided only by
+#   this file and the rules above.

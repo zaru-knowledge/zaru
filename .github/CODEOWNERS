@@ -9,20 +9,32 @@
 # lowercased slug, @zaru-knowledge/engineering. Handle to be confirmed at
 # first push; the team needs write access to the repo (owner queue E0.1-1).
 #
-# This file covers the same paths as .github/protected-paths, pattern for
-# pattern. Owner answer E0.1-11: the owner owns LICENSE*, /docs/owner-queue.md
-# and /docs/adr; the team owns /docs/implementation-plan.md. Directory
-# patterns carry no trailing /, as in .github/protected-paths, so a symlink
-# of that name matches too (red team 2, B1).
+# Default owner (owner answer E0.1-12, protected by default, hive card
+# HAG-59): every path in the repo has an owner. The first line below gives
+# everything to the team; the lines after it narrow that, and the owner
+# lines stay last so they win. The default is the team: owner answer
+# E0.1-14 (b) (hive card HAG-71), 2026-12-09, owner's words: "The
+# Engineering team".
 #
-# Unlike .github/protected-paths, GitHub matches CODEOWNERS patterns with
-# regard to case, so a file named CARGO.LOCK gets no owner from the Cargo.lock
-# line here. The case-insensitive protected-path check (E0.2) catches it.
+# The pattern lines below the default come from the old protected list and
+# are kept as they were (they now repeat the default for the team, and say
+# who owns what if the default changes). Directory patterns carry no
+# trailing /, as in .github/protected-paths, so a symlink of that name
+# matches too (red team 2, B1).
+#
+# GitHub matches CODEOWNERS patterns with regard to case, so a file named
+# CARGO.LOCK gets the default owner, not the Cargo.lock line. Review depth
+# does not come from this file: .github/protected-paths decides it, without
+# regard to case (E0.2 enforces it).
 #
 # GitHub applies the last matching line, so the owner lines stay last: the
-# team's /.github line must stay above the owner lines for
-# /.github/CODEOWNERS and /.github/protected-paths, and the team's code
-# lines (for example /core, which matches core/LICENSE) above LICENSE*.
+# default line stays first, the team's /.github line stays above the owner
+# lines for /.github/CODEOWNERS and /.github/protected-paths, and the team's
+# code lines (for example /core, which matches core/LICENSE) above LICENSE*.
+
+# Default for every path (owner answer E0.1-12; owner of the default asked
+# in E0.1-14 (b)): the team.
+*                               @zaru-knowledge/engineering
 
 # Code paths (owner answer E0.1-1): the team.
 /core                           @zaru-knowledge/engineering

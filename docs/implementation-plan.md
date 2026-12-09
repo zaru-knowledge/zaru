@@ -285,8 +285,7 @@ Standing rules live in `CLAUDE.md`. In brief:
 
 - **Agents do all engineering:** code, tests, infra, docs and ADRs. A task is done when its Deliverable exists and every required check is green.
 - **Merge policy.**
-  - *Non-protected paths* (UI, docs, examples, tooling, infra modules) auto-merge once CI, the regression app and one independent agent review are green.
-  - *Protected paths* (`core/`, `circuits/`, `services/identity`, `services/vault`, `services/pir`, `sdk/**/keys`, `docs/spec/`, CI and release config) also need the red-team check and a second independent review. For ★ tasks they also need consultant sign-off.
+  - See the Merge policy in `CLAUDE.md`: `.github/protected-paths` holds the light-review list, and every other path is protected.
 - **Never assume (D-028).** If the docs don't settle a question, agents stop and ask the owner. Agents decide alone only on reversible implementation mechanics inside an already-specified design.
 - **Stop conditions:**
   - clarifications;

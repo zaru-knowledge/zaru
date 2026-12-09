@@ -31,8 +31,8 @@ Zaru is an open-source platform for anonymous, zero-knowledge sign-in and privat
 
 ## Merge policy
 
-- **Non-protected paths** (UI, docs, examples, tooling, infra modules): auto-merge when CI, the regression app and one independent agent review pass. A protected path always gets the heavy review, whatever this line says.
-- **Protected paths** (`core/`, `circuits/`, `services/identity`, `services/vault`, `services/pir`, `sdk/**/*key*`, `docs/spec/`, CI and release config, all of `.github/`, `CLAUDE.md`, `docs/decisions.md`, `docs/implementation-plan.md`, `docs/owner-queue.md`, `docs/adr/`, every `LICENSE*` file, and at any depth build and toolchain config (`.cargo/`, `rust-toolchain*`, `.gitattributes`, `.gitignore`), package-manager config (`.npmrc`, `.yarnrc.yml`, `.yarnrc`, `bunfig.toml`, `gradle.properties`) and manifests and lock files; `.github/protected-paths` is the full list, matched without regard to case) also need:
+- **Light-review paths** (only the paths on the safe list in `.github/protected-paths`: today the research notes `docs/research/*.md` whose names are lowercase letters, digits and hyphens with at least one hyphen, and nine READMEs named one by one; matched by the rules in that file, without regard to case, and those rules protect some files even on that list): auto-merge when CI, the regression app and one independent agent review pass. A change is light review only if every path it touches is on that list. A protected path always gets the heavy review, whatever this line says.
+- **Protected paths** (every path not on that safe list: protected by default, whatever it is) also need:
   - the red-team check (E13);
   - a second independent review.
 - **★ high-risk tasks** (marked in the plan) additionally need:

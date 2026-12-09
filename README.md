@@ -29,7 +29,7 @@ Status: planning. The first SDK is Flutter (iOS, Android, Web).
 | `infra/` | Cloud-neutral infra modules | Apache-2.0 |
 | `docs/` | Decisions, plan, architecture, spec | Apache-2.0 |
 
-Protected paths are listed in [.github/protected-paths](.github/protected-paths).
+Every path is protected except the light-review list in [.github/protected-paths](.github/protected-paths).
 
 ## Commits
 
