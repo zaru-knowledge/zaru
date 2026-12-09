@@ -8,8 +8,9 @@
 # Sources: CLAUDE.md "Merge policy", widened by owner answers E0.1-5 (all of
 # .github/), E0.1-8 (red-team review of E0.1, hive card HAG-16: build and
 # toolchain config, manifests and lock files, licence files, planning docs,
-# and sdk/**/keys widened to sdk/**/*key*) and E0.1-9 (build config at any
-# depth, plus package-manager config files). CLAUDE.md's protected list lags
+# and sdk/**/keys widened to sdk/**/*key*), E0.1-9 (build config at any
+# depth, plus package-manager config files) and E0.1-10 (.yarnrc and
+# bunfig.toml). CLAUDE.md's protected list lags
 # until the owner edits it; until then this file is the longer list, and a
 # path in either list is protected.
 #
@@ -50,10 +51,13 @@ rust-toolchain*
 .gitattributes
 .gitignore
 
-# Package-manager config at any depth (owner answer E0.1-9): each can point
-# downloads at another registry.
+# Package-manager config at any depth (owner answers E0.1-9 and E0.1-10):
+# each can point downloads at another registry. .yarnrc is Yarn 1's config
+# file, bunfig.toml is Bun's (E0.1-10).
 .npmrc
 .yarnrc.yml
+.yarnrc
+bunfig.toml
 gradle.properties
 
 # Manifests and lock files at any depth (owner answer E0.1-8): they choose
