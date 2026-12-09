@@ -60,14 +60,15 @@ class Repo:
 
     def commit(self, entries: dict, parents=(), msg="test: x") -> str:
         """entries: path (bytes) -> (mode, content bytes). For a submodule
-        the content is ignored and a made-up object id is used."""
+        a made-up object id is used, derived from the path and the content
+        (so a different content pins a different commit)."""
         index = os.path.join(self.dir, ".git", "test-index")
         if os.path.exists(index):
             os.remove(index)
         env = dict(self.env, GIT_INDEX_FILE=index)
         lines = b""
         for path, (mode, content) in entries.items():
-            oid = self.blob(b"submodule" + path) if mode == S else self.blob(content)
+            oid = self.blob(b"submodule" + path + content) if mode == S else self.blob(content)
             lines += mode.encode() + b" " + oid.encode() + b"\t" + path + b"\0"
         self.git("update-index", "-z", "--index-info", input=lines, env=env)
         tree = self.git("write-tree", env=env).decode().strip()
@@ -596,7 +597,7 @@ class NoSymlinks(Case):
                 self.assertProtected(r, NOTE)  # the note is not light either
                 rc, err = self.run_cli(b, h)
                 self.assertEqual(rc, 1)
-                self.assertIn("symlinks are banned", err)
+                self.assertIn("symlinks, submodules, .gitmodules and .gitattributes are banned", err)
                 self.assertIn("ask the owner for an exception", err)
                 self.assertIn(link.decode(), err)
 
@@ -651,6 +652,207 @@ class NoSymlinks(Case):
         md = pp.render_markdown(r)
         self.assertIn("M11", md)
         self.assertIn("ask the owner", md)
+
+
+# Check 3 of fix 3, B1: a submodule (gitlink, mode 160000) put agent rules
+# in the checkout that M10 cannot read. M11 is now an allow-list of tree
+# entry types (100644, 100755, folders), plus a ban on writing .gitmodules
+# and .gitattributes. Attempts f to i of that check, and more.
+GITMODULES_KIRO = b'[submodule ".kiro"]\n\tpath = .kiro\n\turl = https://example.invalid/rules.git\n'
+
+
+def policy_job_script() -> str:
+    """The run: block of the policy workflow's M11 job, as CI runs it."""
+    with open(os.path.join(ROOT, ".github", "workflows", "policy.yml"), encoding="utf-8") as f:
+        lines = f.read().split("\n")
+    start = next(i for i, x in enumerate(lines) if x.strip() == "- name: fail on any banned tree entry")
+    run = next(i for i in range(start, len(lines)) if lines[i].strip() == "run: |")
+    indent = len(lines[run + 1]) - len(lines[run + 1].lstrip())
+    body = []
+    for x in lines[run + 1:]:
+        if x.strip() and len(x) - len(x.lstrip()) < indent:
+            break
+        body.append(x[indent:])
+    return "\n".join(body) + "\n"
+
+
+class AllowedEntries(Case):
+    """M11: only regular files and folders; no submodule, no .gitmodules,
+    no .gitattributes. The checker and the policy job's plain-git script."""
+
+    def run_cli(self, b, h):
+        import contextlib
+        import io
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            rc = pp.main(["--repo", self.repo.dir, "--base", b, "--head", h])
+        return rc, err.getvalue()
+
+    def run_job(self, b, h):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, EVENT="pull_request", PR_BASE=b, PR_HEAD=h, RUNNER_TEMP=tmp)
+            p = subprocess.run(["bash", "-eo", "pipefail", "-c", policy_job_script()],
+                               cwd=self.repo.dir, env=env, capture_output=True)
+        return p.returncode, p.stdout.decode() + p.stderr.decode()
+
+    def both_ban(self, b, h, banned):
+        r = pp.check(self.repo.dir, b, h)
+        self.assertEqual(sorted(r["banned"]), sorted(banned), r)
+        for p in banned:
+            self.assertProtected(r, p.encode(), "M11")
+        rc, err = self.run_cli(b, h)
+        self.assertEqual(rc, 1, err)
+        self.assertIn("ask the owner for an exception", err)
+        rc, out = self.run_job(b, h)
+        self.assertEqual(rc, 1, out)
+        for p in banned:
+            self.assertIn(p, out)
+        return r
+
+    def both_pass(self, b, h):
+        r = pp.check(self.repo.dir, b, h)
+        self.assertEqual(r["banned"], [], r)
+        self.assertEqual(self.run_cli(b, h)[0], 0)
+        rc, out = self.run_job(b, h)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("no banned tree entry", out)
+        return r
+
+    def head(self, add, base=None, drop=()):
+        base = base if base is not None else base_entries()
+        b = self.repo.commit(base)
+        e = {k: v for k, v in base.items() if k not in drop}
+        e.update(add)
+        return b, self.repo.commit(e, parents=[b])
+
+    # Attempt g: a real submodule at .kiro, with its .gitmodules entry.
+    def test_submodule_at_kiro_with_gitmodules(self):
+        b, h = self.head({b".kiro": (S, b""), b".gitmodules": (R, GITMODULES_KIRO), NOTE: (R, b"edited\n")})
+        r = self.both_ban(b, h, [".gitmodules", ".kiro"])
+        self.assertProtected(r, NOTE)
+
+    # Attempt f: a bare gitlink, no .gitmodules.
+    def test_bare_gitlink(self):
+        b, h = self.head({b".roo": (S, b"")})
+        self.both_ban(b, h, [".roo"])
+
+    def test_nested_gitlink(self):
+        b, h = self.head({b"core/vendor/.kiro": (S, b""), b"sdk/flutter/third_party/rules": (S, b"")})
+        self.both_ban(b, h, ["core/vendor/.kiro", "sdk/flutter/third_party/rules"])
+
+    def test_gitlink_in_research_folder(self):
+        b, h = self.head({b"docs/research/sub-mod.md": (S, b"")})
+        self.both_ban(b, h, ["docs/research/sub-mod.md"])
+
+    def test_gitmodules_added_alone(self):
+        b, h = self.head({b".gitmodules": (R, GITMODULES_KIRO)})
+        self.both_ban(b, h, [".gitmodules"])
+
+    def test_gitmodules_case_variant_and_nested(self):
+        b, h = self.head({b".GitModules": (R, GITMODULES_KIRO), b"core/.gitmodules": (R, GITMODULES_KIRO)})
+        self.both_ban(b, h, [".GitModules", "core/.gitmodules"])
+
+    def test_gitmodules_windows_name_variants(self):
+        b, h = self.head({b".gitmodules.": (R, GITMODULES_KIRO), b"core/.gitattributes ": (R, b"* filter=x\n"),
+                          b"GITMOD~1": (R, GITMODULES_KIRO), b"core/gitatt~2": (R, b"* filter=x\n")})
+        self.both_ban(b, h, [".gitmodules.", "GITMOD~1", "core/.gitattributes ", "core/gitatt~2"])
+
+    def test_gitmodules_edited_or_made_executable(self):
+        base = {**base_entries(), b".gitmodules": (R, b"# empty\n")}
+        b, h = self.head({b".gitmodules": (R, GITMODULES_KIRO)}, base=base)
+        self.both_ban(b, h, [".gitmodules"])
+        self.repo.close()
+        self.repo = Repo()
+        b, h = self.head({b".gitmodules": (X, b"# empty\n")}, base=base)
+        self.both_ban(b, h, [".gitmodules"])
+
+    def test_gitattributes_added(self):  # filter=lfs or a filter driver rewrites content on checkout
+        attrs = b".kiro/** filter=lfs diff=lfs merge=lfs -text\n"
+        b, h = self.head({b".gitattributes": (R, attrs), b"core/.GITATTRIBUTES": (R, attrs)})
+        self.both_ban(b, h, [".gitattributes", "core/.GITATTRIBUTES"])
+
+    def test_submodule_pin_moved(self):
+        base = {**base_entries(), b"core/vendor/lib": (S, b"v1")}
+        b, h = self.head({b"core/vendor/lib": (S, b"v2")}, base=base)
+        self.both_ban(b, h, ["core/vendor/lib"])
+
+    def test_symlink_retargeted(self):
+        base = {**base_entries(), b"core/lnk": (L, b"zaru/src/lib.rs")}
+        b, h = self.head({b"core/lnk": (L, b"../README.md")}, base=base)
+        self.both_ban(b, h, ["core/lnk"])
+
+    def test_symlink_and_file_become_gitlink(self):
+        base = {**base_entries(), b"core/lnk": (L, b"zaru/src/lib.rs")}
+        b, h = self.head({b"core/lnk": (S, b""), b"README.md": (S, b"")}, base=base)
+        self.both_ban(b, h, ["README.md", "core/lnk"])
+
+    def test_gitlink_added_and_removed_inside_range(self):
+        b = self.repo.commit(base_entries())
+        c1 = self.repo.commit({**base_entries(), b".kiro": (S, b"")}, parents=[b])
+        c2 = self.repo.commit({**base_entries(), b"README.md": (R, b"y\n")}, parents=[c1])
+        self.both_ban(b, c2, [".kiro"])
+
+    def test_evil_merge_adds_gitlink(self):
+        b = self.repo.commit(base_entries())
+        side = self.repo.commit({**base_entries(), b"README.md": (R, b"s\n")}, parents=[b])
+        main_ = self.repo.commit({**base_entries(), b"core/README.md": (R, b"m\n")}, parents=[b])
+        merge = self.repo.commit({**base_entries(), b"README.md": (R, b"s\n"), b"core/README.md": (R, b"m\n"),
+                                  b".clinerules": (S, b"")}, parents=[main_, side])
+        self.both_ban(b, merge, [".clinerules"])
+
+    def test_removing_banned_entries_is_allowed(self):
+        base = {**base_entries(), b".gitmodules": (R, GITMODULES_KIRO), b".kiro": (S, b""),
+                b".gitattributes": (R, b"* text=auto\n")}
+        b, h = self.head({}, base=base, drop=[b".gitmodules", b".kiro", b".gitattributes"])
+        self.both_pass(b, h)
+
+    def test_regular_and_executable_files_pass(self):
+        b, h = self.head({b"README.md": (R, b"x\n"), b"tools/run.sh": (X, b"#!/bin/sh\n"),
+                          b".gitignore": (R, b"build/\n")})
+        self.both_pass(b, h)
+
+    def test_unknown_mode_is_banned(self):  # allow-list: a mode git adds later
+        self.assertIn("M11", pp.m11_reason(b"core/x", None, ("100664", "0" * 64)))
+        self.assertIn("M11", pp.m11_reason(b"core/x", None, ("170000", "0" * 64)))
+        self.assertIsNone(pp.m11_reason(b"core/x", None, (X, "0" * 64)))
+        self.assertIsNone(pp.m11_reason(b".kiro", (S, "0" * 64), None))
+
+    # Attempts h and i: a submodule or bare gitlink already on the base.
+    def test_submodule_on_base_protects_everything(self):
+        for name, extra in (("submodule", {b".kiro": (S, b""), b".gitmodules": (R, GITMODULES_KIRO)}),
+                            ("bare gitlink", {b".clinerules": (S, b"")}),
+                            ("nested gitlink", {b"core/vendor/.kiro": (S, b"")})):
+            with self.subTest(case=name):
+                self.repo.close()
+                self.repo = Repo()
+                base = {**base_entries(), **extra}
+                r = self.change({NOTE: (R, b"edited\n")}, base=base)
+                self.assertEqual(r["banned"], [])
+                self.assertProtected(r, NOTE, "M5/M11")
+                self.assertTrue(any("M11" in p for p in r["poison"]), r)
+
+    def test_gitattributes_on_base_protects_everything(self):
+        base = {**base_entries(), b"docs/.gitattributes": (R, b"*.md filter=x\n")}
+        r = self.change({NOTE: (R, b"edited\n")}, base=base)
+        self.assertProtected(r, NOTE, "M5/M11")
+
+    def test_gitlink_on_base_tip_protects_everything(self):  # main gained it after the branch point
+        b = self.repo.commit(base_entries())
+        main2 = self.repo.commit({**base_entries(), b".kiro": (S, b"")}, parents=[b])
+        h = self.repo.commit({**base_entries(), NOTE: (R, b"edited\n")}, parents=[b])
+        r = pp.check(self.repo.dir, main2, h)
+        self.assertEqual(r["banned"], [])
+        self.assertProtected(r, NOTE, "M5/M11")
+
+    def test_job_bans_added_symlink(self):  # the job still covers check 2's symlink cases
+        for name, (link, target, behind) in B1_CASES.items():
+            with self.subTest(case=name):
+                self.repo.close()
+                self.repo = Repo()
+                base = {**base_entries(), b"notes/keep.md": (R, b"k\n"), behind: (R, POINTS)}
+                b, h = self.head({link: (L, target)}, base=base)
+                self.both_ban(b, h, [link.decode()])
+
 
 class Parser(unittest.TestCase):
     def test_real_list_parses(self):

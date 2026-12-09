@@ -18,9 +18,10 @@ Usage:
               the change itself: a change must not grade itself.
 
 Exit status: 0 when a grade was computed (light or protected; read the
-output), 1 when a grade was computed but the change adds a symlink (M11:
-protected, and the check fails until the owner grants an exception), 2 on
-any error. An error means the change is treated as protected and the check
+output), 1 when a grade was computed but M11 bans the change (it writes a
+tree entry that is not a regular file, such as a symlink or a submodule, or
+writes a .gitmodules or .gitattributes file: protected, and the check fails
+until the owner grants an exception), 2 on any error. An error means the change is treated as protected and the check
 fails (fail closed).
 
 What is checked (the file's "Notes for E0.2"):
@@ -36,8 +37,17 @@ What is checked (the file's "Notes for E0.2"):
     instruction file, file under a dot folder or non-Markdown file in any
     tree checked names it, as one run or as separate runs joined in code;
     a file a symlink resolves to counts as a tool file too).
-  - Whole change: M11 (no commit in the range adds a symlink, git mode
-    120000, anywhere in the repo).
+  - Whole change: M11, an allow-list of tree entry types (check 3 of fix 3,
+    B1). In every diff of the range, every entry the change writes must be
+    a regular file (100644 or 100755); folders (040000) hold only such
+    entries. Any other mode (120000 symlink, 160000 submodule, anything
+    else) is banned, and so is writing a file named .gitmodules or
+    .gitattributes (any folder, any case): both make git put content in
+    the checkout that the git objects checked here do not hold. In any tree
+    checked, a submodule or other foreign entry, or a .gitmodules or
+    .gitattributes file, already there makes every path protected (fail
+    closed: its content cannot be read). Symlinks already there keep M5 and
+    M10's second layer.
   - Trees checked for M5 and M10: every new tree of the range and the base
     tip, which lands with the change. A grade holds only against the base
     it was computed for: re-grade when the base moves.
@@ -70,18 +80,67 @@ M9_PATTERN = "/docs/research/*.md"
 M9_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)+\.md")
 
 MODE_REGULAR = "100644"
+MODE_EXEC = "100755"
 MODE_SYMLINK = "120000"
 MODE_TREE = "040000"
+# M11: the only tree entry modes allowed (check 3 of fix 3, B1). An
+# allow-list, so a mode git adds later is banned too.
+M11_FILE_MODES = (MODE_REGULAR, MODE_EXEC)
+M11_TREE_MODES = M11_FILE_MODES + (MODE_TREE,)
+# M11: files that make git fetch or rewrite content from outside the tree
+# objects: .gitmodules (submodules, git clone --recurse-submodules) and
+# .gitattributes (filter drivers such as Git LFS replace a file's content
+# on checkout). Matched on the last path part, folded to lower case.
+M11_FILES = (".gitmodules", ".gitattributes")
 
 MAX_LINK_STEPS = 64
 
-M11_REASON = "M11: the change adds a symlink (mode 120000); symlinks are banned"
 M11_ERROR = (
-    "this change adds a symlink (git mode 120000), and symlinks are banned in "
-    "this repo (rule M11 in .github/protected-paths). Replace the link with a "
-    "regular file, or ask the owner for an exception (docs/owner-queue.md or an "
-    "owner-needed issue) before merging. Symlinks added: "
+    "this change writes a tree entry that is not a regular file or a folder "
+    "(a symlink 120000, a submodule 160000 or any other git mode), or writes a "
+    ".gitmodules or .gitattributes file. Only modes 100644, 100755 and 040000 "
+    "are allowed; symlinks, submodules, .gitmodules and .gitattributes are "
+    "banned in this repo (rule M11 in .github/protected-paths). Replace the "
+    "entry with a regular file, or ask the owner for an exception "
+    "(docs/owner-queue.md or an owner-needed issue) before merging. Banned: "
 )
+
+
+M11_SHORT_NAMES = re.compile(r"(gitmod|gitatt)~[0-9]+")
+
+
+def m11_file(path: bytes) -> bool:
+    """M11: the path's last part, folded, is .gitmodules or .gitattributes,
+    also with trailing dots or spaces (Windows drops them) or as a Windows
+    8.3 short name (gitmod~1, gitatt~1), which a checkout may open as the
+    long name."""
+    name = path.rsplit(b"/", 1)[-1].decode("latin-1").lower().rstrip(". ")
+    return name in M11_FILES or bool(M11_SHORT_NAMES.fullmatch(name))
+
+
+def m11_reason(path: bytes, old: tuple[str, str] | None, new: tuple[str, str] | None) -> str | None:
+    """M11 for one path in one diff: why the change may not write it, or None."""
+    if new is None:
+        return None  # removing an entry is allowed
+    if m11_file(path):
+        return f"M11: the change writes {show(path.rsplit(b'/', 1)[-1])!r}, which M11 bans"
+    if new[0] not in M11_FILE_MODES:
+        return (f"M11: the change writes mode {new[0]} (only {', '.join(M11_TREE_MODES)} "
+                "are allowed; symlinks and submodules are banned)")
+    return None
+
+
+def m11_foreign(git: "Git", tree: str) -> list[str]:
+    """M11 for a tree checked: entries whose content the checker cannot read
+    (any mode outside the allow-list but a symlink, which M5 and M10's second
+    layer handle) and .gitmodules / .gitattributes files."""
+    out = []
+    for path, (mode, _oid) in sorted(git.tree(tree).items()):
+        if mode not in M11_TREE_MODES and mode != MODE_SYMLINK:
+            out.append(f"M11: {show(path)!r} has mode {mode} in a tree checked; its content cannot be read")
+        elif mode != MODE_TREE and m11_file(path):
+            out.append(f"M11: a tree checked holds {show(path)!r}; it can bring content from outside the tree")
+    return out
 
 REVIEW_GATES = {
     "light": [
@@ -461,8 +520,8 @@ def is_pointer_file(path: bytes, mode: str) -> bool:
     tools add new ones; fail closed instead of listing them), or any file
     that is not a regular Markdown file (configs, manifests, code, scripts,
     workflows)."""
-    if mode not in (MODE_REGULAR, "100755"):
-        return False  # symlinks are M5; folders and submodules hold no text
+    if mode not in M11_FILE_MODES:
+        return False  # symlinks are M5; folders hold no text; submodules are M11
     folded = path.decode("latin-1").lower()
     if folded in M10_EXEMPT:
         return False
@@ -586,7 +645,7 @@ def pointer_scan(git: Git, trees: list[str], safe: list[str],
                 continue
             ref = rec.split(b":", 1)[1] if b":" in rec else rec
             mode, oid = entries.get(ref, (None, None))
-            if mode is None or mode not in (MODE_REGULAR, "100755"):
+            if mode is None or mode not in M11_FILE_MODES:
                 continue
             if not is_pointer_file(ref, mode) and not (
                 is_link_target(ref, links) and ref.decode("latin-1").lower() not in M10_EXEMPT
@@ -675,6 +734,12 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
     links = LinkTargets()
     for tree in trees:
         symlink_targets(git, tree, links)
+    foreign: list[str] = []
+    for tree in trees:
+        for f in m11_foreign(git, tree):
+            if f not in foreign:
+                foreign.append(f)
+    links.poison.extend(foreign)
 
     results = []
     for path in sorted(seen):
@@ -695,7 +760,7 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
             if r not in reasons:
                 reasons.append(r)
         if links.poison:
-            reasons.append("M5: the change has a symlink that points at every path (see poison)")
+            reasons.append("M5/M11: a symlink or an entry the checker cannot read protects every path (see poison)")
         if not patterns:
             reasons.append("the safe list is empty (fail closed)")
         results.append({"path": show(path), "safe": not reasons, "reasons": reasons})
@@ -707,20 +772,23 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
             r["reasons"].append(f"M10: named by {ref!r} (an agent instruction file, a file in a dot folder, a non-Markdown file or a symlink target)")
             r["safe"] = False
 
-    # M11: no commit in the range adds a symlink, anywhere (check 2 of fix 2,
-    # B1). An added link is a new path with mode 120000 or a path whose mode
-    # becomes 120000, in any diff of the range.
+    # M11: an allow-list of tree entry types (check 3 of fix 3, B1; it
+    # replaces check 2 of fix 2's symlink-only ban). In every diff of the
+    # range, an entry the change writes (added, edited or with its mode
+    # changed) must be a regular file, and must not be .gitmodules or
+    # .gitattributes. Removing an entry is allowed.
     banned: list[str] = []
+    ban_reason: dict[str, str] = {}
     for path in sorted(seen):
         for old, new in seen[path]:
-            new_e = git.tree(new).get(path)
-            old_e = git.tree(old).get(path)
-            if new_e is not None and new_e[0] == MODE_SYMLINK and (old_e is None or old_e[0] != MODE_SYMLINK):
+            why = m11_reason(path, git.tree(old).get(path), git.tree(new).get(path))
+            if why:
                 banned.append(show(path))
+                ban_reason[show(path)] = why
                 break
     for r in results:
         if r["path"] in banned:
-            r["reasons"].append(M11_REASON)
+            r["reasons"].append(ban_reason[r["path"]])
             r["safe"] = False
 
     if not results:
@@ -758,7 +826,7 @@ def render_text(r: dict) -> str:
     for p in r["poison"]:
         lines.append(f"  poison: {p}")
     for p in r["banned"]:
-        lines.append(f"  banned symlink (M11): {p}")
+        lines.append(f"  banned (M11): {p}")
     for p in r["paths"]:
         mark = "safe     " if p["safe"] else "protected"
         lines.append(f"  - {mark} {p['path']}")
@@ -781,10 +849,10 @@ def render_markdown(r: dict) -> str:
     out += [f"- {g}" for g in r["review_gates"]]
     out.append(f"- {r['star_gates']}")
     if r["banned"]:
-        out += ["", "**Symlinks added, which M11 bans (the check fails; ask the owner for an exception):**", ""]
+        out += ["", "**Entries M11 bans: not a regular file (symlink, submodule, other mode), or .gitmodules / .gitattributes (the check fails; ask the owner for an exception):**", ""]
         out += [f"- {md_code(p)}" for p in r["banned"]]
     if r["poison"]:
-        out += ["", "**Symlinks that protect the whole change (M5):**", ""]
+        out += ["", "**Symlinks or unreadable entries that protect the whole change (M5, M11):**", ""]
         out += [f"- {md_code(p)}" for p in r["poison"]]
     if r["warnings"]:
         out += ["", "**Warnings (do not change the grade):**", ""]

@@ -166,19 +166,33 @@
 #     symlink in a tree checked resolves to (by M5's resolution), or that
 #     sits under a folder a symlink resolves to, is a pointer file too,
 #     whatever its name: a tool reads its rules through the link's path.
-# M11. No symlinks (check 2 of fix 2, B1; an agent decision, recorded in
-#     docs/reviews/e0.2-ci/7-fix-report.md, that the owner may reverse).
-#     A change that adds a symlink (git mode 120000) anywhere in the repo,
-#     in any commit that lands on main, fails the check: a new path with
-#     mode 120000, or an existing path whose mode becomes 120000. A link
-#     makes a file read under a name its own path does not show, which
-#     every rule above judges by. The checker marks the path protected,
-#     lists it under "banned" and exits 1; the policy workflow has a job
-#     that fails on the same condition. An exception needs the owner's
-#     explicit answer (ask through docs/owner-queue.md or an owner-needed
-#     issue); it is then recorded here. M4, M5 and M10's second layer stay
-#     in force for links already in a tree (the base tip, or an approved
-#     exception).
+# M11. Only regular files and folders (check 2 of fix 2, B1, banned
+#     symlinks; check 3 of fix 3, B1, widened it to an allow-list after a
+#     submodule got past M10. Both are agent decisions, recorded in
+#     docs/reviews/e0.2-ci/7-fix-report.md and 9-fix-report.md, that the
+#     owner may reverse). In any commit that lands on main, every tree
+#     entry the change writes (a new path, an edit, a mode change) must be
+#     a regular file, git mode 100644 or 100755; folders (040000) hold only
+#     such entries. Any other mode fails the check: a symlink (120000,
+#     including a retargeted one), a submodule or gitlink (160000,
+#     including a moved pin, nested or not), or any mode git adds later.
+#     Writing a file named .gitmodules or .gitattributes, in any folder,
+#     without regard to case, with trailing dots or spaces, or as a Windows
+#     short name (gitmod~1, gitatt~1), fails too: .gitmodules makes a
+#     clone fetch other repositories into the checkout, and .gitattributes
+#     can name a filter (Git LFS, or a driver) that replaces a file's
+#     content on checkout. Each makes a file hold, on disk, text that the
+#     git objects this checker reads do not hold, and every rule above
+#     judges by those objects. Removing such an entry is allowed. The
+#     checker marks the path protected, lists it under "banned" and exits
+#     1; the policy workflow has a plain-git job that fails on the same
+#     condition. An exception needs the owner's explicit answer (ask
+#     through docs/owner-queue.md or an owner-needed issue); it is then
+#     recorded here. For entries already in a tree checked (the base tip,
+#     or an approved exception): symlinks keep M4, M5 and M10's second
+#     layer; a submodule or any other entry outside the allow-list, or a
+#     .gitmodules or .gitattributes file, makes every path of the change
+#     protected (fail closed: its content cannot be read).
 # ---------------------------------------------------------------------------
 
 # SAFE LIST (light review). Owner-queue E0.1-14 (a): "Trim it".

@@ -32,8 +32,10 @@
 # like) skips every pull_request workflow, so their checks never go red;
 # this gate still runs (pull_request_target) and fails then (red team 2, S2).
 #
-# A change that adds a symlink (rule M11) is graded protected and fails the
-# run: the checker exits 1 for it. Only the owner can grant an exception.
+# A change that M11 bans (it writes a tree entry that is not a regular file,
+# such as a symlink or a submodule, or a .gitmodules or .gitattributes file)
+# is graded protected and fails the run: the checker exits 1 for it. Only
+# the owner can grant an exception.
 #
 # Every action is pinned by full commit hash; the tag is a comment.
 
@@ -117,8 +119,10 @@ jobs:
           python3 "$checker" --repo change --base "$BASE" --head "$HEAD" \
             --json "$RUNNER_TEMP/grade.json" --summary "$GITHUB_STEP_SUMMARY"
           rc=$?
-          # 0: graded. 1: graded, but the change adds a symlink (M11), which
-          # is always protected and fails the run below. Anything else: error.
+          # 0: graded. 1: graded, but M11 bans the change (a symlink, a
+          # submodule, another non-regular entry, .gitmodules or
+          # .gitattributes), which is always protected and fails the run
+          # below. Anything else: error.
           if [ "$rc" -eq 0 ] || [ "$rc" -eq 1 ]; then
             grade=$(python3 -c 'import json,sys; g=json.load(open(sys.argv[1]))["grade"]; assert g in ("light","protected"); print(g)' "$RUNNER_TEMP/grade.json") || grade=protected
             if [ "$rc" -eq 1 ]; then grade=protected; echo "banned=true" >> "$GITHUB_OUTPUT"; else echo "banned=false" >> "$GITHUB_OUTPUT"; fi
@@ -145,7 +149,7 @@ jobs:
         # reason (a skip instruction in the head commit) can still leave
         # "light" here while the run is red: the merge rule reads this
         # workflow's check run, never the label alone (check 1 of fix 1,
-        # nit). A symlink M11 bans always labels "protected".
+        # nit). A change M11 bans always labels "protected".
         if: always() && github.event_name == 'pull_request_target'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -171,10 +175,10 @@ jobs:
           echo "::error::the protected-path check could not grade this change; it is treated as protected"
           exit 1
 
-      - name: fail on an added symlink (M11)
+      - name: fail on a banned tree entry (M11)
         if: always() && steps.grade.outputs.banned == 'true'
         run: |
-          echo "::error::this change adds a symlink (git mode 120000), and symlinks are banned in this repo (rule M11 in .github/protected-paths). Replace the link with a regular file, or ask the owner for an exception (docs/owner-queue.md or an owner-needed issue) before merging."
+          echo "::error::this change writes a tree entry that is not a regular file or a folder (a symlink 120000, a submodule 160000 or any other git mode), or writes a .gitmodules or .gitattributes file. Only modes 100644, 100755 and 040000 are allowed; symlinks, submodules, .gitmodules and .gitattributes are banned in this repo (rule M11 in .github/protected-paths). Replace the entry with a regular file, or ask the owner for an exception (docs/owner-queue.md or an owner-needed issue) before merging."
           exit 1
 
       - name: fail on a skip instruction
