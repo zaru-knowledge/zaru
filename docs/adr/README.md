@@ -115,6 +115,7 @@ Each records an answer the owner gave to an entry in [owner-queue.md](../owner-q
 | [0076](0076-no-elliptic-curve-signatures-anywhere.md) | No elliptic-curve signatures anywhere in Zaru (changes ADR-0046 in part) | Accepted | PLAN-1 | 2026-12-09 |
 | [0077](0077-zero-knowledge-authorization-early.md) | Zero-knowledge authorization is to be got right early | Accepted | PLAN-2 | 2026-12-09 |
 | [0078](0078-no-web-release-until-signed-bundles.md) | No web release until signed bundles exist; ask the consultants about app delivery | Accepted | HAG-51 (ask 2) | 2026-12-09 |
+| [0079](0079-crypto-library-selection.md) | Cryptographic library selection and pinned versions | Proposed | E1.1 | 2026-12-09 |
 
 ## ADRs the docs already call for
 
