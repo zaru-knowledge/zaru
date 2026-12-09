@@ -14,30 +14,19 @@ Each entry needs:
 
 ## Open
 
-### E0.1-6 · Who owns `docs/spec/` and the rest of `.github/` in CODEOWNERS?
+### E0.1-10 · Protect Yarn 1's `.yarnrc` and Bun's `bunfig.toml` too?
 
 - **Date:** 2026-12-09
 - **Stop condition:** 1 (clarification: security property)
-- **Question:** The answer to E0.1-1 gives the owner `CLAUDE.md`, `docs/decisions.md` and `.github/CODEOWNERS`, and an org team "the code paths". Three protected paths fit neither group clearly: `docs/spec/` (the protocol spec, second in authority after decisions), `.github/protected-paths` (the list that decides which changes get the heavy review) and the rest of `.github/` (CI workflows, protected by E0.1-5). Which group owns each?
-- **Blocks:** owner lines for those paths in `.github/CODEOWNERS`. They are marked WAITING. Nothing else in E0.1.
+- **Question:** The answer to E0.1-9 protects `.npmrc`, `.yarnrc.yml` and `gradle.properties` at any depth. Two more package-manager config files can also point downloads at another registry and are not protected: `.yarnrc` (Yarn 1, the classic version) and `bunfig.toml` (Bun; `bun.lock` and `bun.lockb` are already protected). E0.1-9's option A in this file said `.yarnrc*`, which would cover `.yarnrc`; the question the owner answered named `.yarnrc.yml` only. Should either be added at any depth?
+- **Blocks:** nothing now; no Node code exists yet. Decides whether a registry swap through these two files gets the heavy review.
 - **Options:**
-  - A. The owner owns all three. Pro: the spec and the protected list change the security rules, like the binding docs; a team member cannot weaken them alone. Con: the owner reviews every spec edit and every CI change, which will be frequent from E0.2 on.
-  - B. The owner owns `.github/protected-paths`; the team owns `docs/spec/` and the rest of `.github/`. Pro: the list that sets review rules stays the owner's, like CODEOWNERS; routine spec and CI work is not held up. Con: a CI workflow change can still switch off a check without the owner (it does get the heavy review).
-  - C. The team owns all three. Pro: one rule: only the three named binding files are the owner's. Con: the protected list, which decides review depth for every later change, is not under the owner's sole control.
-- **Recommendation:** B. `.github/protected-paths` does the same job as CODEOWNERS (it decides who must review what), so it belongs with it; spec and CI changes are already caught by the heavy review.
+  - A. Add both (`.yarnrc`, `bunfig.toml`) at any depth. Pro: covers every registry config file for the package managers already in the list. Con: two more patterns; these files change rarely.
+  - B. Add `.yarnrc` only. Pro: matches the `.yarnrc*` wording of E0.1-9 option A. Con: Bun's registry setting stays under the light review.
+  - C. Add neither. Pro: no change. Con: a registry swap through either file gets only the light review.
+- **Recommendation:** A. Same reasoning as E0.1-9: the manifest list already names Yarn and Bun, so their registry config files carry the same risk as `.npmrc`.
 
-### E0.1-7 · Do messages git writes itself pass the commit check?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1 (clarification)
-- **Question:** The commit check (E0.1-2) rejects any first line that is not `type(scope)!: description`. Git writes some messages itself: `Merge branch 'x'` (git merge), `Revert "feat: ..."` (git revert) and `fixup! ...` / `squash! ...` (git commit --fixup). Should the check accept any of these?
-- **Blocks:** nothing now; the check is strict and rejects all four. Decides what E0.2's CI job accepts, and whether merge commits can land without rewording.
-- **Options:**
-  - A. Stay strict. Pro: one rule, no exceptions to audit; history stays uniform. Con: every merge and revert must be reworded by hand (for example `revert: feat: ...`), or merged with `--no-verify` locally.
-  - B. Accept git's `Merge ...` and `Revert "..."` forms. Pro: normal git use works. Con: two extra patterns; merge messages carry no type.
-  - C. B, plus `fixup!` and `squash!` locally only, rejected in CI. Pro: allows the usual fixup workflow before a rebase. Con: the hook and CI rules differ.
-- **Recommendation:** A for now. Whether merge commits exist at all depends on the merge method, which is not set yet; the check can loosen when that is decided.
-
+## Answered
 
 ### E0.1-9 · Protect build config files below the repo root, and package-manager config files?
 
@@ -50,8 +39,33 @@ Each entry needs:
   - B. Any depth for the four root patterns only; leave package-manager config files out. Pro: smaller change. Con: a registry swap through `.npmrc` still gets only the light review.
   - C. Keep the list as it is. Pro: none beyond less review. Con: the gap above.
 - **Recommendation:** A. The red team's case for the root files holds in any directory, and these files rarely change, so the extra review cost is small.
+- **Answer (2026-12-09, owner's words):** "Yes, at any depth, plus the three registry files". Agent reading: this is option A above. Done in `.github/protected-paths`: `.cargo/`, `rust-toolchain*`, `.gitattributes` and `.gitignore` lost their leading `/`, so they match at any depth; added `.npmrc`, `.yarnrc.yml` and `gradle.properties` at any depth. The three registry files are the ones the owner's question named (`.npmrc`, `.yarnrc.yml`, `gradle.properties`); this entry's option A above wrote `.yarnrc*`, which also covers Yarn 1's `.yarnrc`. Agent reading: the owner chose the three named files, so `.yarnrc` is not added; whether to add it is asked in E0.1-10.
 
-## Answered
+### E0.1-7 · Do messages git writes itself pass the commit check?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1 (clarification)
+- **Question:** The commit check (E0.1-2) rejects any first line that is not `type(scope)!: description`. Git writes some messages itself: `Merge branch 'x'` (git merge), `Revert "feat: ..."` (git revert) and `fixup! ...` / `squash! ...` (git commit --fixup). Should the check accept any of these?
+- **Blocks:** nothing now; the check is strict and rejects all four. Decides what E0.2's CI job accepts, and whether merge commits can land without rewording.
+- **Options:**
+  - A. Stay strict. Pro: one rule, no exceptions to audit; history stays uniform. Con: every merge and revert must be reworded by hand (for example `revert: feat: ...`), or merged with `--no-verify` locally.
+  - B. Accept git's `Merge ...` and `Revert "..."` forms. Pro: normal git use works. Con: two extra patterns; merge messages carry no type.
+  - C. B, plus `fixup!` and `squash!` locally only, rejected in CI. Pro: allows the usual fixup workflow before a rebase. Con: the hook and CI rules differ.
+- **Recommendation:** A for now. Whether merge commits exist at all depends on the merge method, which is not set yet; the check can loosen when that is decided.
+- **Answer (2026-12-09, owner's words):** "Stay strict". Agent reading: this is option A above. No change: `tools/git-hooks/commit-msg` already rejects `Merge ...`, `Revert "..."`, `fixup!` and `squash!` first lines.
+
+### E0.1-6 · Who owns `docs/spec/` and the rest of `.github/` in CODEOWNERS?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1 (clarification: security property)
+- **Question:** The answer to E0.1-1 gives the owner `CLAUDE.md`, `docs/decisions.md` and `.github/CODEOWNERS`, and an org team "the code paths". Three protected paths fit neither group clearly: `docs/spec/` (the protocol spec, second in authority after decisions), `.github/protected-paths` (the list that decides which changes get the heavy review) and the rest of `.github/` (CI workflows, protected by E0.1-5). Which group owns each?
+- **Blocks:** owner lines for those paths in `.github/CODEOWNERS`. They are marked WAITING. Nothing else in E0.1.
+- **Options:**
+  - A. The owner owns all three. Pro: the spec and the protected list change the security rules, like the binding docs; a team member cannot weaken them alone. Con: the owner reviews every spec edit and every CI change, which will be frequent from E0.2 on.
+  - B. The owner owns `.github/protected-paths`; the team owns `docs/spec/` and the rest of `.github/`. Pro: the list that sets review rules stays the owner's, like CODEOWNERS; routine spec and CI work is not held up. Con: a CI workflow change can still switch off a check without the owner (it does get the heavy review).
+  - C. The team owns all three. Pro: one rule: only the three named binding files are the owner's. Con: the protected list, which decides review depth for every later change, is not under the owner's sole control.
+- **Recommendation:** B. `.github/protected-paths` does the same job as CODEOWNERS (it decides who must review what), so it belongs with it; spec and CI changes are already caught by the heavy review.
+- **Answer (2026-12-09, owner's words):** "You own protected-paths; the team owns the rest". Agent reading: this is option B above. Done in `.github/CODEOWNERS`: an owner line `/.github/protected-paths @tnghieu`, placed with the other owner lines at the end so that, under last-match-wins, it and `/.github/CODEOWNERS` resolve to the owner even after the team's `/.github/` line is enabled above them. `docs/spec/` and the rest of `.github/` belong to the team and stay marked WAITING until the team's name is given (E0.1-1).
 
 ### E0.1-8 · Red team on E0.1: widen the protected-path list
 
@@ -72,7 +86,7 @@ Each entry needs:
   - B. A team, for example `@zaru-knowledge/maintainers`, with you as its only member for now. Pro: membership changes without editing CODEOWNERS (a protected file). Con: needs a team created in the org (your action).
   - C. A for `CLAUDE.md`, `docs/decisions.md` and CODEOWNERS itself; B for code paths. Pro: binding docs stay yours alone. Con: two lists to keep.
 - **Recommendation:** C. Binding documents need you by D-028; code paths will need several reviewers once the merge policy runs.
-- **Answer (2026-12-09, partly open):** C. The owner (`@tnghieu`) owns `CLAUDE.md`, `docs/decisions.md` and `.github/CODEOWNERS`; these owner lines are in `.github/CODEOWNERS`. An org team owns the code paths. **Still pending:** the team's name. Until it is given, the code paths have no owner line and are marked WAITING in `.github/CODEOWNERS`. Which group owns `docs/spec/`, `.github/protected-paths` and the rest of `.github/` is asked in E0.1-6.
+- **Answer (2026-12-09, partly open):** C. The owner (`@tnghieu`) owns `CLAUDE.md`, `docs/decisions.md` and `.github/CODEOWNERS`; these owner lines are in `.github/CODEOWNERS`. An org team owns the code paths. **Still pending:** the team's name. Until it is given, the code paths have no owner line and are marked WAITING in `.github/CODEOWNERS`. Which group owns `docs/spec/`, `.github/protected-paths` and the rest of `.github/` was asked in E0.1-6: the owner owns `.github/protected-paths`; the team owns `docs/spec/` and the rest of `.github/`, WAITING on the same team name.
 
 ### E0.1-2 · Conventional-commit enforcement: tool and rules
 
