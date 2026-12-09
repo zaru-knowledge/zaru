@@ -16,6 +16,7 @@ ADR-0079 status is **"Accepted (owner 2026-12-09); KEM pins wait on H4-2"**. Why
 - [ADR-0039](../../adr/0039-adr-acceptance-and-threat-model-rank.md) (owner rule): a record of an owner answer is Accepted when written; a ★ record also needs consultant review. E1.1 is not ★ in `docs/implementation-plan.md` (line 91; E1.2 and E1.3 are).
 - No rule makes acceptance wait on an open H-task. H4-2 gates the KEM pins and KEM code, not the record; the status line and Consequences say so.
 - One open entry bears on it: **E0.6-39** asks whether a record that places requirements on ★ work counts as ★. Its recommendation (A, "No") and the branch's literal reading keep this Accepted. If the owner answers "Yes", the status goes back to Proposed until consultant review. The status line names this.
+  *Correction (fix 1 of the record, [3-fix-record.md](3-fix-record.md)): this was already out of date. The owner answered E0.6-39 "No" on card HAG-70 at 2026-12-09T21:06:30Z, before this record was committed. The status line now says so, and E0.6-39 is under "Answered" in `owner-queue.md`.*
 
 ## Change map
 
@@ -80,6 +81,7 @@ These are written as agent readings in ADR-0079, "How it is applied", not as own
 1. **"Latest" means newest at least 14 days old.** This reads the note through the approved E1.1-9. It puts libcrux 0.0.13 off until 2026-12-23 and keeps every pick.
 2. **E1.1-5: no draft report.** The owner approved item 5 as worded, "and draft an upstream report". The audit found #957 already open, and the owner asked to verify each item is necessary. This record tracks #957 and offers a draft on request instead. A reviewer who reads "Approve all 10" as requiring the draft regardless should raise it with the owner.
 3. **E1.1-9 covers lock-only entries, and GitHub advisories count.** These extend the rule's reach under "no known vulnerabilities". They are stricter, never looser.
+   *Correction (fix 1 of the record, [3-fix-record.md](3-fix-record.md)): wrong for the security exception. Counting a maintainer's own GitHub repository advisory as a reason to skip the wait loosened the rule (red team B1). The owner confirmed on HAG-74 (2026-12-09T21:50:54Z) that only an independently reviewed advisory (RustSec or GitHub's reviewed database) lets a release skip the wait; `block-buffer 0.12.2` is a named one-off owner exception. Repository advisories stay in the CI scan, where they can only block.*
 
 ## Threat note
 
