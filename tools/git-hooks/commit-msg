@@ -1,0 +1,46 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+#
+# Conventional-commit check (E0.1; owner answer E0.1-2, 2026-12-09).
+#
+# Usage: commit-msg <file holding the commit message>
+#   Local hook:  git config core.hooksPath tools/git-hooks
+#   CI (E0.2):   run it once per commit message.
+#
+# The first line that is not empty and not a # comment must read
+#   type(scope)!: description
+# where type is one of the allowed types below, (scope) is optional and
+# free-form (no parentheses inside), and ! marks a breaking change. A
+# "BREAKING CHANGE:" footer also marks one; it needs no check here.
+
+set -eu
+
+types='feat|fix|docs|chore|refactor|test|ci|build|perf|revert'
+
+if [ "$#" -ne 1 ] || [ ! -r "$1" ]; then
+  echo "usage: $0 <commit message file>" >&2
+  exit 2
+fi
+
+# First line that is not blank and not a comment; stop at git's scissors line.
+header=$(awk '
+  /^# -+ >8 -+$/ { exit }
+  /^#/ { next }
+  /^[[:space:]]*$/ { next }
+  { print; exit }
+' "$1")
+
+if printf '%s\n' "$header" |
+  grep -Eq "^($types)(\([^()]+\))?!?: [^[:space:]].*\$"; then
+  exit 0
+fi
+
+cat >&2 <<MSG
+commit-msg: not a conventional commit:
+  ${header:-<empty message>}
+Expected: type(scope)!: description
+  type:  $(printf '%s' "$types" | sed 's/|/, /g')
+  scope: optional, free-form, in parentheses
+  !:     optional, marks a breaking change (or use a "BREAKING CHANGE:" footer)
+MSG
+exit 1
