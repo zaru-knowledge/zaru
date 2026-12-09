@@ -76,13 +76,23 @@
 #     and split on NUL bytes, never on newlines (flip red team, S4).
 # M8. Agent instruction files are never safe, whatever list they fall in
 #     (fix report 5, Open: /docs/research/*.md also matched
-#     docs/research/CLAUDE.md). After folding to lower case (M3), a path is
-#     protected if its last part (the file name) is any of claude.md,
-#     agents.md, gemini.md or .cursorrules, or if any folder in the path is
-#     named .claude or .cursor (so everything under such a folder, at any
-#     depth). This applies at any depth, before and regardless of the safe
-#     list. The names are the minimum; a new agent instruction file name is
-#     added here, never assumed safe.
+#     docs/research/CLAUDE.md; check 3: an exact name list missed
+#     CLAUDE.local.md and AGENTS.override.md, so M8 matches name prefixes).
+#     After folding to lower case (M3), a path is protected if:
+#     (a) its last part (the file name) STARTS WITH any of: claude, agents,
+#         agent., gemini, copilot, cursor, windsurf, cline or codex; or
+#     (b) any folder in the path is named .claude, .cursor, .github,
+#         .codex, .gemini, .windsurf or .vscode (so everything under such a
+#         folder, at any depth); or
+#     (c) its file name, with one leading dot removed, starts with any of
+#         the prefixes in (a) (so .cursorrules, .clinerules,
+#         .windsurfrules and .codex are covered too; without this,
+#         .cursorrules, protected by the earlier M8, would fall out).
+#     This applies at any depth, before and regardless of the safe list.
+#     Prefixes are deliberately broad: harmless names such as
+#     claude-notes.md or agents-survey.md are protected too (stricter is
+#     fine). A new agent instruction name that none of these prefixes
+#     covers is added here, never assumed safe.
 # ---------------------------------------------------------------------------
 
 # SAFE LIST (light review). Owner-queue E0.1-14 (a): "Trim it".
@@ -137,9 +147,13 @@
 #   change); docs/research/CLAUDE.md,
 #   docs/research/claude.MD, docs/research/AGENTS.md, docs/research/Gemini.md,
 #   docs/research/.cursorrules, docs/research/.claude/a.md,
-#   docs/research/.Cursor/rules.md and .claude/README.md (all protected, M8);
-#   docs/research/claude-notes.md and docs/research/agents-survey.md (safe:
-#   M8 matches whole names only, not part of a name).
+#   docs/research/.Cursor/rules.md, .claude/README.md,
+#   docs/research/CLAUDE.local.md, docs/research/AGENTS.override.md,
+#   docs/research/agents.md, docs/research/Gemini.MD,
+#   docs/research/copilot-instructions.md, docs/research/claude-notes.md
+#   and docs/research/agents-survey.md (all protected, M8: prefixes, so
+#   the last two, once safe controls, are protected now);
+#   docs/research/pq-signatures.md (safe: no M8 prefix).
 # - The commit check is skipped by --no-verify, rebase, cherry-pick,
 #   commit-tree and GitHub squash-merge, which writes the message from the
 #   PR title (red team 2, N4). CI must check the commits that land on main,

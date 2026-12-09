@@ -37,3 +37,15 @@ Applies the owner's answers on hive card HAG-71 (owner queue E0.1-14). Branch `e
 ## Follow-up: agent instruction files (rule M8)
 
 The first Open item is fixed by option (1). `.github/protected-paths` gets a new matching rule, M8: after folding to lower case, a path is protected if its file name is `claude.md`, `agents.md`, `gemini.md` or `.cursorrules`, or if any folder in it is named `.claude` or `.cursor`, at any depth and whatever list the path falls in. The E0.2 algorithm now applies M8 before the safe list. New checker tests: `docs/research/CLAUDE.md`, `docs/research/claude.MD`, `docs/research/AGENTS.md`, `docs/research/Gemini.md`, `docs/research/.cursorrules`, `docs/research/.claude/a.md`, `docs/research/.Cursor/rules.md` and `.claude/README.md` are protected; `docs/research/claude-notes.md` and `docs/research/agents-survey.md` stay safe, because M8 matches whole names only. The safe list itself is unchanged. The rule only narrows what is safe. The second Open item still applies: this edit needs its own second review and red-team check.
+
+## Follow-up 2: M8 matches name prefixes (check 3)
+
+Check 3 (FAIL) found that M8's exact name list missed `CLAUDE.local.md` and `AGENTS.override.md`; listing names one by one keeps missing variants. Fixer: worker-zaru-flip-fix4 (temp), on `a5835d1`.
+
+- **`.github/protected-paths`, M8** now matches prefixes, after folding to lower case: (a) a file name that starts with `claude`, `agents`, `agent.`, `gemini`, `copilot`, `cursor`, `windsurf`, `cline` or `codex`; (b) any folder in the path named `.claude`, `.cursor`, `.github`, `.codex`, `.gemini`, `.windsurf` or `.vscode`; at any depth, before and regardless of the safe list.
+- **Clause (c), added by me:** the same prefixes also match a file name with one leading dot removed. Without it, `.cursorrules`, which the earlier M8 protected and which has a checker test, would fall out of the rule (it starts with `.`, not `cursor`). It also covers `.clinerules`, `.windsurfrules` and `.codex`. It only narrows the safe list.
+- **Accepted cost:** harmless names such as `claude-notes.md` and `agents-survey.md` are protected now. The two old "safe control" tests are now protected cases.
+- **New checker tests:** `docs/research/CLAUDE.local.md`, `docs/research/AGENTS.override.md`, `docs/research/agents.md`, `docs/research/Gemini.MD` and `docs/research/copilot-instructions.md` are protected; `docs/research/pq-signatures.md` stays safe. All earlier M8 cases stay protected. I checked every case by hand against a short reference matcher; it is not committed, since the checker is E0.2's.
+- **`docs/research/` today** holds no file that M8 now protects, so no current safe path changes depth.
+- **`docs/owner-queue.md`:** check 3 S1: E0.1-14's Applied line no longer says only that M8 was removed; it says the old M8 went and a new M8 protects agent instruction files by name prefix. Check 3 N1: the Open preamble now says E0.1-14 was answered on 2026-12-09, not that it is open.
+- Still a protected edit: it needs its own second review and red-team check before merge.
