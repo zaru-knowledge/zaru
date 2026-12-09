@@ -1,0 +1,29 @@
+# ADR-0038: Transparency log and split-view defence
+
+- **Status:** Accepted. Records `architecture.md` as written by the owner on 2026-12-08.
+- **Date:** 2026-12-08
+- **Source:** [docs/architecture.md](../architecture.md), Transparency and split-view defense. Seeded by task E0.6.
+
+`architecture.md` outranks this record. If the two differ, `architecture.md` is right.
+
+## Context
+
+A server that shows one user a unique tree root or key can deanonymize that user or substitute keys (D-019). D-010 needs server keys published somewhere clients can check.
+
+## Decision
+
+Every membership root, revocation root, gateway key, OIDC key, policy list and release hash goes into an append-only Merkle log with SLH-DSA-signed heads. Clients:
+
+- keep the last head they verified;
+- require consistency proofs;
+- refuse to prove against a root they can't link to the head everyone else sees.
+
+From M4, at least two independent witnesses co-sign heads. Without witnesses, a server that shows a single user a unique root could identify that user. Until M4, clients cross-check heads through two separate endpoints, and the red team (E13.4) attacks this directly.
+
+## Consequences
+
+- The log service is E4.1, client verification E4.2 ★, witnesses E4.3 with owner task H10.
+- If the log is fully breached, the attacker can try split views; consistency checks and witnesses detect them (`architecture.md`, What each component learns).
+- The log key is an SLH-DSA key held in KMS where supported ([ADR-0020](0020-signing-keys-in-cloud-kms.md)).
+- Release hashes in the log are the base for reproducible builds (E10.5) and signed web bundles (E12.11).
+- The docs do not say who runs the two endpoints, how many roots may be logged, or how a log key is replaced ([docs/threat-model.md](../threat-model.md), findings F-10 and F-17).
