@@ -1,6 +1,6 @@
 # ADR-0034: Sign-in: global membership tree, proof statement and the two flows
 
-- **Status:** Accepted. Records `architecture.md` as written by the owner on 2026-12-08. Open problems OP-1, OP-2, OP-6 and OP-7 still apply.
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile. Open problems OP-1, OP-2, OP-6 and OP-7 still apply.
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Sign-in. Seeded by task E0.6.
 
@@ -33,6 +33,6 @@ The proof reveals only `R`, `P`, `N`, `app_id` and the challenge.
 ## Consequences
 
 - The circuit is E2.2 ★, revocation non-membership is E2.3 ★, the verifier is E2.5, the phone and web prover is E2.6. Enrollment is E5.1 ★, compat sign-in E5.2 ★, the strict protocol E5.3 ★, the OIDC provider E5.4.
-- Revoking a device without linking it to the account is open problem OP-1. A small early anonymity set is open problem OP-7, met by the single global tree, published set-size metrics and a developer warning below a threshold.
+- Revoking a device without linking it to the account is open problem OP-1. A small early anonymity set is open problem OP-7. `architecture.md` lists three candidate directions for it and settles none as the answer: one global tree across tenants, publishing set-size metrics, and warning developers below a threshold. The global tree is already part of enrollment, above. The plan (Key risks) names it and published set-size metrics as the mitigation. The developer warning appears only as a candidate.
 - The formal model covers enrollment and both sign-in modes (E10.1).
-- [docs/threat-model.md](../threat-model.md) records four threats to this design that the docs do not answer: nothing in the statement ties `k_id` to the enrolled leaf (F-08), a repeated challenge makes nullifiers linkable (F-09), many logged roots can still split the anonymity set (F-10), and nothing bounds new enrollments (F-11).
+- [docs/threat-model.md](../threat-model.md) records four threats to this design that the docs do not answer: nothing in the statement ties `k_id` to the enrolled leaf (F-08), a repeated challenge makes nullifiers linkable (F-09), many logged roots can still split the anonymity set (F-10), and nothing bounds new enrollments (F-11). The owner answered F-08 and F-09 on 2026-12-09: the tie becomes a stated requirement on E0.9 ([ADR-0040](0040-proof-must-tie-identity-key-to-leaf.md)), and the answer on nullifiers is recorded word for word in [ADR-0045](0045-nullifier-linking-owner-answer.md), with a follow-up question open (owner-queue entry E0.6-30).

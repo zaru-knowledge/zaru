@@ -1,6 +1,6 @@
 # ADR-0032: Components and what each learns
 
-- **Status:** Accepted. Records `architecture.md` as written by the owner on 2026-12-08.
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile.
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Components; What each component learns. Seeded by task E0.6.
 
@@ -42,5 +42,5 @@ What each holds and learns:
 - Each service is its own task: identity (E5), vault (E6), PIR (E11), log (E4), gateway and relay (E14), KMS adapters (E15.2). All start from the privacy-safe service skeleton (E0.4).
 - `services/identity`, `services/vault`, `services/pir` and `core/` are protected paths (`CLAUDE.md`, Merge policy).
 - The emulator runs every MVP service locally (E9.2).
-- The table is the baseline for the anonymity red team (E13.4): anything a component learns beyond its row is a break.
-- [docs/threat-model.md](../threat-model.md) records three places where other docs imply a component learns more than its row says (findings F-02 and F-03) or where a boundary is not drawn (finding F-04).
+- The anonymity red team is E13.4: cross-session linkability, split-view roots, size and timing correlation through OHTTP, revocation and enrollment leaks, and nullifier reuse. No doc says that this table defines what counts as a break for that suite.
+- [docs/threat-model.md](../threat-model.md) records three places where other docs imply a component learns more than its row says (findings F-02 and F-03) or where a boundary is not drawn (finding F-04). The owner answered F-02 and F-03 on 2026-12-09: D-012's wording stands ([ADR-0041](0041-strict-mode-wording-stands.md)), and the architecture stands against per-tenant metering ([ADR-0042](0042-architecture-stands-on-tenants-and-metering.md)).

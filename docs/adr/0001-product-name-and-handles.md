@@ -24,4 +24,4 @@ Each line is traced to the docs; none adds a decision.
 
 - The package, organization, image and domain names are fixed as listed. `CLAUDE.md` (Naming) repeats them, and adds the emulator image `zaruknowledge/emulator` (E0.5).
 - Registering the handles is owner task H1. The trademark search is owner task H6.
-- The "colander" reading is a known and accepted risk. `product.md` (Risks) gives the mitigation: lead with the three-monkeys story.
+- D-001 records the "colander" reading as a "Known risk". `product.md` (Risks) gives the mitigation: lead with the three-monkeys story.

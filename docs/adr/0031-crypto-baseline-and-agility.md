@@ -1,6 +1,6 @@
 # ADR-0031: Cryptographic baseline and crypto agility
 
-- **Status:** Accepted. Records `architecture.md` as written by the owner on 2026-12-08.
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile.
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Cryptographic baseline. Seeded by task E0.6.
 
@@ -14,11 +14,13 @@ D-005 to D-009 choose the hash, proof system, key exchange, signatures and symme
 
 Beyond D-005 to D-009, the baseline is:
 
-| Function | Primitive | Standard |
-|---|---|---|
-| Passphrase hardening (recovery kit only) | Argon2id | RFC 9106 |
-| Private reads | LWE-based PIR (YPIR / SimplePIR family) | Research, production-tested |
-| OHTTP encapsulation | HPKE with the hybrid KEM of D-007 | RFC 9458 + custom KEM |
+| Function | Primitive | Standard | Number-theory free? |
+|---|---|---|---|
+| Passphrase hardening (recovery kit only) | Argon2id | RFC 9106 | Yes |
+| Private reads | LWE-based PIR (YPIR / SimplePIR family) | Research, production-tested | Yes |
+| OHTTP encapsulation | HPKE with the hybrid KEM of D-007 | RFC 9458 + custom KEM | Yes |
+
+`architecture.md` also marks every row that restates D-005 to D-009 "Yes" in the same column.
 
 **Banned:** RSA, finite-field and elliptic-curve DH/DSA as a sole protection, pairings, Groth16, KZG, BBS+, and any trusted-setup ceremony. Two classical pieces remain, and neither is load-bearing: TLS (hygiene only, D-010) and the ES256 signature on compatibility-mode tokens (labelled classical, D-012).
 

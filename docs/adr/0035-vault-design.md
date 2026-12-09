@@ -1,6 +1,6 @@
 # ADR-0035: Vault: write, read, query and sync
 
-- **Status:** Accepted. Records `architecture.md` as written by the owner on 2026-12-08. Open problems OP-4 and OP-5 still apply.
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile. Open problems OP-4 and OP-5 still apply.
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Vault. Seeded by task E0.6.
 

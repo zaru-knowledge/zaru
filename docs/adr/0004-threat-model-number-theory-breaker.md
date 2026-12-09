@@ -22,7 +22,7 @@ D-004, word for word:
 
 Each line is traced to the docs; none adds a decision.
 
-- `architecture.md` (Cryptographic baseline) bans RSA, finite-field and elliptic-curve DH/DSA, pairings, Groth16, KZG, BBS+ and any trusted-setup ceremony. The primitive choices are [ADR-0005](0005-hashing.md) to [ADR-0009](0009-symmetric-encryption.md) and [ADR-0011](0011-hardware-keys.md).
+- `architecture.md` (Cryptographic baseline) bans "RSA, finite-field and elliptic-curve DH/DSA as a sole protection, pairings, Groth16, KZG, BBS+, and any trusted-setup ceremony". Whether "as a sole protection" allows RSA or elliptic curves as an extra layer is not settled ([docs/threat-model.md](../threat-model.md), finding F-01; owner-queue entry E0.6-1). The primitive choices are [ADR-0005](0005-hashing.md) to [ADR-0009](0009-symmetric-encryption.md) and [ADR-0011](0011-hardware-keys.md).
 - Two classical pieces remain and neither is load-bearing: TLS (hygiene only, [ADR-0010](0010-never-trust-tls.md)) and the ES256 signature on compatibility-mode tokens ([ADR-0012](0012-two-integration-modes.md)).
 - `architecture.md` (Threat model) adds that this attacker records all traffic, and must not get any key, plaintext or forgeable credential.
 - Protecting compatibility-mode tokens against this attacker is a stated non-goal (`architecture.md`, Guarantees).

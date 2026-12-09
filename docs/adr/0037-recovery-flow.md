@@ -1,6 +1,6 @@
 # ADR-0037: Recovery flow from the printed kit
 
-- **Status:** Accepted. Records `architecture.md` as written by the owner on 2026-12-08. Open problems OP-1 and OP-3 still apply.
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile. Open problems OP-1 and OP-3 still apply.
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Recovery (MVP). Seeded by task E0.6.
 
@@ -25,3 +25,4 @@ Losing every device and the kit means the account is lost.
 - The red team attacks recovery-kit misuse and stolen-device scenarios (E13.5). The formal model covers recovery (E10.1).
 - The kit alone is enough to restore the account (step 1), and its passphrase is optional (`architecture.md`, Keys on the device).
 - Publishing several revocation tags together, followed by one enrollment, may link those devices to each other and to the new leaf. That sits inside OP-1 but its notes do not name it ([docs/threat-model.md](../threat-model.md), finding F-17).
+- Step 2 works for whoever holds the account keys, not only the owner. No doc says what stops a thief who holds them from revoking the owner's devices (finding F-21).

@@ -6,7 +6,8 @@ This log holds recorded owner answers and structural implementation choices (`CL
 
 - **Authority.** This log is last in the order of authority. `decisions.md`, the spec, `architecture.md`, the plan and `product.md` all outrank it. A seeded record restates its source and never changes it.
 - **Format.** One file per record, `NNNN-short-slug.md`, with Context, Decision and Consequences. Copy [template.md](template.md). The format is recorded in [ADR-0029](0029-adr-log-format.md).
-- **Next number:** 0039.
+- **Next number:** 0046.
+- **Status.** *Proposed*, *Accepted* or *Superseded by NNNN*. The owner's rule is in [ADR-0039](0039-adr-acceptance-and-threat-model-rank.md): a record of an owner answer or decision is Accepted when written; a record of implementation mechanics is Accepted when its pull request merges; a ★ record also needs consultant review; a replaced record is marked "Superseded by NNNN".
 - **Before you write one.** If the docs don't settle a question, ask the owner first (D-028). An ADR records the owner's answer, or a structural choice of implementation mechanics. It is never a way to settle a question the docs leave open.
 
 ## Records seeded from decisions.md
@@ -48,21 +49,39 @@ Record `00NN` restates decision `D-0NN`, with the decision and its reason copied
 
 | ADR | Title | Status | Source |
 |---|---|---|---|
-| [0029](0029-adr-log-format.md) | Format of the ADR log | Proposed | E0.6, implementation mechanics |
+| [0029](0029-adr-log-format.md) | Format of the ADR log | Proposed until its pull request merges | E0.6, implementation mechanics |
 
 ## Records seeded from architecture.md
 
+These are Proposed. The owner's rule does not name a record that restates `architecture.md`, so the most cautious reading is used ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md)): each becomes Accepted when its pull request has merged and the consultants have reviewed it. `architecture.md` binds meanwhile.
+
+Three sections of `architecture.md` have no record: Threat model, Open protocol problems and Residual risks.
+
 | ADR | Title | Status | Source (section) | Open problems that still apply |
 |---|---|---|---|---|
-| [0030](0030-guarantees-limits-and-non-goals.md) | Guarantees, accepted limits and non-goals | Accepted | Guarantees | — |
-| [0031](0031-crypto-baseline-and-agility.md) | Cryptographic baseline and crypto agility | Accepted | Cryptographic baseline | — |
-| [0032](0032-components-and-what-each-learns.md) | Components and what each learns | Accepted | Components; What each component learns | — |
-| [0033](0033-device-key-hierarchy.md) | Keys on the device | Accepted | Keys on the device | OP-1, OP-2, OP-3 |
-| [0034](0034-sign-in-design.md) | Sign-in: global membership tree, proof statement and the two flows | Accepted | Sign-in | OP-1, OP-2, OP-6, OP-7 |
-| [0035](0035-vault-design.md) | Vault: write, read, query and sync | Accepted | Vault | OP-4, OP-5 |
-| [0036](0036-pairing-a-second-device.md) | Pairing a second device | Accepted | Pairing a second device | OP-2 |
-| [0037](0037-recovery-flow.md) | Recovery flow from the printed kit | Accepted | Recovery (MVP) | OP-1, OP-3 |
-| [0038](0038-transparency-and-split-view-defence.md) | Transparency log and split-view defence | Accepted | Transparency and split-view defense | — |
+| [0030](0030-guarantees-limits-and-non-goals.md) | Guarantees, accepted limits and non-goals | Proposed | Guarantees | — |
+| [0031](0031-crypto-baseline-and-agility.md) | Cryptographic baseline and crypto agility | Proposed | Cryptographic baseline | — |
+| [0032](0032-components-and-what-each-learns.md) | Components and what each learns | Proposed | Components; What each component learns | — |
+| [0033](0033-device-key-hierarchy.md) | Keys on the device | Proposed | Keys on the device | OP-1, OP-2, OP-3 |
+| [0034](0034-sign-in-design.md) | Sign-in: global membership tree, proof statement and the two flows | Proposed | Sign-in | OP-1, OP-2, OP-6, OP-7 |
+| [0035](0035-vault-design.md) | Vault: write, read, query and sync | Proposed | Vault | OP-4, OP-5 |
+| [0036](0036-pairing-a-second-device.md) | Pairing a second device | Proposed | Pairing a second device | OP-2 |
+| [0037](0037-recovery-flow.md) | Recovery flow from the printed kit | Proposed | Recovery (MVP) | OP-1, OP-3 |
+| [0038](0038-transparency-and-split-view-defence.md) | Transparency log and split-view defence | Proposed | Transparency and split-view defense | — |
+
+## Records of owner answers
+
+Each records an answer the owner gave to an entry in [owner-queue.md](../owner-queue.md), and is Accepted when written.
+
+| ADR | Title | Status | Answers | Answered |
+|---|---|---|---|---|
+| [0039](0039-adr-acceptance-and-threat-model-rank.md) | Who accepts an ADR, and where the threat model ranks | Accepted | E0.6-18 | 2026-12-09 |
+| [0040](0040-proof-must-tie-identity-key-to-leaf.md) | The sign-in proof must tie `k_id` to the enrolled leaf | Accepted | E0.6-8 | 2026-12-09 |
+| [0041](0041-strict-mode-wording-stands.md) | D-012's strict-mode wording stands, and the spec must make it true | Accepted | E0.6-2 | 2026-12-09 |
+| [0042](0042-architecture-stands-on-tenants-and-metering.md) | The architecture stands: Zaru attributes no read, write or sign-in to a tenant | Accepted | E0.6-3 | 2026-12-09 |
+| [0043](0043-client-code-delivery-non-goal.md) | Client-code delivery by stores, registries and operating systems is a non-goal, with a required check | Accepted | E0.6-6 | 2026-12-09 |
+| [0044](0044-web-lower-assurance-stated.md) | What "lower assurance" means on the web is stated | Accepted | E0.6-7 | 2026-12-09 |
+| [0045](0045-nullifier-linking-owner-answer.md) | Nullifier linking: the owner's answer, recorded as given | Accepted | E0.6-9 | 2026-12-09 |
 
 ## ADRs the docs already call for
 
@@ -80,4 +99,4 @@ None of these is written yet. Each takes the next free number when its task prod
 ## Related
 
 - [docs/threat-model.md](../threat-model.md): the threat model, also from E0.6.
-- [docs/owner-queue.md](../owner-queue.md): open questions for the owner, including those the threat model raised.
+- [docs/owner-queue.md](../owner-queue.md): questions for the owner, open and answered, including those the threat model raised.

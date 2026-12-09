@@ -1,6 +1,6 @@
 # ADR-0030: Guarantees, accepted limits and non-goals
 
-- **Status:** Accepted. Records `architecture.md` as written by the owner on 2026-12-08.
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile.
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Guarantees. Seeded by task E0.6.
 
@@ -12,7 +12,7 @@ D-002 promises full zero knowledge both ways, D-003 accepts three limits, and D-
 
 ## Decision
 
-Plaintext and long-term secrets exist only on a user's unlocked device. Every layer beyond the device holds only ciphertext, commitments or proofs.
+Plaintext and long-term secrets exist only on a user's unlocked device. Every layer beyond the device holds only ciphertext, commitments or proofs. Nothing load-bearing rests on number theory, so an attacker who can factor and solve discrete logs gains nothing (D-004).
 
 Five properties, each tested by the red team (E13):
 
@@ -31,3 +31,4 @@ Five properties, each tested by the red team (E13):
 - The red-team suites map to the properties: primitives (E13.2), ZK soundness (E13.3), anonymity (E13.4), protocol (E13.5).
 - `architecture.md` (Residual risks) lists what stays: lattice and code cryptanalysis, endpoint compromise, traffic analysis, side channels, web clients, compatibility mode.
 - [docs/threat-model.md](../threat-model.md) maps D-002 and D-003, clause by clause, to these properties, and records where the docs leave a guarantee unstated (findings F-02, F-06, F-07 and F-15).
+- On 2026-12-09 the owner answered three of those. D-012's strict-mode wording stands ([ADR-0041](0041-strict-mode-wording-stands.md)). The integrity of client code as delivered by app stores, package registries and operating systems becomes a fourth non-goal, with a required check ([ADR-0043](0043-client-code-delivery-non-goal.md)). The web's lower assurance is to be stated ([ADR-0044](0044-web-lower-assurance-stated.md)). `architecture.md` has not yet been changed to match; that edit goes through the protected-path process.

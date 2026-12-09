@@ -1,6 +1,6 @@
 # ADR-0033: Keys on the device
 
-- **Status:** Accepted. Records `architecture.md` as written by the owner on 2026-12-08. The derivation of the device secret is still open (OP-1).
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile. The derivation of the device secret is still open (OP-1).
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Keys on the device. Seeded by task E0.6.
 
