@@ -74,6 +74,15 @@
 #     `git diff -z --name-only --no-renames`, so a file moved out of a
 #     protected path shows its old path too (red-team review of E0.1, N2),
 #     and split on NUL bytes, never on newlines (flip red team, S4).
+# M8. Agent instruction files are never safe, whatever list they fall in
+#     (fix report 5, Open: /docs/research/*.md also matched
+#     docs/research/CLAUDE.md). After folding to lower case (M3), a path is
+#     protected if its last part (the file name) is any of claude.md,
+#     agents.md, gemini.md or .cursorrules, or if any folder in the path is
+#     named .claude or .cursor (so everything under such a folder, at any
+#     depth). This applies at any depth, before and regardless of the safe
+#     list. The names are the minimum; a new agent instruction file name is
+#     added here, never assumed safe.
 # ---------------------------------------------------------------------------
 
 # SAFE LIST (light review). Owner-queue E0.1-14 (a): "Trim it".
@@ -99,8 +108,8 @@
 # Notes for E0.2 (CI): how CI decides protected or safe.
 #
 # - Algorithm: take the paths from M7 for the commits that land on main (not
-#   only the PR head). For each path apply M6, M4, M5, then M3 and
-#   M1/M2 against the safe list above. Compare each pattern with the whole
+#   only the PR head). For each path apply M6, M4, M5, M8, then M3
+#   and M1/M2 against the safe list above. Compare each pattern with the whole
 #   path using a full match (Python re.fullmatch, or \A...\Z), never `$`,
 #   which also matches before a final newline (flip red team, S4). The
 #   change is light review only if EVERY path passes; one protected path
@@ -125,7 +134,12 @@
 #   and docs/research/a<newline>b.md (protected, M6); a symlink whose
 #   target uses .., one that chains through a second symlink, an absolute
 #   target and a looping target (M5, the last two protect the whole
-#   change).
+#   change); docs/research/CLAUDE.md,
+#   docs/research/claude.MD, docs/research/AGENTS.md, docs/research/Gemini.md,
+#   docs/research/.cursorrules, docs/research/.claude/a.md,
+#   docs/research/.Cursor/rules.md and .claude/README.md (all protected, M8);
+#   docs/research/claude-notes.md and docs/research/agents-survey.md (safe:
+#   M8 matches whole names only, not part of a name).
 # - The commit check is skipped by --no-verify, rebase, cherry-pick,
 #   commit-tree and GitHub squash-merge, which writes the message from the
 #   PR title (red team 2, N4). CI must check the commits that land on main,
