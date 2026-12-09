@@ -1,12 +1,14 @@
 # Zaru CODEOWNERS (E0.1). Owner answer E0.1-1, 2026-12-09.
 #
-# The owner owns the binding docs and this file. An org team will own the
-# code paths, but its name is not given yet, so those paths carry no owner
-# line: they are WAITING (owner queue E0.1-1, still partly open). Which group
-# owns /docs/spec/, /.github/protected-paths and the rest of /.github/ is
-# also open (owner queue E0.1-6).
+# The owner owns the binding docs, this file and .github/protected-paths
+# (owner answers E0.1-1 and E0.1-6). An org team owns the code paths,
+# /docs/spec/ and the rest of /.github/, but its name is not given yet, so
+# those paths carry no owner line: they are WAITING (owner queue E0.1-1,
+# still partly open).
 #
-# GitHub applies the last matching line, so the owner lines stay last.
+# GitHub applies the last matching line, so the owner lines stay last: the
+# team's /.github/ line, once enabled, must stay above the owner lines for
+# /.github/CODEOWNERS and /.github/protected-paths.
 
 # WAITING: code paths, owned by an org team whose name is pending (E0.1-1).
 # /core/
@@ -17,11 +19,12 @@
 # /sdk/**/keys
 # (CI and release config paths outside .github/, added by E0.2)
 
-# WAITING: group not yet settled (E0.1-6).
+# WAITING: owned by the same org team, name pending (E0.1-1, E0.1-6).
 # /docs/spec/
 # /.github/
 
-# Binding docs and this file: the owner.
-/CLAUDE.md            @tnghieu
-/docs/decisions.md    @tnghieu
-/.github/CODEOWNERS   @tnghieu
+# Binding docs, this file and the protected-path list: the owner.
+/CLAUDE.md                  @tnghieu
+/docs/decisions.md          @tnghieu
+/.github/CODEOWNERS         @tnghieu
+/.github/protected-paths    @tnghieu

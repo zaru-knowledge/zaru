@@ -6,9 +6,10 @@
 # consultant sign-off.
 #
 # Sources: CLAUDE.md "Merge policy", widened by owner answers E0.1-5 (all of
-# .github/) and E0.1-8 (red-team review of E0.1, hive card HAG-16: build and
+# .github/), E0.1-8 (red-team review of E0.1, hive card HAG-16: build and
 # toolchain config, manifests and lock files, licence files, planning docs,
-# and sdk/**/keys widened to sdk/**/*key*). CLAUDE.md's protected list lags
+# and sdk/**/keys widened to sdk/**/*key*) and E0.1-9 (build config at any
+# depth, plus package-manager config files). CLAUDE.md's protected list lags
 # until the owner edits it; until then this file is the longer list, and a
 # path in either list is protected.
 #
@@ -37,14 +38,23 @@
 # this file, CODEOWNERS and the CI config.
 /.github/
 
-# Build and toolchain config at the repo root (owner answer E0.1-8).
+# Build and toolchain config at any depth (owner answer E0.1-8, widened
+# from the repo root to any depth by owner answer E0.1-9).
 # .cargo/config.toml can swap the registry, linker or rustc wrapper;
-# rust-toolchain(.toml) picks the compiler; .gitattributes can hide a diff
-# (-diff) or run a filter; .gitignore can hide a new file from review.
-/.cargo/
-/rust-toolchain*
-/.gitattributes
-/.gitignore
+# rust-toolchain(.toml) picks the compiler; Cargo and rustup read both from
+# the build directory and every directory above it. .gitattributes can hide
+# a diff (-diff) or run a filter; .gitignore can hide a new file from review;
+# git applies both to every file below the directory that holds them.
+.cargo/
+rust-toolchain*
+.gitattributes
+.gitignore
+
+# Package-manager config at any depth (owner answer E0.1-9): each can point
+# downloads at another registry.
+.npmrc
+.yarnrc.yml
+gradle.properties
 
 # Manifests and lock files at any depth (owner answer E0.1-8): they choose
 # which third-party code is built and run.
