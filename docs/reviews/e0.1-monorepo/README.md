@@ -4,7 +4,7 @@ The `body` of each reviewing agent's report, word for word, except that absolute
 
 | File | Reviewer | Branch tip reviewed | Verdict |
 |---|---|---|---|
-| [1-review-a-FAIL.md](1-review-a-FAIL.md) | review A | `7842b55` | FAIL |
+| [1-review-a-FAIL.md](1-review-a-FAIL.md) | review A | not stated (it counts 4 branch commits) | FAIL |
 | [2-review-b-PASS.md](2-review-b-PASS.md) | review B (build, licences, hygiene) | `7842b55` | PASS |
 | [3-red-team-1-FAIL.md](3-red-team-1-FAIL.md) | red team 1 | `7842b55` | FAIL |
 | [4-second-review-FAIL.md](4-second-review-FAIL.md) | second review | `ddd40ac` | FAIL |

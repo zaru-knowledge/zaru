@@ -1,0 +1,12 @@
+VERDICT: PASS. f3e41b8..6073ef0 on owner-pack-week1. I changed nothing, committed nothing and contacted nobody. My outside reads were plain fetches of eprint.iacr.org/2026/1984 and the BSI PDF.
+
+CHECKS
+1. PASS. All four items are resolved. NEW 1: H4:12 and queue:66 now say "BSI reports that [Wei26] ... stated", and H4:13 and queue:70 add a paragraph marked "Not from BSI" about the paper's revision, with the eprint link. NEW 2: the unsourced "public dispute" remark is removed from H4:44. NEW 3: queue:54 now lists seven firms. NEW 4: H4:16 ("This pack's own reading") is now a bullet, so the finding-1 list is no longer split.
+2. PASS. Every new quoted sentence matches word for word. The abstract sentences (cost per run 2^89-2^98, 2^107-2^117 and 2^117-2^128 against 2^159-2^316; 100 to 1400 runs or a single run; "None of this is close to practical...") match the current eprint abstract. The page dates "2026-09-11: received" and "2026-10-06: last of 5 revisions" are in its HTML, and "version 0.5" matches the page note. The re-attributed BSI quotes match the PDF dated 29th September 2026 (p.3: "a complexity of between 2^99 and 2^102 operations for key recovery is stated"; the 120-bit, peer-review and no-practical-attack quotes appear on p.2-3). "Revised after those notes" is correct: 6 Oct is after 29 Sep.
+3. PASS. The added text is quotes and dates only. It draws no conclusion for D-007 or any other decision. The existing own-reading lines are reworded nowhere (H4:16 only changed indent and bullet), and queue:72 still ends with a question to the owner.
+4. PASS. The H4 Shortlists A and B intersected with the H5 Shortlists A and B give exactly zkSecurity, Nethermind (H5:17, plain row), Least Authority, Veridise, Trail of Bits, Quarkslab and Symbolic Software. This equals queue:54. No other firm is on both: PQShield and pereq are H4 only; Cure53, X41, NCC, Cantina and Zellic are H5 only.
+5. PASS. The commit has one parent, f3e41b8. It touches only docs/owner-queue.md (+2/-2 net changes at lines 54, 66, 70) and docs/owner/H4-crypto-consultants.md (lines 12, 13, 16, 44). git diff --check is clean.
+
+FINDINGS: none blocking. Optional style note: H4:12 reads "Among the recent papers it lists, BSI reports that [Wei26] ... stated", which is slightly redundant. It does not change the meaning.
+
+NOT CHECKED: the full Wei26 PDF (only the abstract and history), and anything outside this commit.
