@@ -31,7 +31,7 @@ Zaru is an open-source platform for anonymous, zero-knowledge sign-in and privat
 
 ## Merge policy
 
-- **Light-review paths** (only the paths on the safe list in `.github/protected-paths`: today the research notes `docs/research/*.md` and nine READMEs named one by one; matched by the rules in that file, without regard to case, and those rules protect some files even on that list): auto-merge when CI, the regression app and one independent agent review pass. A change is light review only if every path it touches is on that list. A protected path always gets the heavy review, whatever this line says.
+- **Light-review paths** (only the paths on the safe list in `.github/protected-paths`: today the research notes `docs/research/*.md` whose names are lowercase letters, digits and hyphens with at least one hyphen, and nine READMEs named one by one; matched by the rules in that file, without regard to case, and those rules protect some files even on that list): auto-merge when CI, the regression app and one independent agent review pass. A change is light review only if every path it touches is on that list. A protected path always gets the heavy review, whatever this line says.
 - **Protected paths** (every path not on that safe list: protected by default, whatever it is) also need:
   - the red-team check (E13);
   - a second independent review.

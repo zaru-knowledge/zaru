@@ -53,7 +53,8 @@
 #     ends in / (red team 2, B1: a trailing slash matches directories only).
 # M3. Without regard to case (owner answer E0.1-8). Fold both the path and
 #     the pattern to lower case before comparing. For a safe list this only
-#     widens what is safe to case variants of the same safe file.
+#     widens what is safe to case variants of the same safe file. Exception:
+#     M9 reads the file name exactly as committed, before folding.
 # M4. Regular files only. The path must be a regular, non-executable file
 #     (git mode 100644) in both the old and the new tree, or absent from one
 #     of them. A symlink (120000), an executable (100755) or a submodule
@@ -80,7 +81,8 @@
 #     CLAUDE.local.md and AGENTS.override.md, so M8 matches name prefixes).
 #     After folding to lower case (M3), a path is protected if:
 #     (a) its last part (the file name) STARTS WITH any of: claude, agents,
-#         agent., gemini, copilot, cursor, windsurf, cline or codex; or
+#         agent., gemini, copilot, cursor, windsurf, cline, codex, qwen,
+#         crush, grok or warp (check 4 added the last four); or
 #     (b) any folder in the path is named .claude, .cursor, .github,
 #         .codex, .gemini, .windsurf or .vscode (so everything under such a
 #         folder, at any depth); or
@@ -92,13 +94,31 @@
 #     Prefixes are deliberately broad: harmless names such as
 #     claude-notes.md or agents-survey.md are protected too (stricter is
 #     fine). A new agent instruction name that none of these prefixes
-#     covers is added here, never assumed safe.
+#     covers is added here, never assumed safe. Since check 4, M8 is the
+#     backstop: M9 is the rule that keeps agent instruction files out of
+#     the research notes, because a prefix list keeps missing new tools.
+# M9. Research note names (check 4: docs/research/QWEN.md, CRUSH.md,
+#     GROK.md and WARP.md passed as safe because M8 did not name them).
+#     A path that matches /docs/research/*.md is safe only if its file
+#     name, exactly as committed (case-sensitive, NOT folded by M3), fully
+#     matches the regular expression
+#         ^[a-z0-9]+(-[a-z0-9]+)+\.md$
+#     that is: lowercase letters, digits and hyphens, at least one hyphen,
+#     no leading, trailing or doubled hyphen, ending in lowercase .md. Any
+#     other name is protected. Agent instruction files usually have
+#     single-word names (QWEN.md, AGENTS.md, GEMINI.md), so the hyphen
+#     requirement protects them whatever the tool (M8 covers the dotted
+#     ones such as CLAUDE.local.md); it also protects lowercase qwen.md,
+#     which matters because macOS file systems are case-insensitive. Use a
+#     full match (\A...\Z or re.fullmatch), as for the safe list.
 # ---------------------------------------------------------------------------
 
 # SAFE LIST (light review). Owner-queue E0.1-14 (a): "Trim it".
 
 # 1. Docs prose that is not a binding or record doc: the research notes.
 #    One level only: a new folder under docs/research is protected.
+#    Only names that pass M9 (lowercase, digits, hyphens, one hyphen at
+#    least, as committed) are safe; every other name here is protected.
 /docs/research/*.md
 
 # 2. READMEs, path by path: the ones in the repo today. A new README is
@@ -119,7 +139,8 @@
 #
 # - Algorithm: take the paths from M7 for the commits that land on main (not
 #   only the PR head). For each path apply M6, M4, M5, M8, then M3
-#   and M1/M2 against the safe list above. Compare each pattern with the whole
+#   and M1/M2 against the safe list above, then M9 for a path that matched
+#   /docs/research/*.md (on the name as committed, not folded). Compare each pattern with the whole
 #   path using a full match (Python re.fullmatch, or \A...\Z), never `$`,
 #   which also matches before a final newline (flip red team, S4). The
 #   change is light review only if EVERY path passes; one protected path
@@ -153,7 +174,11 @@
 #   docs/research/copilot-instructions.md, docs/research/claude-notes.md
 #   and docs/research/agents-survey.md (all protected, M8: prefixes, so
 #   the last two, once safe controls, are protected now);
-#   docs/research/pq-signatures.md (safe: no M8 prefix).
+#   docs/research/QWEN.md, docs/research/qwen.md, docs/research/crush.md,
+#   docs/research/Grok.md, docs/research/WARP.md, docs/research/notes.md
+#   and docs/research/Pq-Signatures.md (all protected: M9, and M8 for the
+#   first five); docs/research/pq-signatures.md and
+#   docs/research/host-app-trust.md (safe: pass M9, no M8 prefix).
 # - The commit check is skipped by --no-verify, rebase, cherry-pick,
 #   commit-tree and GitHub squash-merge, which writes the message from the
 #   PR title (red team 2, N4). CI must check the commits that land on main,

@@ -49,3 +49,14 @@ Check 3 (FAIL) found that M8's exact name list missed `CLAUDE.local.md` and `AGE
 - **`docs/research/` today** holds no file that M8 now protects, so no current safe path changes depth.
 - **`docs/owner-queue.md`:** check 3 S1: E0.1-14's Applied line no longer says only that M8 was removed; it says the old M8 went and a new M8 protects agent instruction files by name prefix. Check 3 N1: the Open preamble now says E0.1-14 was answered on 2026-12-09, not that it is open.
 - Still a protected edit: it needs its own second review and red-team check before merge.
+
+## Follow-up 3: research note names (check 4)
+
+Check 4 (FAIL) found that `docs/research/QWEN.md` passed as light review, and so did `CRUSH.md`, `GROK.md` and `WARP.md`: a prefix list keeps missing new agent tools. This pass fixes the class, not the names. Fixer: worker-zaru-flip-fix5 (temp), on `9f5a3a3`.
+
+- **`.github/protected-paths`, new rule M9:** a path that matches `/docs/research/*.md` is safe only if its file name, exactly as committed (case-sensitive, not folded by M3), fully matches `^[a-z0-9]+(-[a-z0-9]+)+\.md$`: lowercase letters, digits and hyphens, at least one hyphen. Agent instruction files usually have single-word names, so the hyphen requirement protects them whatever the tool. It also protects lowercase `qwen.md`, which matters because macOS file systems are case-insensitive. M3 now names M9 as its one exception; the safe list's item 1 and the E0.2 algorithm step name M9 too.
+- **M8 stays as the backstop**, with `qwen`, `crush`, `grok` and `warp` added to its prefix list in (a). The rule text now says M9, not the prefix list, is what keeps agent files out of the research notes.
+- **New checker tests:** `docs/research/QWEN.md`, `qwen.md`, `crush.md`, `Grok.md`, `WARP.md`, `notes.md` and `Pq-Signatures.md` are protected; `docs/research/pq-signatures.md` and `docs/research/host-app-trust.md` are safe. I checked every case, and the four current research notes (`host-app-trust.md`, `pairing-k-data.md`, `plan-simplification.md`, `strict-channel.md`), by hand against a short reference matcher; all four current notes stay safe. The matcher is not committed, since the checker is E0.2's.
+- **`docs/owner-queue.md`:** E0.1-14's Applied line names the four new M8 prefixes and M9.
+- **`CLAUDE.md:34`:** the gloss said "the research notes `docs/research/*.md`", which is now wider than the rule, so it now reads "the research notes `docs/research/*.md` whose names are lowercase letters, digits and hyphens with at least one hyphen". The owner's HAG-66 sentence is unchanged, word for word. Nothing else in `CLAUDE.md` changed.
+- Still a protected edit: it needs its own second review and red-team check before merge.
