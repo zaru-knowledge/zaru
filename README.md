@@ -21,14 +21,24 @@ Status: planning. The first SDK is Flutter (iOS, Android, Web).
 |---|---|---|
 | `core/` | Rust workspace: the shared core (`zaru` crate) | Apache-2.0 |
 | `circuits/` | STARK circuits | Apache-2.0 |
-| `services/` | Server-side services | AGPL-3.0 |
+| `services/` | Server-side services | AGPL-3.0-only |
 | `sdk/flutter/` | `zaru_flutter` package | Apache-2.0 |
 | `sdk/server/` | Rust and Node server SDKs | Apache-2.0 |
-| `apps/regression/` | Regression app (D-025) | pending (owner queue E0.1-3) |
-| `redteam/` | Red-team harness (D-024) | pending (owner queue E0.1-3) |
-| `infra/` | Cloud-neutral infra modules | pending (owner queue E0.1-3) |
-| `docs/` | Decisions, plan, architecture, spec | pending (owner queue E0.1-3) |
+| `apps/regression/` | Regression app (D-025) | Apache-2.0 |
+| `redteam/` | Red-team harness (D-024) | Apache-2.0 |
+| `infra/` | Cloud-neutral infra modules | Apache-2.0 |
+| `docs/` | Decisions, plan, architecture, spec | Apache-2.0 |
 
 Protected paths are listed in [.github/protected-paths](.github/protected-paths).
 
-Licences: Apache-2.0 for the core, circuits and SDKs; AGPL-3.0 for the services.
+## Commits
+
+Commits follow conventional commits (owner answer E0.1-2). Turn on the local check once per clone:
+
+```sh
+git config core.hooksPath tools/git-hooks
+```
+
+Allowed types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `build`, `perf`, `revert`. The scope is optional and free-form; `!` or a `BREAKING CHANGE:` footer marks a breaking change. Tests: `sh tools/test-commit-msg.sh`. E0.2 runs the same check in CI.
+
+Licences (D-022, owner answers E0.1-3 and E0.1-4): `AGPL-3.0-only` for `services/`; Apache-2.0 for everything else, including the root files and tooling (see [LICENSE](LICENSE)). Every source file carries an `SPDX-License-Identifier` header.
