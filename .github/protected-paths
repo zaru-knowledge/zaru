@@ -134,15 +134,19 @@
 #     decisions) are not pointer files. Not pointer files either, because
 #     naming safe paths is their job: this file, tools/protected_paths.py
 #     and tools/test_protected_paths.py (all protected).
-#     "Names it": after M3, some run of the characters A-Z a-z 0-9 . _ - /
-#     in the pointer file, trailing dots removed, as written or (only if it
-#     holds a /) with .md added, resolves to the path from the pointer
-#     file's folder or from the repo root (`.` and `..` normalised); or it
-#     resolves to no file of that tree and ends with / and the path (a URL,
-#     fail closed). Folder and glob references (docs/research/,
-#     docs/research/*.md) are not followed. A pointer file that holds a
-#     safe file's stem without such a reference is shown as a warning and
-#     does not change the grade.
+#     "Names it": after M3, and after the escaped separators \/, \u002f,
+#     \x2f, %2f and backslashes are read as /, some run of the characters
+#     A-Z a-z 0-9 . _ - / in the pointer file, trailing dots removed, as
+#     written or (only if it holds a /) with .md added, resolves to the
+#     path from the pointer file's folder or from the repo root (`.` and
+#     `..` normalised); or it resolves to no file of that tree and ends
+#     with / and the path (a URL, fail closed); or its last two parts equal
+#     the path's last two parts (research/x.md: a tool may resolve from
+#     another folder; fail closed). Folder and glob references
+#     (docs/research/, docs/research/*.md) and chains through Markdown
+#     files that are not pointer files are not followed. A pointer file
+#     that holds a safe file's stem without such a reference is shown as a
+#     warning and does not change the grade.
 # ---------------------------------------------------------------------------
 
 # SAFE LIST (light review). Owner-queue E0.1-14 (a): "Trim it".

@@ -417,6 +417,14 @@ def link_reason(path: bytes, links: LinkTargets) -> str | None:
 # itself, the checker and its tests. Each is protected (tools/, .github/).
 M10_EXEMPT = (LIST_PATH, "tools/protected_paths.py", "tools/test_protected_paths.py")
 M10_TOKEN = re.compile(rb"[A-Za-z0-9._/-]+")
+# Escaped separators read as "/" before tokenising (automated security
+# review of fix 1): JSON/TOML/YAML "\/", "\u002f", "\x2f", URL "%2f",
+# and a backslash used as a Windows separator.
+M10_SEPARATORS = re.compile(rb"\\u002f|\\x2f|%2f|\\/|\\+", re.IGNORECASE)
+
+
+def _unescape(data: bytes) -> bytes:
+    return M10_SEPARATORS.sub(b"/", data)
 
 
 def is_pointer_file(path: bytes, mode: str) -> bool:
@@ -438,7 +446,8 @@ def _token_names(token: str, ref_dir: list[str], target: str, existing: set[str]
     It does if, as written or with `.md` added, it resolves to the target
     from the pointer file's folder or from the repo root. A run that resolves
     to no file of the tree (a URL, a path from another root) names the
-    target also when it ends with "/" and the target (fail closed).
+    target also when it ends with "/" and the target (fail closed), and
+    any run whose last two parts are the target's last two parts does.
     """
     t = token.rstrip(".")
     if not t:
@@ -455,6 +464,14 @@ def _token_names(token: str, ref_dir: list[str], target: str, existing: set[str]
         if target in hits:
             return True
         if v.endswith("/" + target) and not any(h in existing for h in hits):
+            return True
+        # A tool may resolve from another folder than ours (its own working
+        # folder, a search path). Fail closed: a reference whose last two
+        # parts equal the target's last two parts names it, wherever it
+        # resolves ("research/x.md", "core/readme.md").
+        tparts = target.split("/")
+        vparts = [x for x in v.split("/") if x not in ("", ".")]
+        if len(tparts) >= 2 and len(vparts) >= 2 and vparts[-2:] == tparts[-2:]:
             return True
     return False
 
@@ -496,7 +513,7 @@ def pointer_scan(git: Git, trees: list[str], safe: list[str]) -> tuple[dict[str,
                 continue
             ref_text = show(ref)
             ref_dir = ref.decode("latin-1").lower().split("/")[:-1]
-            data = git.blob(oid)
+            data = _unescape(git.blob(oid))
             low = data.lower()
             tokens = [m.group(0).decode("ascii").lower() for m in M10_TOKEN.finditer(data)]
             for p in safe:

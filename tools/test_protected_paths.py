@@ -447,6 +447,17 @@ class Pointers(Case):
         r = self.edit_note({b"tools/x.toml": (R, b"include = '../docs/research/./host-app-trust.md'\n")})
         self.assertProtected(r, NOTE, "M10")
 
+    def test_tail_from_another_folder_protects(self):  # a tool's own working folder
+        r = self.edit_note({b"tools/x.toml": (R, b"include = 'research/host-app-trust.md'\n")})
+        self.assertProtected(r, NOTE, "M10")
+
+    def test_escaped_separators_protect(self):  # automated security review of fix 1
+        for text in (b'{"read": "docs\\/research\\/host-app-trust.md"}', b"docs%2Fresearch%2Fhost-app-trust.md",
+                     b"docs\\research\\host-app-trust.md", b'"docs\\u002fresearch\\u002fhost-app-trust.md"'):
+            with self.subTest(text=text):
+                r = self.edit_note({b"tools/x.json": (R, text + b"\n")})
+                self.assertProtected(r, NOTE, "M10")
+
     def test_url_protects(self):
         url = b"see https://example.invalid/blob/main/docs/research/host-app-trust.md.\n"
         r = self.edit_note({b"core/zaru/build.rs": (R, url)})
