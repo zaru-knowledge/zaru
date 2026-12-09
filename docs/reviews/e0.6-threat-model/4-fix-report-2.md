@@ -96,6 +96,13 @@ Each needs the protected-path process. Edits to `decisions.md` also need the own
 12. **E5.4, E5.5 and milestone M2** (PLAN-1). E5.4 ("ES256 compact JWT plus a detached ML-DSA-87 signature") cannot be built as written; E5.5 holds no ES256 key; M2's "OIDC compatibility" goes. The new text waits for the owner's D-012 wording.
 13. **M3, M6 and E0.9** (PLAN-2). Zero-knowledge authorization moves from M6 ("ZK attribute policies") into M3, with the tasks it needs: a circuit, issuer keys and audit scope; E0.9 designs it (agent reading, ADR-0077). ★-scale; the merge policy's red-team and consultant steps apply.
 
+### threat-model.md (from plan review 1, red team should-fix 2)
+
+Added on branch `plan-review-1` by agent `worker-zaru-plan-fix1`; agent text. Zero-knowledge authorization joins the MVP (agent reading of ADR-0077, pending the owner's confirmation on hive card HAG-70), and `threat-model.md` does not yet cover it.
+
+1. **Issuer asset.** Add an asset for the attribute issuer's tree, roots and issuing key (AS-8 and AS-15 cover only the compat issuer), and an attacker who is both issuer and verifier: the app's own backend, if the owner's answer to Q4 (owner-queue PLAN-6, open) makes it the issuer. What it could try: many roots or tiny trees, an attribute value given to one or a few users, a chosen challenge against a stable per-verifier nullifier, and linking an unbound proof to the signed-in session.
+2. **F-08, F-09 and F-10 carried over to attribute trees.** F-08: bind the attribute leaf to the enrolled account, so a leaf cannot be proved under another account. F-09: how the challenge and nullifier scope of an attribute proof are formed. F-10: how often issuer roots are published and which root a client uses. The plan already puts these on E0.9 part 4; the threat model gains them as findings or as notes on F-08 to F-10, as the docs-sync pass decides.
+
 ### ADR log, when `architecture.md` is edited (red team B1 (c))
 
 1. ADR-0030 to ADR-0037 carry "Changed by" lines. When `architecture.md` is edited for an answer, the record that restates that section is updated to match and its "Changed by" line for that answer is removed. Whether a record may become Accepted before that is asked in E0.6-38.

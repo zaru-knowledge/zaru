@@ -14,7 +14,7 @@ Each entry needs:
 
 ## Open
 
-Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38 and E0.6-39 are open. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
+Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38, E0.6-39 and PLAN-3 to PLAN-8 are open. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
 
 **Most urgent:** E0.6-26 blocks E0.1 and E0.2 (the protected-path list and the required checks) as well as E0.9.
 
@@ -168,6 +168,168 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - **A. No.** A record of what the owner said is Accepted when written; the consultants review the design E0.9 produces, not the record of the owner's words. *Pros:* matches the rule as written; the owner's words do not wait. *Cons:* none known beyond today's state.
   - **B. Yes.** Any record that places a requirement on ★ work also needs consultant review. *Pros:* consultants see every constraint on ★ work early. *Cons:* the owner's own answers wait on consultants who are not yet hired (H4).
 - **Recommendation:** A. The consultants still sign off the ★ design itself under the merge policy.
+- **Answer:** _open_
+
+### PLAN-3 — Compatibility mode: drop for good, or leave room for a later post-quantum path?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 3, binding decisions (D-003, D-008, D-012, D-025). From plan review 1 (card HAG-67, Q1; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q1.
+- **Question, as the card asked it:**
+
+  > **Compatibility mode: drop for good, or leave room for a later quantum-safe version?** Plan review: `docs/research/plan-simplification.md` (branch `plan-review-1`). Your answer removed the elliptic-curve token. A standard-shaped token signed only with a post-quantum signature could come back later if verifier libraries support it. Decisions touched: D-003(1), D-008, D-012, D-025.
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **Strict only now, room for a later post-quantum compatibility path**
+  >
+  > D-012 is reworded; nothing is built for it in the MVP (M3).
+
+  Option 2:
+
+  > **Drop compatibility mode for good**
+  >
+  > D-012 is removed.
+
+- **Rows touched (agent list):** D-003(1), D-008 ("such as tokens"), D-012, D-025; consistent with D-017 (the server SDK becomes mandatory) and D-019 (the OIDC key in the log goes; `architecture.md` names it).
+- **Blocks:** the wording of D-012, D-003 limit (1) and D-025 ("both modes"; plan task E9.1 already says strict mode is the only mode in the MVP); whether deferred rows E5.2 and E5.4 stay or go.
+- **Recommendation:** option 1. It keeps D-004 whole today and leaves room, behind the same interface, for a later path that uses only post-quantum signatures.
+- **Answer:** _open_
+
+### PLAN-4 — One signature scheme (SLH-DSA only) instead of two?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 3, binding decisions (D-008, D-020). From plan review 1 (card HAG-67, Q2; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q2.
+- **Question, as the card asked it:**
+
+  > **One signature scheme instead of two?** With the elliptic-curve token gone, nothing needs ML-DSA-87. Zaru could use SLH-DSA (hash-based, the most conservative) for every signature. ML-DSA would stay a registered option, not built. Needs the backend to prove itself with its certified key-exchange key, and a home for SLH-DSA keys (H2-1). Changes D-008, D-020.
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **SLH-DSA only; ML-DSA registered, not built**
+  >
+  > Simpler, one scheme to audit; SLH-DSA signatures are larger and slower.
+
+  Option 2:
+
+  > **Keep both**
+  >
+  > No change to D-008.
+
+- **Rows touched (agent list):** D-008, D-020; tied to owner-queue entry H2-1 and to the strict-channel research ([ADR-0074](adr/0074-strict-mode-backend-key-research-first.md)).
+- **Blocks:** whether E1.3 builds ML-DSA-87; E15.2 and H2-1 (key custody).
+- **Recommendation:** option 1, applied only once its gate holds (agent text, red team of plan review 1): the strict-mode channel must authenticate the backend by decapsulating with its certified key-exchange (KEM) key, which is still a research candidate under ADR-0074. If that research settles on a per-handshake signature instead, this question comes back to you before anything changes. E10.1 must then prove implicit authentication, resistance to key-compromise impersonation and forward secrecy for that channel.
+- **Answer:** _open_
+
+### PLAN-5 — Web release timing: M4 with signed bundles, or signed bundles pulled into M3?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 3, binding decisions (D-016; D-032 as approved, changed by [ADR-0078](adr/0078-no-web-release-until-signed-bundles.md)). From plan review 1 (card HAG-67, Q3; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q3.
+- **Question, as the card asked it:**
+
+  > **Web release timing.** You chose no web release until signed bundles exist. The plan puts the web SDK release with signed bundles (E12.11) at launch (M4) and rewords D-016.
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **Web at M4 with signed bundles; reword D-016**
+  >
+  > MVP (M3) ships iOS and Android.
+
+  Option 2:
+
+  > **Pull signed bundles into M3**
+  >
+  > Web in the MVP; more work before M3.
+
+- **Rows touched (agent list):** D-016, D-032 (approved on HAG-51, not yet in the file), D-010.
+- **Blocks:** the wording of D-016 and D-032; the milestone of E12.11 and of the web release (E8.10, E12.4).
+- **Recommendation:** option 1. It is what the owner's chosen option on HAG-51 described ("This moves web out of the first release").
+- **Answer:** _open_
+
+### PLAN-6 — Zero-knowledge authorization: who may issue attributes in the MVP?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (scope and a security trade-off). From plan review 1 (card HAG-67, Q4; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q4.
+- **Question, as the card asked it:**
+
+  > **Zero-knowledge authorization: who may issue the attributes a user proves (for example "is a paying member")?** The review found it fits the MVP (M3) if kept narrow. Estimated cost: 8-12 agent-weeks for the new tasks (15-22 including design, formal model and red team) and about a quarter to a third more audit scope for the circuits.
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **Only the app`s own backend, in the MVP**
+  >
+  > Narrow and fits M3; other issuers later. Cost the red team found: the backend that issues the attribute also checks the proof, so a weak design could let it link a proof to the user (few users per group, tiny attribute sets, the same session). E0.9 must design against that, with a minimum group size.
+
+  Option 2:
+
+  > **Any issuer**
+  >
+  > More flexible; larger design and audit; risks M3.
+
+- **Rows touched (agent list):** D-002, D-003(2), D-006, D-030 (approved, not yet in the file); D-019 if E0.9 puts issuer roots in the log.
+- **Blocks:** E0.9 part 4, E2.7, E5.8 and E8.12 (scope); the plan's issuer statements, which read "per the owner's answer to Q4 (open)" until answered.
+- **Recommendation:** option 1, with the cost the card states: the backend that issues the attribute also checks the proof, so E0.9 must design against linking (published, rate-limited issuer roots, a minimum group size per attribute value, challenge and nullifier rules, and a transport that does not tie the proof to the signed-in session). Whether zero-knowledge authorization is built in M3 at all is asked separately on hive card HAG-70 (last question, open).
+- **Answer:** _open_
+
+### PLAN-7 — May the PIR spike cost a whole-shard download option?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (scope of E11.1; D-013 only if the option later becomes the default). From plan review 1 (card HAG-67, Q5; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q5.
+- **Question, as the card asked it:**
+
+  > **May we cost a simpler private-read option?** Today private reads use PIR (private information retrieval, lattice-based). Without it Zaru would learn which records each user reads. A whole-shard download hides that with no lattice assumption, at a bandwidth cost. Costing only; you decide after.
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **Yes, cost it in E11.1, decide after**
+  >
+  > PIR stays the plan meanwhile.
+
+  Option 2:
+
+  > **No**
+  >
+  > Keep PIR only.
+
+- **Rows touched (agent list):** D-013 ("lattice-based") only if the option later becomes the default; none now. Relates to [ADR-0063](adr/0063-pir-second-assumption-question.md).
+- **Blocks:** the scope of E11.1.
+- **Recommendation:** option 1. Costing changes nothing; PIR stays the plan.
+- **Answer:** _open_
+
+### PLAN-8 — Developer choices: only options at or above the security floor?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off and developer experience). From plan review 1 (card HAG-67, Q6; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q6.
+- **Question, as the card asked it:**
+
+  > **Developer choices: only options at or above the security floor?** Developers choose per use case among options; may they pick ones below the floor E0.9 sets (for example "trust the first key you see"), clearly labelled?
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **Only at or above the floor**
+  >
+  > Every option meets the minimum; weaker ones are never offered.
+
+  Option 2:
+
+  > **Allow weaker options, labelled**
+  >
+  > More flexible; SDK shows a warning.
+
+- **Rows touched (agent list):** none reworded. Bears on [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) and proposed D-036 (fix report 2).
+- **Blocks:** the floor E0.9 sets for every developer-selectable option; E1.5 (algorithm registry), E9.4 (console choices) and the research candidates `BackendTrust` and `KeyCustody`.
+- **Recommendation:** option 1. One floor everywhere; the strict-channel research recommends the same (no trust on first use).
 - **Answer:** _open_
 
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names
