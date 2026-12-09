@@ -39,7 +39,27 @@ Each entry needs:
 - **Recommendation:** A for now. Whether merge commits exist at all depends on the merge method, which is not set yet; the check can loosen when that is decided.
 
 
+### E0.1-9 · Protect build config files below the repo root, and package-manager config files?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1 (clarification: security property)
+- **Question:** E0.1-8 protects `.cargo/`, `rust-toolchain*`, `.gitattributes` and `.gitignore` at the repo root only (`/` anchored, as asked). The same files work below the root too: Cargo reads `.cargo/config.toml` and rustup reads `rust-toolchain.toml` from the build directory and every directory above it, and git applies a `.gitattributes` or `.gitignore` in any directory to the files under it. Package managers also read config files that are neither manifests nor lock files and can swap the registry: `.npmrc`, `.yarnrc.yml`, `gradle.properties`. Should the list protect these (a) at any depth and (b) the package-manager config files too?
+- **Blocks:** nothing now. Paths under `core/` and the three protected services are covered already. The gap is the unprotected rest: for example `services/relay/.cargo/config.toml`, `apps/regression/.gitattributes` with `-diff` (hides a file's changes in review), or `apps/regression/backend/.npmrc` pointing npm at another registry.
+- **Options:**
+  - A. Protect both at any depth: drop the leading `/` on the four root patterns and add `.npmrc`, `.yarnrc*`, `gradle.properties`. Pro: closes the gap the red team found for every directory. Con: more PRs take the heavy review (these files change rarely).
+  - B. Any depth for the four root patterns only; leave package-manager config files out. Pro: smaller change. Con: a registry swap through `.npmrc` still gets only the light review.
+  - C. Keep the list as it is. Pro: none beyond less review. Con: the gap above.
+- **Recommendation:** A. The red team's case for the root files holds in any directory, and these files rarely change, so the extra review cost is small.
+
 ## Answered
+
+### E0.1-8 · Red team on E0.1: widen the protected-path list
+
+- **Date:** 2026-12-09 (hive card HAG-16)
+- **Stop condition:** 1 (clarification: security property)
+- **Question:** The red-team review of E0.1 changed a root `.cargo/config.toml`, a `rust-toolchain.toml` and a `.gitattributes` without touching any protected path, so each change would get only the light review although it changes what is built or what a reviewer sees. Should the list also cover build and toolchain config, manifests and lock files, licence files and the planning docs, and should `sdk/**/keys` be widened?
+- **Blocks:** completing `.github/protected-paths` (E0.1) and the checks in E0.2.
+- **Answer (2026-12-09, owner's words):** "Add all of it". Added to `.github/protected-paths`: `/.cargo/`, `/rust-toolchain*`, `/.gitattributes`, `/.gitignore`; manifests and lock files at any depth for the package managers the layout implies (Cargo; pub; npm, yarn, pnpm and bun for the Node code; CocoaPods, Swift Package Manager and Gradle for the Flutter iOS and Android builds); every licence file (`LICENSE*`); `docs/implementation-plan.md`, `docs/owner-queue.md`, `docs/adr/`; `sdk/**/keys` widened to `sdk/**/*key*`. The owner also chose matching without regard to case: gitignore syntax cannot express it, so it is a rule in the file header and note N1 for E0.2. `CLAUDE.md`'s protected list is the owner's edit. Whether the root-only files should be protected at any depth is asked in E0.1-9.
 
 ### E0.1-1 · Owner handle for CODEOWNERS
 
