@@ -14,6 +14,42 @@ Each entry needs:
 
 ## Open
 
+### E0.1-12 · Protected by default, or keep adding to the list?
+
+- **Date:** 2026-12-09 (hive card HAG-59, raised by red team 2)
+- **Stop condition:** 1 (clarification: security property)
+- **Question (as the card shows it):** Should the merge policy flip to "everything is protected unless listed as light-review"? Three review rounds have each found more files outside the protected list that can run code or change the rules. The latest round found these, none protected today:
+  - **Agent and editor config:** `.claude/`, any `CLAUDE.md` in a subfolder, `AGENTS.md`, `.mcp.json`, `.vscode/`, `.devcontainer/`, `.envrc`. A nested `CLAUDE.md` can tell agents working in that folder to skip the rules.
+  - **Scripts CI will run:** `tools/`, which holds the commit check.
+  - **Licence files under other names:** `LICENCE`, `NOTICE`, `COPYING`, `REUSE.toml`.
+  - **More build files:** the Gradle wrapper, `.gitmodules`, `Makefile`, `Dockerfile`, Dart `build.yaml`.
+  - **Docs and services:** `docs/architecture.md`, `services/common`, `services/log`.
+
+  A list of dangerous files will keep having gaps. The alternative is to protect everything and list only what is safe. Either way, agents make the matching edit to `CLAUDE.md` under second review and red team, as its own merge policy requires for a protected path; say so if you want to make that edit yourself.
+- **Blocks:** the remaining protected-path gaps of the E0.1 reviews (second review S3; red team 2 S1, S2, the S4 list, N2, N6). E0.1 is not done until this is answered and applied in its own change.
+- **Options (as the card shows them):**
+  - A. "Flip: protected by default": "Every change gets the second review and red team, except a short light-review list: docs prose that is not a binding or record doc, the regression app own source, and READMEs. Closes the whole class of gaps. More review work per change."
+  - B. "Keep the list; add all five groups": "Closes every gap found so far. The next round may find more."
+  - C. "Keep the list; add only what runs code or steers agents": "Agent and editor config, CI scripts, build files and licence names. Leaves `docs/architecture.md` and the other services under light review."
+  - D. "Leave the list as it is": "No more review load. The gaps found stay open until CI (E0.2) or a later round."
+- **Recommendation:** A (the card's recommended option). Each round has found a new class of file; only a default closes the class.
+- **Answer:** none yet (2026-12-09). Not implemented on branch `e0.1-monorepo`: when answered, it gets its own change.
+
+### E0.1-13 · `CLAUDE.md`'s non-protected bullet now overlaps the protected list
+
+- **Date:** 2026-12-09
+- **Stop condition:** 10 (conflict: the docs contradict each other)
+- **Question:** `CLAUDE.md`'s Merge policy now lists the protected paths your answers E0.1-5, E0.1-8, E0.1-9 and E0.1-10 added, and names `.github/protected-paths` as the full list. The bullet above it still reads "**Non-protected paths** (UI, docs, examples, tooling, infra modules): auto-merge when ...". Read alone, "docs" covers `docs/implementation-plan.md`, `docs/owner-queue.md` and `docs/adr/`; "tooling" covers `.cargo/`, `rust-toolchain*`, package-manager config and manifests; "infra modules" and "UI" cover any `LICENSE*`, `.gitignore` or manifest inside `infra/` or `apps/regression/`. All of those are now protected. The agents that fixed E0.1 were told not to reword that line. How should it read?
+- **Blocks:** nothing in E0.1's files; the protected bullet names the full list. Until answered, an agent that reads only the first bullet can treat a protected path as light review.
+- **Options:**
+  - A. Reword the bullet to "**Non-protected paths** (any path not in `.github/protected-paths`, for example UI, docs prose, examples, infra modules)". Agents make the edit under second review and red team. Pro: one rule, no overlap. Con: another protected edit to `CLAUDE.md`.
+  - B. Add one sentence: "A path in the protected list is protected even if it fits a non-protected example." Pro: smallest change. Con: two bullets that still read as overlapping.
+  - C. Answer it together with E0.1-12: if you flip to protected by default, both bullets are rewritten anyway. Pro: one edit. Con: the overlap stays until E0.1-12 is applied.
+  - D. You make the edit yourself. Pro: your wording. Con: waits for you.
+- **Recommendation:** C if you choose E0.1-12's flip, otherwise A. The flip rewrites this bullet anyway; without it, A removes the overlap in one line.
+
+## Answered
+
 ### E0.1-11 · Who owns the licence files and the planning records in CODEOWNERS?
 
 - **Date:** 2026-12-09
@@ -25,8 +61,8 @@ Each entry needs:
   - B. The team owns all four. Pro: no review load for you. Con: a team member could change licence terms, or misrecord one of your answers, without you.
   - C. You own `LICENSE*`, `docs/owner-queue.md` and `docs/adr/`; the team owns `docs/implementation-plan.md`. Pro: licence terms and the record of your answers stay yours; routine plan upkeep is not held up. Con: a task's acceptance criteria can change without you (with the heavy review).
 - **Recommendation:** C. Licence terms and recorded owner answers are your decisions, like the binding docs; the plan changes often and the heavy review already covers it.
-
-## Answered
+- **Answer (2026-12-09, owner's words):** "You own licences, queue and records; the team owns the plan". The chosen option as the card showed it: label "You own licences, queue and records; the team owns the plan", detail "Changes to what you decided or licensed need your review. Day-to-day plan edits go to the team."
+- **Agent reading:** this is option C above. Done in `.github/CODEOWNERS`: owner lines `LICENSE*`, `/docs/owner-queue.md` and `/docs/adr` with the other owner lines at the end (last match wins, so `core/LICENSE` resolves to the owner, not the team's `/core` line); a team line `/docs/implementation-plan.md`.
 
 ### E0.1-10 · Protect Yarn 1's `.yarnrc` and Bun's `bunfig.toml` too?
 
@@ -78,7 +114,7 @@ Each entry needs:
   - B. The owner owns `.github/protected-paths`; the team owns `docs/spec/` and the rest of `.github/`. Pro: the list that sets review rules stays the owner's, like CODEOWNERS; routine spec and CI work is not held up. Con: a CI workflow change can still switch off a check without the owner (it does get the heavy review).
   - C. The team owns all three. Pro: one rule: only the three named binding files are the owner's. Con: the protected list, which decides review depth for every later change, is not under the owner's sole control.
 - **Recommendation:** B. `.github/protected-paths` does the same job as CODEOWNERS (it decides who must review what), so it belongs with it; spec and CI changes are already caught by the heavy review.
-- **Answer (2026-12-09, owner's words):** "You own protected-paths; the team owns the rest". Agent reading: this is option B above. Done in `.github/CODEOWNERS`: an owner line `/.github/protected-paths @tnghieu`, placed with the other owner lines at the end so that, under last-match-wins, it and `/.github/CODEOWNERS` resolve to the owner even after the team's `/.github/` line is enabled above them. `docs/spec/` and the rest of `.github/` belong to the team and stay marked WAITING until the team's name is given (E0.1-1).
+- **Answer (2026-12-09, owner's words):** "You own protected-paths; the team owns the rest". Agent reading: this is option B above. Done in `.github/CODEOWNERS`: an owner line `/.github/protected-paths @tnghieu`, placed with the other owner lines at the end so that, under last-match-wins, it and `/.github/CODEOWNERS` resolve to the owner even after the team's `/.github/` line is enabled above them. `docs/spec/` and the rest of `.github/` belong to the team; their team lines were switched on once the team's name was given (E0.1-1, answer 2).
 
 ### E0.1-8 · Red team on E0.1: widen the protected-path list
 
@@ -86,7 +122,8 @@ Each entry needs:
 - **Stop condition:** 1 (clarification: security property)
 - **Question:** The red-team review of E0.1 changed a root `.cargo/config.toml`, a `rust-toolchain.toml` and a `.gitattributes` without touching any protected path, so each change would get only the light review although it changes what is built or what a reviewer sees. Should the list also cover build and toolchain config, manifests and lock files, licence files and the planning docs, and should `sdk/**/keys` be widened?
 - **Blocks:** completing `.github/protected-paths` (E0.1) and the checks in E0.2.
-- **Answer (2026-12-09, owner's words):** "Add all of it". Added to `.github/protected-paths`: `/.cargo/`, `/rust-toolchain*`, `/.gitattributes`, `/.gitignore`; manifests and lock files at any depth for the package managers the layout implies (Cargo; pub; npm, yarn, pnpm and bun for the Node code; CocoaPods, Swift Package Manager and Gradle for the Flutter iOS and Android builds); every licence file (`LICENSE*`); `docs/implementation-plan.md`, `docs/owner-queue.md`, `docs/adr/`; `sdk/**/keys` widened to `sdk/**/*key*`. The owner also chose matching without regard to case: gitignore syntax cannot express it, so it is a rule in the file header and note N1 for E0.2. `CLAUDE.md`'s protected list is the owner's edit. Whether the root-only files should be protected at any depth is asked in E0.1-9.
+- **Answer (2026-12-09, owner's words):** "Add all of it". The chosen option as the card showed it: label "Add all of it", detail "Closes every gap found. More changes get the heavy review, docs included."
+- **Agent reading:** added to `.github/protected-paths`: `/.cargo/`, `/rust-toolchain*`, `/.gitattributes`, `/.gitignore`; manifests and lock files at any depth for the package managers the layout implies (Cargo; pub; npm, yarn, pnpm and bun for the Node code; CocoaPods, Swift Package Manager and Gradle for the Flutter iOS and Android builds); every licence file (`LICENSE*`); `docs/implementation-plan.md`, `docs/owner-queue.md`, `docs/adr/`; `sdk/**/keys` widened to `sdk/**/*key*`. The owner also chose matching without regard to case: gitignore syntax cannot express it, so it is a rule in the file header and note N1 for E0.2. The question asked whether "the protected-path list in `CLAUDE.md`" should be widened, so `CLAUDE.md`'s Merge policy now names these paths and `.github/protected-paths` as the full list, matched without regard to case (branch `e0.1-monorepo`, under second review and red team). Whether the root-only files should be protected at any depth is asked in E0.1-9.
 
 ### E0.1-1 · Owner handle for CODEOWNERS
 
@@ -122,7 +159,8 @@ Each entry needs:
   - D. Check only the PR title in CI and squash-merge. Pro: one check per PR. Con: needs a squash-only merge policy (also your call) and usually a third-party Action.
 - **Sub-question:** allowed types. Proposal: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `build`, `perf`, `revert`; scope optional and free-form; `!` or a `BREAKING CHANGE:` footer for breaking changes.
 - **Recommendation:** A with the proposed types. For a security product, avoiding a dependency tree outweighs the polish of commitlint.
-- **Answer (2026-12-09):** A with the proposed types. A short in-repo shell script (regex check), used as a local `commit-msg` hook and later as a CI job in E0.2. Types `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `build`, `perf`, `revert`; scope optional and free-form; `!` or a `BREAKING CHANGE:` footer for breaking changes; no third-party dependency. Done in `tools/git-hooks/commit-msg`, tests in `tools/test-commit-msg.sh`. Messages git writes itself are asked in E0.1-7.
+- **Answer (2026-12-09, owner's words):** "In-repo shell script". The chosen option as the card showed it: label "In-repo shell script", detail "A short regex check used as a local `commit-msg` hook and as a CI job. No third-party dependency, easy to audit. We maintain it."
+- **Agent reading:** this is option A above. The card also proposed the types `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `build`, `perf`, `revert`, an optional scope, and `!` or a `BREAKING CHANGE:` footer for breaking changes, and said "Say so if you want a different list". The owner's answer does not mention them. Using that list, and making the scope free-form (any text without parentheses), is an agent reading of a mechanics choice, not an owner answer; the owner can change either (D-028: silence is not approval). Done in `tools/git-hooks/commit-msg`, tests in `tools/test-commit-msg.sh`. Messages git writes itself are asked in E0.1-7. After red team 2 (S3, N3) the check no longer skips comment lines and requires a printable ASCII first character of the description.
 
 ### E0.1-3 · Licence for paths D-022 does not name
 
@@ -136,7 +174,8 @@ Each entry needs:
   - C. A, but `docs/` under CC-BY-4.0. Pro: the usual licence for prose. Con: a third licence to track.
   - D. No root `LICENSE`, only per-directory files. Pro: no ambiguity about which licence wins. Con: GitHub and scanners show the repo as unlicensed.
 - **Recommendation:** A. The regression app is a reference integrators should copy freely (product.md: "a working reference"), and one permissive licence for non-service code is easiest to audit.
-- **Answer (2026-12-09):** A. Apache-2.0 for `apps/regression/`, `redteam/`, `infra/`, `docs/` and root tooling, plus a root `LICENSE` (Apache-2.0) with a note that `services/` is AGPL-3.0. Done: a `LICENSE` in each of those directories and at the root.
+- **Answer (2026-12-09, owner's words):** "Apache-2.0 for all, with a root LICENSE". The chosen option as the card showed it: label "Apache-2.0 for all, with a root LICENSE", detail "Root file notes that `services/` is AGPL-3.0. Simple; integrators can copy the reference app freely. The regression test backend is service-like code under a permissive licence."
+- **Agent reading:** this is option A above: Apache-2.0 for `apps/regression/`, `redteam/`, `infra/`, `docs/` and root tooling, plus a root `LICENSE` (Apache-2.0) with a note that `services/` is AGPL-3.0. Done: a `LICENSE` in each of those directories and at the root. The root file's preamble, including its sentence "Directories that carry their own LICENSE file use the licence in that file", is agent-written.
 
 ### E0.1-4 · AGPL-3.0 "only" or "or later", and per-file licence headers
 
@@ -149,7 +188,8 @@ Each entry needs:
   - `AGPL-3.0-or-later`. Pro: forward compatible; the FSF's suggested default. Con: a future version written by the FSF would apply without your say.
 - **Options (b):** headers on every file (pro: licence stays clear when files are copied, REUSE-compliant; con: noise, a check to maintain) or directory `LICENSE` files only (pro: simple; con: copied files lose their licence).
 - **Recommendation:** `AGPL-3.0-only` and SPDX headers on every source file, checked in CI (E0.2). Control over terms and clear provenance suit a "verify, don't trust" project.
-- **Answer (2026-12-09):** services are `AGPL-3.0-only`; every source file carries an SPDX header. The CI check for headers belongs to E0.2.
+- **Answer (2026-12-09, owner's words):** "only, with headers". The chosen option as the card showed it: label "only, with headers", detail "Headers checked in CI (E0.2)."
+- **Agent reading:** services are `AGPL-3.0-only`; every source file carries an SPDX header. The CI check for headers belongs to E0.2.
 
 ### E0.1-5 · Are CODEOWNERS and the protected-path list themselves protected?
 
@@ -163,4 +203,5 @@ Each entry needs:
   - B. Protect all of `.github/`. Pro: also covers CI workflows (already "CI and release config"). Con: issue templates and similar files get the heavy review.
   - C. Leave as is. Pro: none beyond less review. Con: the gap above.
 - **Recommendation:** B, and add the line to `CLAUDE.md`'s protected list (a protected-path change you approve).
-- **Answer (2026-12-09):** B. All of `.github/` is a protected path. Done in `.github/protected-paths`. The matching line in `CLAUDE.md`'s protected list is the owner's edit (CLAUDE.md is a binding doc).
+- **Answer (2026-12-09, owner's words):** "Protect all of `.github/`". The chosen option as the card showed it: label "Protect all of `.github/`", detail "Also covers CI workflows. Issue templates and similar files get the heavy review too."
+- **Agent reading:** this is option B above (the card listed it first). All of `.github/` is a protected path. Done in `.github/protected-paths`. The question the owner saw said "Either yes option adds a line to the protected list in `CLAUDE.md`", so `CLAUDE.md`'s Merge policy now names all of `.github/` (branch `e0.1-monorepo`, under second review and red team).
