@@ -3,8 +3,11 @@
 # Flutter CI (E0.2): format, analyze and test every Flutter/Dart package
 # (sdk/flutter, apps/regression and any other pubspec.yaml), then build the
 # apps for Android and Web on Linux. iOS builds on macOS only when started by
-# hand (workflow_dispatch, input "ios"): macOS minutes cost about 10x and the
-# owner chose "Free for now" (HAG-17).
+# hand (workflow_dispatch, input "ios"). That is an agent choice, not part of
+# owner answer HAG-17 ("Free for now" chose free plans, not runners): macOS
+# minutes cost about 10x. It was stated in E0.2-1 ("Linux except a manual
+# iPhone build"), which the owner approved, but never asked on its own.
+# Downside: an iOS break goes unseen until someone runs the build by hand.
 #
 # Web is built and tested, never released or deployed (ADR-0078: no web
 # release until signed bundles exist). No build output is uploaded.

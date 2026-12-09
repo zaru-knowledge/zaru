@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Review gate (E0.2): grades every pull request "light" or "protected" by
-# .github/protected-paths (rules M1 to M9), labels it, and writes which review
+# .github/protected-paths (rules M1 to M10), labels it, and writes which review
 # gates apply into the run summary. Reports only: on the free plan GitHub
 # enforces nothing; agents hold the merge policy (owner answer HAG-17,
 # CLAUDE.md "Merge policy").
@@ -19,13 +19,28 @@
 # Fail closed: no checker on the base, a checker error, or an unreadable or
 # unparsable safe list labels the pull request "protected" and fails the run.
 #
+# The label is a hint, never the decision (red team 2, S1). It can be stale
+# between a push and the next run, after main moves (no event re-grades), or
+# set by hand or by another workflow. Before merging, the merging agent
+# re-runs `python3 tools/protected_paths.py --base <current main> --head
+# <pull request head>` from main, or reads this workflow's check run whose
+# head SHA equals the pull request's head now; a pull request with both
+# labels is protected. A "light" grade holds only against the base it was
+# computed for.
+#
+# A head commit whose message holds a skip instruction ([skip ci] and the
+# like) skips every pull_request workflow, so their checks never go red;
+# this gate still runs (pull_request_target) and fails then (red team 2, S2).
+#
 # Every action is pinned by full commit hash; the tag is a comment.
 
 name: review-gate
 
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    # labeled: a "light" added by hand or by another workflow is graded
+    # again. Labels this job adds use GITHUB_TOKEN and start no run.
+    types: [opened, synchronize, reopened, edited, ready_for_review, labeled]
   push:
     branches: [main]
 
@@ -73,14 +88,16 @@ jobs:
           path: trusted
           persist-credentials: false
 
-      - name: fetch the change as git data (never run)
+      # Git objects only: "!/*" checks out no file of the change into this
+      # write-token job (red team 2, N1). The checker reads git objects.
+      - name: fetch the change as git data (never checked out, never run)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.event.after }}
           path: change
           fetch-depth: 0
           persist-credentials: false
-          sparse-checkout: .github/protected-paths
+          sparse-checkout: "!/*"
           sparse-checkout-cone-mode: false
 
       - name: grade
@@ -105,6 +122,15 @@ jobs:
             echo "grade=protected" >> "$GITHUB_OUTPUT"
             echo "failed=true" >> "$GITHUB_OUTPUT"
             echo "## Protected-path check: **protected** (checker error; fail closed)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # Skip instructions in the head commit (red team 2, S2). The message
+          # goes to a file, never into an expression.
+          if git -C change log -1 --format=%B "$HEAD" > "$RUNNER_TEMP/head-msg" 2>/dev/null &&
+             ! grep -qiE '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|skip-checks:[[:space:]]*true' "$RUNNER_TEMP/head-msg"; then
+            echo "skipci=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "skipci=true" >> "$GITHUB_OUTPUT"
+            echo "**The head commit holds a skip instruction (or could not be read): the other workflows did not run. Treat CI as failed.**" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: label the pull request
@@ -132,4 +158,10 @@ jobs:
         if: always() && steps.grade.outputs.failed != 'false'
         run: |
           echo "::error::the protected-path check could not grade this change; it is treated as protected"
+          exit 1
+
+      - name: fail on a skip instruction
+        if: always() && steps.grade.outputs.skipci != 'false'
+        run: |
+          echo "::error::the head commit skips the pull_request workflows ([skip ci] or similar), or could not be read; CI did not run, so it counts as failed"
           exit 1

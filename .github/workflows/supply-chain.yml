@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Supply chain (E0.2): an SBOM for the Rust core and a reproducibility check
-# stub. Linux only, free tier (owner answer HAG-17).
+# stub. Linux runners only, to stay on the free plans (owner answer HAG-17,
+# "Free for now"); the runner choice is an agent choice stated in E0.2-1.
 #
 # - SBOM: CycloneDX JSON from cargo-cyclonedx, kept as a build artifact for
 #   14 days. Flutter packages get an SBOM once they exist and a tool is
@@ -10,10 +11,13 @@
 #   two different checkout paths and target folders, and compares the
 #   SHA-256 of every output. It proves only that the build does not depend
 #   on paths or leftovers. The real check (independent builders, published
-#   hashes, the signed release log) is E10.5.
-# - Signed artifacts: deferred to the release tasks (E10.5, E12.x). No
-#   signing key exists, and CI never creates or stores one (H13 key
-#   ceremony; CLAUDE.md stop condition 4). Nothing here is released.
+#   hashes, the signed release log) is planned in E10.5; owner question
+#   E0.2-3 asks whether E0.2 must state more now.
+# - Signed artifacts: not built here. No signing key exists, and CI never
+#   creates or stores one (H13 key ceremony; CLAUDE.md stop condition 4).
+#   Nothing here is released. Whether signing and the ADR-0065 statements
+#   (who reproduces a build, which key signs releases) wait for E10.5 /
+#   E12.x is owner question E0.2-3, open; this file does not decide it.
 #
 # Every action is pinned by full commit hash; the tag is a comment.
 
