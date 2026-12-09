@@ -1,6 +1,6 @@
 # Fix report 3: E0.2 CI (branch `e0.2-ci`)
 
-By worker-zaru-e02-fix3 (temp), 2026-12-09. Answers [6-check.md](6-check.md) (check 2 of fix 2). `main` had not moved (`ec5b64c` is already in the branch), so no merge was needed. Fix commits: `e02fffa` (checker, tests, list, workflows) and `96ba6fe` (owner queue).
+By worker-zaru-e02-fix3 (temp), 2026-12-09. Answers [6-check.md](6-check.md) (check 2 of fix 2). `main` had not moved (`ec5b64c` is already in the branch), so no merge was needed. Fix commits: `e02fffa` (checker, tests, list, workflows), `96ba6fe` (owner queue), and a follow-up that corrects the label comment.
 
 ## Agent decision the owner may reverse
 
@@ -16,7 +16,7 @@ By worker-zaru-e02-fix3 (temp), 2026-12-09. Answers [6-check.md](6-check.md) (ch
 | B1, second layer | Kept M4 and M5 as they are, and added the check's "simpler and wider" fix for links already in a tree (on the base tip, or after an owner exception): a file that any symlink in a tree checked resolves to, or that sits under a folder a link resolves to, is an M10 pointer file, whatever its name. It reuses M5's resolution (`_resolve`). It only makes more paths protected. | `tools/protected_paths.py:445` (`is_link_target`), `:556` and `:592` (`pointer_scan`); rule text `.github/protected-paths:165` |
 | B1 tests | Class `NoSymlinks`, the five cases asked for, in `B1_CASES` (`:560`): a symlinked dot folder (`.kiro -> kirorules`), a symlinked file in a dot folder (`.clinerules/rules.md -> ../notes/rules.md`), a nested `core/.roo -> ../agentcfg`, `.github/instructions -> ../agentdocs`, and a plain link in `src/` (`core/zaru/src/notes.md`). Each is tested with the link **added in the change** (banned, protected, CLI exit 1, error text checked; `:585`) and with the link **only on the base** (not banned; the note is protected by M10 through the second layer; `:603`), plus the link gained by `main` after the branch point (`:616`). Also: a file turned into a link (`:625`), a link added and removed inside the range (`:629`), keeping or removing an existing link is not banned (`:637`), exit 0 without links, and the summary text. The five base-only cases fail if the second layer is switched off (checked by hand). | `tools/test_protected_paths.py:560` to the end of `NoSymlinks` |
 | E0.2-3 not recorded | Recorded as **Answered**, moved under "Answered", quoting card HAG-73's third question, its options and the answer word for word from `tasks.json` (`a`: "Defer signing and rebuild checks to E10.5/E12", `chosen`: [0]). The summary line at the top of the queue is updated. | `docs/owner-queue.md:17`, `:2141` |
-| Nit: comment in `review-gate.yml` next to the label step | Done: the label follows the grade only; a run that fails for another reason (skip instruction, banned symlink) can leave `light` on a red run, and the merge rule reads the check run, never the label alone. | `.github/workflows/review-gate.yml:142` to `:148` |
+| Nit: comment in `review-gate.yml` next to the label step | Done: the label follows the grade only; a run that fails for another reason (a skip instruction) can leave `light` on a red run; a banned symlink always labels `protected`, and the merge rule reads the check run, never the label alone. | `.github/workflows/review-gate.yml:142` to `:148` |
 
 ## Tests
 

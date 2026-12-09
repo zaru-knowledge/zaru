@@ -142,10 +142,10 @@ jobs:
       - name: label the pull request
         # always(): a failed or skipped grade still gets the "protected" label.
         # The label follows the grade only. A run that fails for another
-        # reason (a skip instruction in the head commit, or a symlink M11
-        # bans) can still leave "light" here while the run is red: the
-        # merge rule reads this workflow's check run, never the label alone
-        # (check 1 of fix 1, nit).
+        # reason (a skip instruction in the head commit) can still leave
+        # "light" here while the run is red: the merge rule reads this
+        # workflow's check run, never the label alone (check 1 of fix 1,
+        # nit). A symlink M11 bans always labels "protected".
         if: always() && github.event_name == 'pull_request_target'
         env:
           GH_TOKEN: ${{ github.token }}
