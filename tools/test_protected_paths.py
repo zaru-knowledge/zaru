@@ -268,6 +268,17 @@ class Symlinks(Case):
         r = self.grade(head, base=base)
         self.assertProtected(r, NOTE, "M5")
 
+    def test_dotdot_after_symlinked_folder(self):  # review 2, B1
+        base = base_entries()
+        base[b"docs/research/z/keep.md"] = (R, b"k\n")
+        base[b"dl"] = (L, b"docs/research/z")
+        base[b"host-app-trust.md"] = (R, b"decoy\n")
+        base[b"core/build.rs"] = (L, b"../dl/../host-app-trust.md")
+        head = dict(base)
+        head[NOTE] = (R, b"edited\n")
+        r = self.grade(head, base=base)
+        self.assertProtected(r, NOTE, "M5")
+
     def test_chain(self):
         r = self.with_links({b"core/a": b"b", b"core/b": b"../docs/research/host-app-trust.md"})
         self.assertProtected(r, NOTE, "M5")
@@ -401,27 +412,82 @@ class Range(Case):
         r = pp.check(self.repo.dir, main2, h)
         self.assertEqual(r["grade"], "light")  # main's own change is not the PR's
 
+    def test_symlink_on_base_tip(self):  # review 2 B2, red team 2 B1
+        b = self.repo.commit(base_entries())
+        link = {b"core/l": (L, b"../docs/research/host-app-trust.md")}
+        main2 = self.repo.commit({**base_entries(), **link}, parents=[b])
+        h = self.repo.commit({**base_entries(), NOTE: (R, b"edited\n")}, parents=[b])
+        r = pp.check(self.repo.dir, main2, h)
+        self.assertProtected(r, NOTE, "M5")
 
-class Residual(Case):
-    """6-check.md residual: a protected file that points a tool at a
-    hyphenated research note. M1-M9 grade an edit to that note light; the
-    checker warns (owner question E0.2-2 asks whether to make it a rule)."""
 
-    def test_agent_file_import_warns(self):
-        base = {**base_entries(), b"CLAUDE.md": (R, b"@docs/research/host-app-trust.md\n")}
-        r = self.change({NOTE: (R, b"edited\n")}, base=base)
+class Pointers(Case):
+    """M10 (owner answer E0.2-2, "Add the rule"): a safe file named by an
+    agent instruction file or a non-Markdown file is protected. Started as
+    the 6-check.md residual; review 2 S4 and N1 widened it."""
+
+    def edit_note(self, extra: dict, edit: bytes = NOTE):
+        base = {**base_entries(), **extra}
+        return self.change({edit: (R, b"edited\n")}, base=base)
+
+    def test_agent_file_import_protects(self):
+        r = self.edit_note({b"CLAUDE.md": (R, b"@docs/research/host-app-trust.md\n")})
+        self.assertProtected(r, NOTE, "M10")
+
+    def test_agent_file_without_extension_protects(self):  # review 2, N1
+        r = self.edit_note({b"core/CLAUDE.md": (R, b"read docs/research/host-app-trust first\n")})
+        self.assertProtected(r, NOTE, "M10")
+
+    def test_include_str_readme_protects(self):  # review 2, S4
+        lib = b'#![doc = include_str!("../../README.md")]\n'
+        r = self.edit_note({b"core/zaru/src/lib.rs": (R, lib)}, edit=b"core/README.md")
+        self.assertProtected(r, b"core/README.md", "M10")
+
+    def test_config_relative_path_protects(self):
+        r = self.edit_note({b"tools/x.toml": (R, b"include = '../docs/research/./host-app-trust.md'\n")})
+        self.assertProtected(r, NOTE, "M10")
+
+    def test_url_protects(self):
+        url = b"see https://example.invalid/blob/main/docs/research/host-app-trust.md.\n"
+        r = self.edit_note({b"core/zaru/build.rs": (R, url)})
+        self.assertProtected(r, NOTE, "M10")
+
+    def test_case_variant_protects(self):
+        r = self.edit_note({b"AGENTS.md": (R, b"Docs/Research/HOST-APP-TRUST.MD\n")})
+        self.assertProtected(r, NOTE, "M10")
+
+    def test_executable_markdown_is_a_pointer(self):
+        r = self.edit_note({b"tools/run.md": (X, b"docs/research/host-app-trust.md\n")})
+        self.assertProtected(r, NOTE, "M10")
+
+    def test_pointer_on_base_tip(self):  # as review 2 B2, for M10
+        b = self.repo.commit(base_entries())
+        main2 = self.repo.commit({**base_entries(), b"CLAUDE.md": (R, b"docs/research/host-app-trust.md\n")}, parents=[b])
+        h = self.repo.commit({**base_entries(), NOTE: (R, b"edited\n")}, parents=[b])
+        self.assertProtected(pp.check(self.repo.dir, main2, h), NOTE, "M10")
+
+    def test_pointer_added_in_the_change(self):
+        r = self.change({b".cursorrules": (R, b"docs/research/host-app-trust.md\n"), NOTE: (R, b"e\n")})
+        self.assertProtected(r, NOTE, "M10")
+
+    def test_loose_mention_warns(self):
+        r = self.edit_note({b"tools/x.toml": (R, b"include = 'host-app-trust.md'\n")})
         self.assertEqual(r["grade"], "light")
-        self.assertTrue(any("CLAUDE.md" in w for w in r["warnings"]), r["warnings"])
-
-    def test_tool_config_warns(self):
-        base = {**base_entries(), b"tools/x.toml": (R, b"include = 'host-app-trust.md'\n")}
-        r = self.change({NOTE: (R, b"edited\n")}, base=base)
         self.assertTrue(any("tools/x.toml" in w for w in r["warnings"]), r["warnings"])
 
-    def test_doc_link_does_not_warn(self):
-        base = {**base_entries(), b"docs/architecture.md": (R, b"see research/host-app-trust.md\n")}
-        r = self.change({NOTE: (R, b"edited\n")}, base=base)
+    def test_doc_link_does_not_count(self):
+        r = self.edit_note({b"docs/architecture.md": (R, b"see docs/research/host-app-trust.md\n")})
+        self.assertEqual(r["grade"], "light")
         self.assertEqual(r["warnings"], [])
+
+    def test_other_file_same_name_keeps_light(self):
+        extra = {b"docs/README.md": (R, b"x\n"), b"core/zaru/Cargo.toml": (R, b'readme = "../../docs/README.md"\n')}
+        r = self.edit_note(extra, edit=b"README.md")
+        self.assertEqual(r["grade"], "light")
+
+    def test_unresolved_suffix_protects(self):
+        r = self.edit_note({b"core/zaru/Cargo.toml": (R, b'readme = "elsewhere/README.md"\n')}, edit=b"README.md")
+        self.assertProtected(r, b"README.md", "M10")
 
 
 class Parser(unittest.TestCase):

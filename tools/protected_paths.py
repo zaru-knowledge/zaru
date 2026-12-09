@@ -3,7 +3,7 @@
 """Protected-path checker (E0.2).
 
 Decides whether a change gets the light review or the heavy review, by the
-rules M1 to M9 in .github/protected-paths (E0.1-12, E0.1-14). Every path is
+rules M1 to M10 in .github/protected-paths (E0.1-12, E0.1-14, E0.2-2). Every path is
 protected unless it passes every rule; one protected path makes the whole
 change protected.
 
@@ -27,10 +27,14 @@ What is checked (the file's "Notes for E0.2"):
     any of them is checked, so a file added and removed again inside the
     range is still graded.
   - Per path: M6 (printable ASCII), M4 (mode 100644 or absent, in the old and
-    the new tree of every diff it appears in), M5 (no symlink in any new tree
-    of the range points at it or at a folder above it), M8 (agent
-    instruction names), M3 + M1/M2 (case-folded whole-path full match against
-    the safe list), M9 (research note names, case-sensitive).
+    the new tree of every diff it appears in), M5 (no symlink in any tree
+    checked points at it or at a folder above it), M8 (agent instruction
+    names), M3 + M1/M2 (case-folded whole-path full match against the safe
+    list), M9 (research note names, case-sensitive), then M10 (no agent
+    instruction file or non-Markdown file in any tree checked names it).
+  - Trees checked for M5 and M10: every new tree of the range and the base
+    tip, which lands with the change. A grade holds only against the base
+    it was computed for: re-grade when the base moves.
 
 Only the Python standard library and git are used. The checker never runs
 code from the change: it reads git objects only.
@@ -300,15 +304,59 @@ def _normalise(base_dir: list[str], target: str) -> list[str] | None:
     return stack
 
 
+def _resolve(start: list[str], target: str, folded_entries: dict[str, str],
+             links: dict[str, bytes]) -> tuple[list[str] | None, str | None]:
+    """Resolve `target` from the folder `start` as the OS does (M5).
+
+    One part at a time: a part that is a symlink is replaced by its own
+    target before the next part is read, so a `..` after a symlinked folder
+    climbs out of the folder the link points at, not out of the link's
+    folder (review 2, B1). `start` is a real folder of the tree. Returns
+    (parts, None) or (None, why it failed).
+    """
+    stack = list(start)
+    pending = [p for p in reversed(target.split("/"))]  # pop() takes the next part
+    steps = 0
+    while pending:
+        part = pending.pop()
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if not stack:
+                return None, "leaves the repo"
+            stack.pop()  # stack is fully resolved, so this is what the OS does
+            continue
+        stack.append(part)
+        here = "/".join(stack)
+        mode = folded_entries.get(here)
+        if mode is None:
+            return None, "points at a path that does not exist"
+        if mode == MODE_SYMLINK:
+            steps += 1
+            if steps > MAX_LINK_STEPS:
+                return None, "loops"
+            raw = links[here]
+            inner = raw.decode("ascii", "replace").lower()
+            if not raw or not is_printable_ascii(raw) or inner.startswith("/"):
+                return None, "chains to an empty, absolute or non-ASCII target"
+            stack.pop()
+            pending.extend(reversed(inner.split("/")))
+            continue
+        if mode != MODE_TREE and pending:
+            return None, "runs through a file"
+    return stack, None
+
+
 def symlink_targets(git: Git, tree: str, out: LinkTargets) -> None:
     """Add to `out` what every symlink in `tree` points at (M5).
 
-    Targets are resolved relative to the folder holding the link, `.` and
-    `..` normalised, chains followed (also through a symlinked folder),
-    and compared without regard to case (M3; macOS file systems are
-    case-insensitive). An absolute target, one that leaves the repo, loops,
-    points at the repo root, is not printable ASCII, does not exist in the
-    tree, or runs through a file, poisons the whole change (fail closed).
+    Targets are resolved relative to the folder holding the link, one part
+    at a time as the OS does (`.`, `..` and symlinked folders in order),
+    chains followed to the end, and compared without regard to case (M3;
+    macOS file systems are case-insensitive). An absolute target, one that
+    leaves the repo, loops, points at the repo root, is not printable ASCII,
+    does not exist in the tree, or runs through a file, poisons the whole
+    change (fail closed).
     """
     entries = git.tree(tree)
     folded_entries: dict[str, str] = {}
@@ -341,44 +389,7 @@ def symlink_targets(git: Git, tree: str, out: LinkTargets) -> None:
         if target.startswith("/"):
             out.poison.append(f"M5: {where} has an absolute target")
             continue
-        parts = _normalise(link.split("/")[:-1], target)
-        if parts is None:
-            out.poison.append(f"M5: {where} leaves the repo")
-            continue
-        steps = 0
-        failed = None
-        while True:
-            steps += 1
-            if steps > MAX_LINK_STEPS:
-                failed = "loops"
-                break
-            hop = None
-            for i in range(1, len(parts) + 1):
-                prefix = "/".join(parts[:i])
-                mode = folded_entries.get(prefix)
-                if mode == MODE_SYMLINK:
-                    hop = i
-                    break
-                if mode is None:
-                    failed = "points at a path that does not exist"
-                    break
-                if mode != MODE_TREE and i < len(parts):
-                    failed = "runs through a file"
-                    break
-            if failed:
-                break
-            if hop is None:
-                break
-            prefix = "/".join(parts[:hop])
-            inner = links[prefix].decode("ascii", "replace").lower()
-            if not is_printable_ascii(links[prefix]) or inner.startswith("/"):
-                failed = "chains to an absolute or non-ASCII target"
-                break
-            nxt = _normalise(parts[: hop - 1], inner)
-            if nxt is None:
-                failed = "chains out of the repo"
-                break
-            parts = nxt + parts[hop:]
+        parts, failed = _resolve(link.split("/")[:-1], target, folded_entries, links)
         if failed:
             out.poison.append(f"M5: {where} {failed}")
             continue
@@ -399,40 +410,116 @@ def link_reason(path: bytes, links: LinkTargets) -> str | None:
 
 
 # ---------------------------------------------------------------------------
-# Residual from check 6 (docs/reviews/e0.1-protect-by-default/6-check.md):
-# a protected file (an agent instruction file, a tool config) that points a
-# tool at a research note. Reported as a warning; it does not change the
-# grade, because M1 to M9 do not make it a rule (owner question E0.2-2).
+# M10: a safe file that a tool file points at (owner answer E0.2-2, "Add the
+# rule"; review 2, S4: READMEs too, e.g. include_str! doctests).
+
+# Files that name safe paths because naming them is their job: the list
+# itself, the checker and its tests. Each is protected (tools/, .github/).
+M10_EXEMPT = (LIST_PATH, "tools/protected_paths.py", "tools/test_protected_paths.py")
+M10_TOKEN = re.compile(rb"[A-Za-z0-9._/-]+")
 
 
-def pointer_warnings(git: Git, head: str, notes: list[str]) -> list[str]:
-    warnings = []
-    for note in notes:
-        name = note.rsplit("/", 1)[-1]
-        proc = subprocess.run(
-            ["git", "-C", git.repo, "grep", "-z", "-l", "-i", "-F", "-e", name, head, "--"],
-            capture_output=True,
-        )
+def is_pointer_file(path: bytes, mode: str) -> bool:
+    """M10: an agent instruction file (M8), or any file that is not a
+    regular Markdown file (configs, manifests, code, scripts, workflows)."""
+    if mode not in (MODE_REGULAR, "100755"):
+        return False  # symlinks are M5; folders and submodules hold no text
+    folded = path.decode("latin-1").lower()
+    if folded in M10_EXEMPT:
+        return False
+    if not is_printable_ascii(path):
+        return True  # fail closed
+    return bool(m8_reason(folded)) or not folded.endswith(".md") or mode != MODE_REGULAR
+
+
+def _token_names(token: str, ref_dir: list[str], target: str, existing: set[str]) -> bool:
+    """M10: does one path-like run of characters name `target` (folded)?
+
+    It does if, as written or with `.md` added, it resolves to the target
+    from the pointer file's folder or from the repo root. A run that resolves
+    to no file of the tree (a URL, a path from another root) names the
+    target also when it ends with "/" and the target (fail closed).
+    """
+    t = token.rstrip(".")
+    if not t:
+        return False
+    # `.md` is added only to a run with a folder in it (review 2, N1:
+    # "read docs/research/x"); a bare word such as `readme` is no path.
+    variants = [t] if t.endswith(".md") or "/" not in t else [t, t + ".md"]
+    for v in variants:
+        if v == target:
+            return True
+        starts = [[]] if v.startswith("/") else [ref_dir, []]
+        resolved = [_normalise(start, v) for start in starts]
+        hits = ["/".join(r) for r in resolved if r is not None]
+        if target in hits:
+            return True
+        if v.endswith("/" + target) and not any(h in existing for h in hits):
+            return True
+    return False
+
+
+def pointer_scan(git: Git, trees: list[str], safe: list[str]) -> tuple[dict[str, list[str]], list[str]]:
+    """M10 over every tree checked. Returns (safe path -> pointer files that
+    name it, warnings). A warning is a pointer file that holds the file's
+    name or stem but no reference that resolves to it: shown, not graded."""
+    named: dict[str, list[str]] = {}
+    loose: dict[str, set[str]] = {}
+    stems = {}
+    for p in safe:
+        name = p.lower().rsplit("/", 1)[-1]
+        stems[p] = name[:-3] if name.endswith(".md") else name
+    # What a loose mention must hold to warn: a research note's stem (its
+    # name is its own), or a README's folder and stem ("core/readme"),
+    # because every README shares the stem "readme".
+    keys = {
+        p: stems[p] if M9_REGEX.fullmatch(p.lower()) else p.lower()[:-3] if p.lower().endswith(".md") else p.lower()
+        for p in safe
+    }
+    if not safe:
+        return named, []
+    args = ["grep", "-z", "-l", "-i", "-F"]
+    for st in sorted(set(stems.values())):
+        args += ["-e", st]
+    for tree in trees:
+        proc = subprocess.run(["git", "-C", git.repo, *args, tree, "--"], capture_output=True)
         if proc.returncode not in (0, 1):
             raise CheckError(f"git grep failed: {proc.stderr.decode('utf-8', 'replace').strip()}")
+        entries = git.tree(tree)
+        existing = {e.decode("latin-1").lower() for e in entries}
         for rec in proc.stdout.split(b"\0"):
             if not rec:
                 continue
-            ref_path = rec.split(b":", 1)[1] if b":" in rec else rec
-            if not is_printable_ascii(ref_path):
-                warnings.append(f"{note!r} is named by a file with a non-ASCII path")
+            ref = rec.split(b":", 1)[1] if b":" in rec else rec
+            mode, oid = entries.get(ref, (None, None))
+            if mode is None or not is_pointer_file(ref, mode):
                 continue
-            p = ref_path.decode("ascii")
-            folded = p.lower()
-            if folded == note.lower() or p == LIST_PATH:
-                continue  # the note itself; the safe list's own test notes
-            if m8_reason(folded) or not folded.endswith(".md"):
-                warnings.append(
-                    f"research note {note!r} is named by {p!r} (an agent instruction "
-                    "file or a non-Markdown file): a tool may read it; review the note "
-                    "as protected"
-                )
-    return warnings
+            ref_text = show(ref)
+            ref_dir = ref.decode("latin-1").lower().split("/")[:-1]
+            data = git.blob(oid)
+            low = data.lower()
+            tokens = [m.group(0).decode("ascii").lower() for m in M10_TOKEN.finditer(data)]
+            for p in safe:
+                target = p.lower()
+                if stems[p].encode() not in low:
+                    continue
+                if any(_token_names(t, ref_dir, target, existing) for t in tokens):
+                    lst = named.setdefault(p, [])
+                    if ref_text not in lst:
+                        lst.append(ref_text)
+                elif keys[p].encode() in low:
+                    loose.setdefault(p, set()).add(ref_text)
+    warnings = []
+    for p in sorted(loose):
+        for ref in sorted(loose[p] - set(named.get(p, []))):
+            if p in named:
+                continue
+            warnings.append(
+                f"{p!r} is mentioned by {ref!r} (an agent instruction file or a non-Markdown "
+                "file) without a path that resolves to it: a tool may still read it; review "
+                "the change as protected if it does"
+            )
+    return named, warnings
 
 
 # ---------------------------------------------------------------------------
@@ -472,12 +559,15 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
         for path in git.changed(old, new):
             seen.setdefault(path, []).append((old, new))
 
+    # Every tree checked: each new tree of the range, plus the base tip,
+    # which holds what main gained since the merge-base and lands with the
+    # change (review 2, B2; red team 2, B1).
+    trees = sorted({new for _, new in pairs} | {git.tree_of(base_c)})
     links = LinkTargets()
-    for tree in sorted({new for _, new in pairs}):
+    for tree in trees:
         symlink_targets(git, tree, links)
 
     results = []
-    safe_notes = []
     for path in sorted(seen):
         reasons = []
         if not is_printable_ascii(path):
@@ -499,10 +589,14 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
             reasons.append("M5: the change has a symlink that points at every path (see poison)")
         if not patterns:
             reasons.append("the safe list is empty (fail closed)")
-        safe = not reasons
-        if safe and M9_REGEX.fullmatch(path.decode("ascii").lower()):
-            safe_notes.append(path.decode("ascii"))
-        results.append({"path": show(path), "safe": safe, "reasons": reasons})
+        results.append({"path": show(path), "safe": not reasons, "reasons": reasons})
+
+    # M10 runs last, on the paths every other rule found safe.
+    named, warnings = pointer_scan(git, trees, [r["path"] for r in results if r["safe"]])
+    for r in results:
+        for ref in named.get(r["path"], []):
+            r["reasons"].append(f"M10: named by {ref!r} (an agent instruction file or a non-Markdown file)")
+            r["safe"] = False
 
     if not results:
         grade = "protected"
@@ -521,7 +615,7 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
         "safe_patterns": [orig for orig, _ in patterns],
         "poison": links.poison,
         "paths": results,
-        "warnings": pointer_warnings(git, head_c, safe_notes),
+        "warnings": warnings,
         "review_gates": REVIEW_GATES[grade],
         "star_gates": STAR_GATES,
     }
@@ -566,7 +660,7 @@ def render_markdown(r: dict) -> str:
         out += [f"- {md_code(w)}" for w in r["warnings"]]
     out += ["", "| path | grade | reasons |", "|---|---|---|"]
     for p in r["paths"]:
-        reasons = "; ".join(p["reasons"]).replace("|", "\\|") or "passes M1-M9"
+        reasons = "; ".join(p["reasons"]).replace("|", "\\|") or "passes M1-M10"
         out.append(f"| {md_code(p['path'])} | {'safe' if p['safe'] else 'protected'} | {md_code(reasons)} |")
     return "\n".join(out) + "\n"
 

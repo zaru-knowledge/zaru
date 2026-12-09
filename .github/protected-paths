@@ -38,8 +38,9 @@
 # every code path, the regression app's own source included (E0.1-14 (a)).
 #
 # ---------------------------------------------------------------------------
-# MATCHING RULES (part of the list approved in E0.1-14). The checker (E0.2) must
-# apply all of them; a path that fails any one is PROTECTED.
+# MATCHING RULES (part of the list approved in E0.1-14; M10 from E0.2-2). The
+# checker (E0.2) must apply all of them; a path that fails any one is
+# PROTECTED.
 #
 # M1. Whole path, file only. A pattern is compared with the whole path of a
 #     changed file, from the repo root. A pattern never makes the contents of
@@ -59,11 +60,17 @@
 #     (git mode 100644) in both the old and the new tree, or absent from one
 #     of them. A symlink (120000), an executable (100755) or a submodule
 #     (160000) is protected wherever it sits (red team 2, B1 and N1).
-# M5. Not a symlink target. If any symlink in the new tree points at the
+# M5. Not a symlink target. If any symlink in a tree checked points at the
 #     path, or at a directory above it, the path is protected: otherwise a
 #     protected file that is a symlink hands every edit to its safe target.
-#     Resolve each target relative to the folder holding the link, normalise
-#     `.` and `..`, and follow chains of symlinks to the end. A target that
+#     The trees checked are each new tree of the change and the base tip,
+#     which holds what main gained since the branch point and lands with
+#     the change (E0.2 review 2, B2). Resolve each target relative to the
+#     folder holding the link, one part at a time as the OS does: a part
+#     that is a symlink is replaced by its own target before the next part
+#     is read, so a `..` after a symlinked folder climbs out of the folder
+#     the link points at (E0.2 review 2, B1). Follow chains of symlinks to
+#     the end. A target that
 #     is absolute, leaves the repo, loops, or cannot be resolved counts as
 #     pointing at every path, so the whole change is protected (fail closed)
 #     (flip red team, S4).
@@ -111,6 +118,31 @@
 #     ones such as CLAUDE.local.md); it also protects lowercase qwen.md,
 #     which matters because macOS file systems are case-insensitive. Use a
 #     full match (\A...\Z or re.fullmatch), as for the safe list.
+# M10. Pointed at by a tool file (owner answer E0.2-2, hive card HAG-73,
+#     2026-12-09, owner's words: "Add the rule". The chosen option's
+#     detail, as the card showed it: "A note any agent file or config
+#     points at becomes protected automatically." Review 2 of E0.2, S4,
+#     widened it to READMEs: a README a protected file includes, such as
+#     through an include_str! doctest, steers that file's output too.)
+#     A path that passes M1 to M9 (a research note or a README) is
+#     protected if a POINTER FILE names it in any tree checked (each new
+#     tree of the change and the base tip, as for M5). A pointer file is a
+#     regular or executable file that is an agent instruction file (M8),
+#     or whose name does not end in .md (after M3), or that is an
+#     executable .md: configs, manifests, code, scripts and workflows.
+#     Protected Markdown docs that are not agent files (reviews, the plan,
+#     decisions) are not pointer files. Not pointer files either, because
+#     naming safe paths is their job: this file, tools/protected_paths.py
+#     and tools/test_protected_paths.py (all protected).
+#     "Names it": after M3, some run of the characters A-Z a-z 0-9 . _ - /
+#     in the pointer file, trailing dots removed, as written or (only if it
+#     holds a /) with .md added, resolves to the path from the pointer
+#     file's folder or from the repo root (`.` and `..` normalised); or it
+#     resolves to no file of that tree and ends with / and the path (a URL,
+#     fail closed). Folder and glob references (docs/research/,
+#     docs/research/*.md) are not followed. A pointer file that holds a
+#     safe file's stem without such a reference is shown as a warning and
+#     does not change the grade.
 # ---------------------------------------------------------------------------
 
 # SAFE LIST (light review). Owner-queue E0.1-14 (a): "Trim it".
@@ -140,7 +172,7 @@
 # - Algorithm: take the paths from M7 for the commits that land on main (not
 #   only the PR head). For each path apply M6, M4, M5, M8, then M3
 #   and M1/M2 against the safe list above, then M9 for a path that matched
-#   /docs/research/*.md (on the name as committed, not folded). Compare each pattern with the whole
+#   /docs/research/*.md (on the name as committed, not folded), then M10. Compare each pattern with the whole
 #   path using a full match (Python re.fullmatch, or \A...\Z), never `$`,
 #   which also matches before a final newline (flip red team, S4). The
 #   change is light review only if EVERY path passes; one protected path
