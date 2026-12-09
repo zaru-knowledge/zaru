@@ -14,7 +14,17 @@ Decided by the owner on 2026-12-09. The answer, word for word:
 
 > State it
 
-That is option A of the entry. Its text, word for word:
+The question as the card asked it:
+
+> **Which guarantees does Zaru not claim for web clients before signed bundles arrive at M4?** Until then web code arrives over TLS, so the D-004 attacker or a malicious server could serve code that reads the keys. The docs do not say what is withdrawn.
+
+The option the owner chose, as the card showed it, word for word:
+
+> **State it**
+>
+> On the web, until E12.11, D-002 holds only if the code server and TLS are honest; say so in the SDK label and docs. No schedule change. E3.1 records what WebAuthn PRF rests on.
+
+It matches option A of the entry; the entry's text, which the card did not show in this form (entry text, not owner words):
 
 > **A. State it.** On the web, until E12.11, D-002 holds only if the code server and TLS are honest; say so in the SDK label and docs.
 
@@ -22,7 +32,8 @@ That is option A of the entry. Its text, word for word:
 
 - The statement goes into the SDK label and the docs: E8.10 (labels and the mode guide) and E9.5 (developer threat model).
 - No schedule change. E12.11 stays at M4, and web stays an MVP platform (D-016).
-- Until E12.11, web users of an MVP app get a weaker promise than users on iOS and Android. The owner accepted that with option A.
-- `architecture.md` (Residual risks, Web clients) does not yet carry the statement. It is a protected path and is not edited on this branch; the edit is listed in the E0.6 fix report.
-- Not answered: what is claimed for the web after signed bundles, and how the WebAuthn PRF sealing key meets D-011. The entry's recommendation asked E3.1 to record what WebAuthn PRF rests on; the answer chose option A and did not mention it. Both are raised in owner-queue entry E0.6-31.
-- A lasting rule until E12.11: the proposed `decisions.md` entry is in the E0.6 fix report for the owner to approve.
+- Until E12.11, web users of an MVP app get a weaker promise than users on iOS and Android (entry text: the entry's cons for option A).
+- `architecture.md` (Residual risks, Web clients) does not yet carry the statement. It is a protected path and is not edited on this branch; the edit is listed in the [first fix report](../reviews/e0.6-threat-model/2-fix-report.md) and, updated, in the [second fix report](../reviews/e0.6-threat-model/4-fix-report-2.md).
+- **Requirement on E3.1 ★.** The option the owner chose on the card reads "E3.1 records what WebAuthn PRF rests on". If that cannot meet D-011, changing or exempting D-011 is a `decisions.md` change, which stop condition 3 sends to the owner.
+- What is claimed for the web after signed bundles was asked in owner-queue entry E0.6-31 and answered with the recommended set ([ADR-0068](0068-metering-rule-web-sealing-and-web-claim.md)): the statement stays until E12.11 shows that signed bundles remove the reliance on the code server and TLS. The same answer has E3.1 stop for the owner if WebAuthn PRF cannot meet D-011.
+- A lasting rule until E12.11: the proposed `decisions.md` entry is in the [first fix report](../reviews/e0.6-threat-model/2-fix-report.md) for the owner to approve (H7).

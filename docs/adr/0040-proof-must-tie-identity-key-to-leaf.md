@@ -14,7 +14,17 @@ Decided by the owner on 2026-12-09. The answer, word for word:
 
 > Make it a stated requirement on E0.9
 
-That is option A of the entry. Its text, word for word:
+The question as the card asked it:
+
+> **Should the sign-in proof be required to show that the account key `k_id` and the device secret `s_d` belong to the same account?** As written, nothing ties them: a thief holding a victim `k_id` and their own valid leaf could sign in as the victim, and one device could show an app unlimited pseudonyms.
+
+The option the owner chose, as the card showed it, word for word:
+
+> **Make it a stated requirement on E0.9**
+>
+> Cannot be missed. A larger circuit, which bears on proving time (OP-6).
+
+It matches option A of the entry; the entry's text, which the card did not show in this form (entry text, not owner words):
 
 > **A. Make it a stated requirement on E0.9:** the statement must include the tie, and `architecture.md` is corrected when OP-1 is resolved.
 
@@ -22,6 +32,6 @@ That is option A of the entry. Its text, word for word:
 
 - **Requirement on E0.9 ★.** The protocol specification must give a sign-in proof statement that shows `k_id` and `s_d` belong to the same account. How it does so is for E0.9 and the consultants; this record fixes no construction.
 - E2.2 ★ builds the circuit from the specification, not from the five relations as they stand in `architecture.md` and in the plan's E2.2 row.
-- A larger circuit bears on proving cost (OP-6). The owner accepted that cost with option A.
-- `architecture.md` (Sign-in) is corrected when OP-1 is resolved. That is a later, protected-path edit; nothing is changed now.
+- A larger circuit bears on proving time (OP-6), as the card's option said.
+- `architecture.md` (Sign-in) is to be corrected for the tie. The entry's option adds "when OP-1 is resolved"; that timing is entry text, not shown on the card. It is a later, protected-path edit; nothing is changed now.
 - The entry listed E2.2 ★, E0.9 and E13.3 as blocked. E2.2 and E13.3 now wait on E0.9 only.

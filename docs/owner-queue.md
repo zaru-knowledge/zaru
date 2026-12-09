@@ -14,267 +14,9 @@ Each entry needs:
 
 ## Open
 
-Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Seven entries were answered on 2026-12-09 and are under "Answered". References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
+Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Thirty entries were answered on 2026-12-09, up to 14:41:03Z, and are under "Answered". E0.6-26 has an answer that asks for a review and stays open; E0.6-30 and E0.6-33 are open. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
 
-**Most urgent:** E0.6-4, E0.6-5 and E0.6-22 change the SDK's API, which E8.1 freezes at M0. E0.6-1 decides which libraries E1.1 may pin. E0.6-30 holds E0.9 on the nullifier.
-
-### E0.6-1 — Is the ban on RSA and elliptic curves absolute?
-
-- **Date:** 2026-12-08
-- **Stop condition:** 10, conflict between docs. Finding F-01.
-- **Question:** May RSA or elliptic-curve crypto be used anywhere as an extra layer that nothing depends on, or is it banned outright apart from TLS and the compat ES256 token?
-- **Why it is open:** `architecture.md` bans them "as a sole protection" [A:46], and D-011 says hardware P-256 keys are "never the only protection". Both read as allowing an extra layer. `CLAUDE.md` says "no RSA, no finite-field or elliptic-curve DH/DSA" and lists TLS and the compat ES256 token as the only classical pieces allowed. D-007 refuses an X25519 hybrid.
-- **Blocks:** E1.1 (which libraries may be pinned), E3.1 (whether a Secure Enclave or StrongBox P-256 key may be used at all, for example as a second wrap or for attestation).
-- **Options:**
-  - **A. Banned outright,** except TLS and the compat token. *Pros:* one rule, easy to lint; nothing classical can become load-bearing by accident; matches D-007. *Cons:* no hardware P-256 key even as a second layer; the wording at [A:46] would need fixing.
-  - **B. Allowed as an extra layer** when a number-theory-free layer already gives the full guarantee alone. *Pros:* platform features stay usable. *Cons:* each use must be shown not to be load-bearing; more red-team surface; the wording in `CLAUDE.md` would need fixing.
-- **Recommendation:** A. It is the stricter reading, it matches D-007, and a lint can check it.
-- **Answer:** _open_
-
-### E0.6-4 — Is an account shared between apps, and is the host app trusted with its keys?
-
-- **Date:** 2026-12-08
-- **Stop condition:** 1, clarification. Finding F-04.
-- **Question:** Does each app install have its own account (`k_id`, `k_data`), or does one account serve several apps on a device? In either case, what may the host app's own code see of the keys?
-- **Why it is open:** [A:81] derives a pseudonym per app from one `k_id` and says rotating it "changes every app's `sub`", which reads as one account across apps. But the SDK is one package inside each app, so the keys are unsealed inside that app's process, and no doc draws a line between the app's code and the Zaru core. If one account serves many apps, any one app could read `k_id` and compute the user's pseudonym in every other app, against [A:178].
-- **Blocks:** E8.1 (the API freeze at M0), E0.9, E3.1, E3.2, E3.3 (what pairs with what), E7.1 (one kit, or one per app).
-- **Options:**
-  - **A. One account per app install.** Keys never leave that app's sandbox. *Pros:* the boundary is the operating system's app sandbox; no new component; a hostile app exposes only its own users in its own app. *Cons:* a kit and a pairing per app; the `app_id` in the pseudonym adds nothing; it departs from [A:81], where rotating `k_id` "changes every app's `sub`", so `architecture.md` would need changing.
-  - **B. One account across apps, keys held by each app.** *Pros:* one kit. *Cons:* every app a user installs is trusted with the whole account; a hostile app breaks [A:178].
-  - **C. One account across apps, keys held by a separate Zaru component** (an authenticator app or system service) that gives apps proofs and data only. *Pros:* one kit; apps never hold the keys. *Cons:* a new component and new UX; no longer "add one package"; hard on the web.
-- **Recommendation:** A for the MVP. It needs no new mechanism and no trust in app developers. Decide before E8.1 freezes the API.
-- **Answer:** _open_
-
-### E0.6-5 — Who protects the strict-mode session against the D-004 attacker?
-
-- **Date:** 2026-12-08
-- **Stop condition:** 1, clarification. Finding F-05.
-- **Question:** In strict mode, is the channel between the app and its own backend inside Zaru's guarantee?
-- **Why it is open:** After verifying the proof, "the backend runs its own session from there" [A:110]. That channel is the app's own TLS, which the D-004 attacker can forge (D-010). The proof's public values [A:104] tie it to no channel and no key, so a man-in-the-middle could pass the challenge to the user, take the proof and present it first. [A:27] says the network attacker must not get sessions. `product.md` rates strict mode "Full (D-004)" [PR:21].
-- **Blocks:** E8.1 (the shape of `proveFor`), E5.3, E12.3, E0.9, E10.1.
-- **Options:**
-  - **A. Out of scope.** Zaru proves who the user is; the developer secures the channel. *Pros:* no API change. *Cons:* strict mode is not safe against D-004 end to end unless each developer builds a post-quantum channel; the product claim must be qualified and a non-goal added.
-  - **B. In scope.** The spec ties the proof to a key exchange with the backend, and the SDKs provide the channel. *Pros:* the claim holds. *Cons:* a larger API and server SDK; the backend's key must be distributed; more ★ work.
-  - **C. Tie only.** The proof commits to a key the client chose; the developer builds the channel on it. *Pros:* smaller than B. *Cons:* still leaves developers to get the channel right.
-- **Recommendation:** B. D-010 and [A:27] promise sessions safe from this attacker, and strict mode is sold as the full guarantee. Decide before E8.1 freezes the API.
-- **Answer:** _open_
-
-### E0.6-10 — Should the number of published roots be limited?
-
-- **Date:** 2026-12-08
-- **Stop condition:** 1, clarification. Finding F-10.
-- **Question:** Should the spec limit how often membership roots are published and say which root a client must use?
-- **Why it is open:** A proof reveals its root `R` [A:104]. Clients refuse a root that is not in the log [A:163], but a server can log many roots and give different ones to different anonymous path fetches [A:121]. Every one passes the consistency check. The `R` in a proof then narrows the member to those given that root and links the sign-in to a fetch. Even an honest server that publishes a root per enrollment lets two backends compare `R` values.
-- **Blocks:** E0.9, E4.1, E4.2, E5.1, E5.3, E13.4.
-- **Options:**
-  - **A. Fix a rule now,** for example roots on a fixed public schedule, with clients and witnesses rejecting any other. *Pros:* early certainty. *Cons:* delays new enrollments and revocations to the next slot; a protocol decision taken without the consultants.
-  - **B. Rely on outside monitors of the log.** *Pros:* no protocol change. *Cons:* no monitor is defined, and there are no witnesses before M4.
-  - **C. Name it as an open problem for E0.9.** *Pros:* proper review. *Cons:* E0.9 grows.
-- **Recommendation:** C.
-- **Answer:** _open_
-
-### E0.6-11 — What limits the creation of new accounts?
-
-- **Date:** 2026-12-08
-- **Stop condition:** 1, clarification. Finding F-11.
-- **Question:** What stops one attacker from enrolling an unlimited number of first devices?
-- **Why it is open:** Any device can insert a leaf through OHTTP [A:92]. OP-2 covers enrollment for an existing account only [A:187]. Rate-limit nullifiers bound what one member does, not how many members exist, so many leaves mean many quotas. [A:30] says the spammer must not get unbounded writes or sign-ins. E15.6 offers edge DoS protection only.
-- **Blocks:** E0.9, E5.1 ★, E15.6, E5.6.
-- **Options:**
-  - **A. Name it as an open problem for E0.9.** *Pros:* the consultants weigh the privacy cost of each design. *Cons:* E0.9 grows.
-  - **B. Let the app vouch:** a new account needs a token from an app's backend. *Pros:* the cost falls on the party that already knows the user (D-003(2)). *Cons:* Zaru may learn which app a leaf came from unless the token hides it; needs a design.
-  - **C. Accept it** as a residual risk, with edge limits only. *Pros:* no work. *Cons:* contradicts [A:30].
-- **Recommendation:** A.
-- **Answer:** _open_
-
-### E0.6-12 — Who enforces a ban per pseudonym, and on what?
-
-- **Date:** 2026-12-08
-- **Stop condition:** 1, clarification. Finding F-12.
-- **Question:** D-003(3) allows a ban per pseudonym. Who applies it, and does it reach vault abuse?
-- **Why it is open:** `architecture.md` describes no ban. A strict backend knows `P` and can refuse it; the compat issuer sees `P`. A vault write carries a proof that names no pseudonym [A:129], so there is nothing there to ban.
-- **Blocks:** E0.9, E5.2, E6.1, E15.6, E9.4.
-- **Options:**
-  - **A. Bans belong to the app only.** Zaru never bans; vault abuse is bounded by quota alone. *Pros:* Zaru stays blind; nothing new to build. *Cons:* no remedy for vault abuse beyond the quota.
-  - **B. Zaru may also refuse compat tokens for a pseudonym.** *Pros:* helps apps with no backend logic. *Cons:* Zaru keeps a list of pseudonyms, which is more than D-003(1) says it sees.
-  - **C. Design an anonymous ban for vault abuse** in E0.9. *Pros:* a real remedy. *Cons:* a hard design problem; E0.9 grows.
-- **Recommendation:** A.
-- **Answer:** _open_
-
-### E0.6-13 — Are private reads rate-limited?
-
-- **Date:** 2026-12-08
-- **Stop condition:** 1, clarification. Finding F-13.
-- **Question:** May anyone send unlimited PIR reads?
-- **Why it is open:** Reads need no authorization [A:132]. PIR is compute-heavy [PR:95]. The spammer row names only writes and sign-ins [A:30]. E15.6 names anonymous rate limits at the gateway and edge DoS protection without saying whether reads are covered.
-- **Blocks:** E11.2, E15.6, E6.3, E8.6, E0.9.
-- **Options:**
-  - **A. Reads stay open,** with edge DoS protection only. *Pros:* matches [A:132]; simplest. *Cons:* a cost and availability attack stays possible.
-  - **B. Reads carry the same anonymous rate-limit proof as writes.** *Pros:* bounded per member. *Cons:* a STARK proof on every read (OP-6, D-026); contradicts [A:132]; only as good as the answer to E0.6-11.
-  - **C. Ask E0.9 for a cheaper anonymous limit on reads,** as part of OP-5. *Pros:* proper review. *Cons:* E0.9 grows.
-- **Recommendation:** C.
-- **Answer:** _open_
-
-### E0.6-14 — Does D-010 cover links inside and around the cloud?
-
-- **Date:** 2026-12-08
-- **Stop condition:** 10, conflict between docs, and 1, clarification. Finding F-14.
-- **Question:** Does "never trust TLS" apply to a service's calls to the KMS, calls between services and to storage, and an app backend's fetch of log roots?
-- **Why it is open:** D-010 says every request is encrypted and authenticated at the app layer. `CLAUDE.md` (Non-negotiables) says "Never rely on TLS for confidentiality or authentication (D-010)", with no limit of scope. `architecture.md` describes app-layer protection for client traffic only [A:27]. D-020 puts signing keys in each cloud's KMS, and no doc says how a call to the KMS is authenticated without TLS, so D-010 and D-020 may conflict in practice. If a signing request to the KMS rests on TLS, the D-004 attacker on that path could obtain a signature on a forged log head.
-- **Blocks:** E0.3, E0.4, E15.2 (the KMS ADR), E4.1, E5.3, E12.3, E0.9.
-- **Options:**
-  - **A. D-010 covers every link that carries something security-relevant.** The E15.2 ADR must show each KMS call is authenticated without relying on TLS, or that KMS cannot hold the key. *Pros:* consistent with D-004. *Cons:* may rule out a provider's KMS; more infrastructure work.
-  - **B. D-010 covers client traffic only.** Links inside the cloud fall under the malicious-operator model, and the KMS path is a residual risk. *Pros:* simpler. *Cons:* a network attacker, not only the operator, could then get a forged head signed; it contradicts the `CLAUDE.md` non-negotiable as written, which would need a scope added, and D-010 with it.
-- **Recommendation:** A for the KMS path, because those signatures are the root of trust. Log data checks itself by signature, so a backend's fetch needs verification only.
-- **Answer:** _open_
-
-### E0.6-15 — Does Zaru promise anything about integrity, rollback or availability?
-
-- **Date:** 2026-12-08
-- **Stop condition:** 1, clarification. Finding F-15.
-- **Question:** Against a malicious server or relay, is a user promised that records are not withheld, rolled back or lost?
-- **Why it is open:** D-002 and the five properties cover secrecy and anonymity. A server can withhold the newest write, serve an older one, refuse an enrollment or drop requests; a relay can drop or delay them. Sync walks a deterministic address sequence and takes the newest write per record, with the ordering clock inside the ciphertext [A:136]. No doc gives a client a way to tell a withheld write from one never made (an inference from that silence). No doc says a write cannot be replayed either: the slot nullifier is described as a quota proof [A:129]. This is neither a guarantee nor a non-goal [A:19]. E10.1 lists authentication, secrecy and unlinkability only.
-- **Blocks:** E0.9, E6.4 (sync), E10.1 (which properties to prove), E9.5.
-- **Options:**
-  - **A. Declare it a non-goal.** Content cannot be forged, but it can be withheld. *Pros:* honest; no work. *Cons:* silent rollback stays possible in sync.
-  - **B. Detect rollback:** E0.9 adds a client-side check so devices notice a missing write. *Pros:* users learn of tampering. *Cons:* design work and client state.
-- **Recommendation:** A for the MVP wording, and ask E0.9 whether B is cheap enough to add.
-- **Answer:** _open_
-
-### E0.6-16 — Is it acceptable that pairing sends the account keys through the KEM?
-
-- **Date:** 2026-12-08
-- **Stop condition:** 1, clarification (a security trade-off). Finding F-16.
-- **Question:** D-009 says a user's own data is encrypted "with symmetric keys only, never through a KEM". Does that allow `k_data` itself to cross the hybrid KEM channel during pairing?
-- **Why it is open:** In pairing the existing device "sends `k_id` and `k_data` over the hybrid channel" [A:145]. The D-004 attacker records all traffic [A:25]. For any account that has paired a device, whoever recorded that exchange and later breaks both KEM families gets `k_data` and every record under it. Lattice and code cryptanalysis is a listed residual risk [A:196].
-- **Blocks:** E3.3 ★, E0.9, E1.6.
-- **Options:**
-  - **A. Accept it.** Record that pairing rests on the hybrid KEM and that D-009 covers records, not the transfer of their root key. *Pros:* no change. *Cons:* weaker than D-009 reads.
-  - **B. Add a secret that never crosses the network,** for example one carried in the QR code, to the pairing channel key. *Pros:* a recorder of network traffic gains nothing from a KEM break alone. *Cons:* the QR code becomes secret; design and review work.
-- **Recommendation:** B, for the consultants to confirm in E0.9.
-- **Answer:** _open_
-
-### E0.6-17 — Should E0.9 take these ten smaller threats as named items?
-
-- **Date:** 2026-12-08
-- **Stop condition:** 1, clarification. Finding F-17.
-- **Question:** Each item below is a threat the docs do not answer and that no open problem's notes name. Should all ten be added to E0.9's scope, each to end as an ADR or a named residual risk? The list had twelve items; items 8 and 12 now have their own entries, and the other numbers are kept so that references still hold.
-- **The items:**
-  1. **Path-table shards (OP-4).** The Merkle-path tables are served by the sharded PIR service (E11.2), so a shard may narrow the set for a sign-in as it does for a vault read.
-  2. **Shard sequences (OP-4).** Sync walks the same address sequence each time [A:136]; the sequence of shards read may mark a user across sessions.
-  3. **Revocation witness (OP-1).** How a client gets proof that it is not revoked without revealing its own tag.
-  4. **Linking at recovery (OP-1).** Recovery publishes several revocation tags and then enrolls [A:153], [A:154]; done together, they may link the devices to each other and to the new leaf.
-  5. **Publishing a revocation tag (OP-1).** Who may publish one, and what stops junk tags.
-  6. **Revoking from a surviving device.** Only the kit path is described [A:29], [A:152].
-  7. **Unstated parameters.** The output lengths of `P`, `N`, revocation tags and addresses. D-005 gives 512-bit outputs "for long-lived commitments and Merkle trees"; [A:36] gives them "for long-lived values", in a row that also covers the hash and the KDF. Neither says which of these four outputs count as long-lived; `P` never changes [A:81], so it may be covered. The difference between the two wordings is part (b) of E0.6-26. Also: which of the two McEliece parameter sets in D-007 is used, and who chooses.
-  8. *(Moved to its own entry, E0.6-25: a deceptive pairing QR code.)*
-  9. **Gateway key lifetime.** Recorded OHTTP traffic plus a later theft of the gateway key [A:173] exposes past requests.
-  10. **Replacing the log key.** How clients learn a new pinned SLH-DSA log key after a rotation or a compromise (D-010, H13).
-  11. **The two endpoints.** Who runs the "two separate endpoints" clients cross-check before M4 [A:165].
-  12. *(Moved to its own entry, E0.6-24: private reads rest on lattices alone.)*
-- **Blocks:** E0.9, and through it E2.3, E4.2, E5.1, E7.2, E11.1, E14.1.
-- **Options:**
-  - **A. Add all ten to E0.9 as a checklist.** *Pros:* none is lost; the consultants see them together. *Cons:* E0.9 grows.
-  - **B. The owner answers each now.** *Pros:* early certainty. *Cons:* most need a specialist's judgement.
-  - **C. Leave them for E0.9 and the red team to find again.** *Pros:* nothing to do. *Cons:* some will be found late or not at all.
-- **Recommendation:** A.
-- **Answer:** _open_
-
-### E0.6-19 — What is the kit passphrase worth against an attacker with unlimited memory?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification (a security trade-off). Finding F-19.
-- **Question:** Against the D-004 attacker who holds a recovery kit, does Zaru claim that the optional passphrase protects the account, and on what basis?
-- **Why it is open:** D-004 gives the attacker "unlimited memory". The kit's passphrase is optional [A:86] and its one hardening is Argon2id [A:42]. Argon2id is a memory-hard function: its cost to an attacker is meant to come from the memory each guess needs. That is general knowledge, not from the repo docs, which give only the name and the RFC. No doc says what is claimed for the passphrase, sets its parameters, or asks for a minimum passphrase strength.
-- **Blocks:** E7.1 (the kit and its passphrase), E1.1 (the pinned Argon2id), E0.9 (recovery), E13.5 (recovery-kit misuse), E9.5.
-- **Options:**
-  - **A. Claim nothing from Argon2id against the D-004 attacker.** State that a kit with a passphrase is only as strong as the passphrase is hard to guess. *Pros:* honest; no design work. *Cons:* users may expect more of a passphrase; the kit screens and docs need the wording.
-  - **B. Require a passphrase that is strong enough alone** whenever one is used. *Pros:* the kit no longer rests on Argon2id's cost. *Cons:* a UX change and a design choice for E7.1; what counts as strong enough still needs a number.
-  - **C. Ask E0.9 and the consultants** what the passphrase is worth and which parameters to use, then word the claim to match. *Pros:* a specialist's judgement. *Cons:* E0.9 grows; E7.1 waits on it.
-- **Recommendation:** C. What a memory-hard function is worth against unlimited memory is a specialist's question.
-- **Answer:** _open_
-
-### E0.6-20 — Are security levels counted against a quantum attacker, and what is the minimum?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification. Finding F-20.
-- **Question:** Must every stated security level hold against a quantum attacker, and what is the minimum level?
-- **Why it is open:** D-004 "covers quantum computers". D-009 counts Grover's algorithm: "128-bit margin at 256-bit keys". D-005 gives "256-bit classical collision resistance". D-006 asks for proven soundness "of at least 128 bits" and does not say against which attacker [A:37]. The pairing QR code holds "a 32-byte commitment" [A:143]. The output lengths of `P`, `N`, revocation tags and addresses are unstated (E0.6-17, item 7). No doc gives one minimum level or says which figures are quantum.
-- **Blocks:** E0.9, E2.1 ★ (soundness parameters), E2.2 ★, E3.3 ★ (the QR commitment), E1.1, E13.3 (parameter checks).
-- **Options:**
-  - **A. Every level is counted against the D-004 attacker, quantum attacks included.** E0.9 sets one minimum and checks each parameter against it: STARK soundness, the QR commitment and every output length. *Pros:* matches D-004 and the way D-009 already counts; one rule for the red team. *Cons:* may enlarge proofs (OP-6) and the QR code; the minimum still needs a number from the consultants.
-  - **B. The figures stay as written,** and only D-009 counts Grover. *Pros:* no change. *Cons:* the D-004 attacker is quantum, so some margins may be lower than they read; unstated lengths stay unstated.
-  - **C. First ask E0.9 and the consultants for a table** of every parameter with its classical and quantum level; the owner then sets the minimum. *Pros:* the decision is made on numbers. *Cons:* slower; E2.1 may benchmark the wrong parameters meanwhile.
-- **Recommendation:** A. D-004 names quantum computers and D-009 already counts Grover; the consultants supply the number.
-- **Answer:** _open_
-
-### E0.6-21 — May whoever holds the account keys revoke the owner's devices?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification (a security trade-off). Finding F-21.
-- **Question:** Is lockout by a thief who holds the account keys an accepted consequence of kit-only recovery, or must E0.9 prevent or limit it?
-- **Why it is open:** Recovery restores `k_id` and `k_data` from the kit, then "derives every earlier device secret and publishes their revocation tags" [A:152], [A:153]. `s_d` is derived from the account keys [A:83], "so the kit can revoke every device" [A:186]. The same steps work for a thief who holds a stolen kit or extracted keys. OP-3 asks what a thief who extracted `k_id` can still do [A:188], but its notes do not name lockout. D-015 covers losing the kit, not a thief using it against the owner. If both hold the keys, no doc says who prevails.
-- **Blocks:** E0.9 (OP-1, OP-3), E7.2 ★, E2.3 ★, E13.5.
-- **Options:**
-  - **A. Name it under OP-3 for E0.9.** The spec must say what a holder of the account keys can do to the owner's devices, and what the owner can do in return. *Pros:* reviewed with the rest of OP-3. *Cons:* E0.9 grows.
-  - **B. Accept it now as a residual risk:** whoever holds the kit holds the account. *Pros:* simple; fits the kit being the only backup (D-015). *Cons:* a stolen kit means takeover and lockout, with no remedy stated.
-  - **C. Require that revoking needs something the kit alone does not give.** *Pros:* a stolen kit cannot lock the owner out. *Cons:* contradicts the recovery flow, where the kit alone revokes [A:153]; changes `architecture.md`.
-- **Recommendation:** A.
-- **Answer:** _open_
-
-### E0.6-22 — What binds `app_id` in a proof to the app that asked for it?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification. Finding F-22.
-- **Question:** Who fixes the `app_id` a proof is made for, and must the core check that the app or web page asking is that app?
-- **Why it is open:** `app_id` is a public value of the proof, and `P` is computed from it [A:101], [A:104]. `product.md` sets a project ID once at `Zaru.init` [PR:45] and passes only a challenge to `proveFor` [PR:55]; the backend names the `appId` it expects [PR:67]. No doc says who fixes `app_id` on the device or what ties it to the caller. A hostile app or page could ask for a proof under another app's `app_id` and challenge. How much that yields depends on E0.6-4: if one account serves several apps, the proof is the user's real sign-in to the other app.
-- **Blocks:** E8.1 (the API freeze at M0), E0.9, E5.6, E8.5, E12.4.
-- **Options:**
-  - **A. Decide it with E0.6-4, and make it a requirement on E0.9:** the spec says how `app_id` is fixed and what ties it to the caller on each platform. *Pros:* one answer for the scope of an account and for this; consultant review. *Cons:* E8.1 waits on both.
-  - **B. Rely on E0.6-4 alone.** If each app install has its own account, a proof under another app's `app_id` does not carry the user's pseudonym there; say so and add no tie. *Pros:* no new mechanism. *Cons:* holds only if E0.6-4 is answered A; a relayed challenge is still E0.6-5.
-  - **C. Leave it to developers.** *Pros:* no work. *Cons:* in a shared-account design a hostile app could sign in elsewhere as the user.
-- **Recommendation:** A. Decide before E8.1 freezes the API.
-- **Answer:** _open_
-
-### E0.6-23 — Should E0.9 treat joint re-enrollment after a revocation as a named threat?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification. Finding F-23.
-- **Question:** When one device is revoked and the others re-enroll, must the spec keep those enrollments from linking the devices to each other?
-- **Why it is open:** `s_d` rotates "When any device is revoked" [A:83]. The leaf commits to `s_d` [A:92], so every remaining device then needs a new leaf (an inference). Enrollments made close together may link those devices. OP-1 is about linking a revoked device to its account [A:186]; its notes do not name the devices that remain. Item 4 of E0.6-17 covers recovery only. E13.4 lists "revocation and enrollment leaks".
-- **Blocks:** E0.9, E2.3 ★, E5.1 ★, E7.2 ★, E13.4.
-- **Options:**
-  - **A. Add it to E0.9 as a named item under OP-1,** beside items 3 to 6 of E0.6-17. *Pros:* it is not lost; the consultants see it with the rest of revocation. *Cons:* E0.9 grows.
-  - **B. Leave it for the red team (E13.4) to find.** *Pros:* nothing to do now. *Cons:* found after the design is built.
-- **Recommendation:** A.
-- **Answer:** _open_
-
-### E0.6-24 — Is it acceptable that private reads rest on lattices alone?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification (a security trade-off). Finding F-24. Was item 12 of E0.6-17.
-- **Question:** Key exchange rests on two unrelated families, so both must break (D-007). Private reads rest on one. Is that accepted, or must reads get a second assumption?
-- **Why it is open:** PIR is LWE-based [A:43], "lattice-based" in D-013. The residual-risk note on lattice and code cryptanalysis names the hybrid of two families as the mitigation [A:196]; that hybrid does not cover PIR queries. The malicious operator sees every query [A:26], and which record was read is what the PIR service must not learn [A:176]. A later break of LWE would show an operator who kept the queries which records were read.
-- **Blocks:** E11.1 ★ (the PIR spike), E0.9, E6.3, E9.5.
-- **Options:**
-  - **A. Accept it and list it as a residual risk.** *Pros:* honest; no change; D-013 already chose lattice-based PIR. *Cons:* read privacy is weaker than key exchange; a later break exposes past reads.
-  - **B. Ask E11.1 and the consultants** whether a second, unrelated assumption can be added to reads, and at what cost. *Pros:* an informed choice between A and C. *Cons:* E11.1 grows; the answer may be that nothing practical exists.
-  - **C. Require two families for reads,** as D-007 does for key exchange. *Pros:* consistent. *Cons:* no doc names such a scheme; the cost is unknown; may change D-013.
-- **Recommendation:** B. It costs one question in a spike that is already planned.
-- **Answer:** _open_
-
-### E0.6-25 — Must pairing defend against a QR code the user is tricked into scanning?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification (a security trade-off). Finding F-25. Was item 8 of E0.6-17.
-- **Question:** Is a deceptive pairing QR code inside what pairing must defend against?
-- **Why it is open:** The existing device scans a QR code, checks the keys against its commitment, confirms the short authentication string and sends `k_id` and `k_data` [A:143], [A:145]. Those checks stop a man-in-the-middle. They do not stop an attacker who gets the user to scan the attacker's own QR code; the checks then pass and the attacker receives the whole account. E13.5 lists "pairing man-in-the-middle" only. E3.4 has a "timed hold on risky actions", and no doc says pairing is one.
-- **Blocks:** E3.3 ★, E0.9 (pairing), E8.7 (`ZaruPairDevice`), E13.5.
-- **Options:**
-  - **A. In scope.** Make it a requirement on E0.9 and E3.3: the spec says what the existing device must show or require before it sends the keys. *Pros:* closes a path to full account takeover. *Cons:* design and UX work under ★ review.
-  - **B. A residual risk, with a warning on the pairing screen.** *Pros:* little work. *Cons:* one scan gives away the account; a warning is a weak defence.
-- **Recommendation:** A.
-- **Answer:** _open_
+**Most urgent:** E0.6-26 blocks E0.1 and E0.2 (the protected-path list and the required checks) as well as E0.9.
 
 ### E0.6-26 — Four places where the docs disagree: which wording is right?
 
@@ -294,57 +36,20 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - **d1. `CLAUDE.md` is right;** the plan's list gains both. *Pros:* the rules and the decisions stay under the stricter merge policy. *Cons:* none known.
   - **d2. The plan is right;** `CLAUDE.md` drops both. *Pros:* fewer protected paths. *Cons:* the operating rules and the binding decisions could change with one review.
 - **Recommendation:** a1, b1, c1 and d1. In (c) and (d) the higher-ranked doc is simply the fuller one. In (a), deletion is already planned under OP-5. In (b), the wider wording is the safer one.
-- **Answer:** _open_
+- **Answer (2026-12-09, card HAG-49, answered 2026-12-09T14:40:35Z):** The owner's answer, word for word:
 
-### E0.6-27 — Are the build pipeline, dependencies and the release key inside the threat model?
+  > Please do a review for what the best long-term solution would be as an SDK and a way for other companies/apps to integrate this easily into varying uses for secure data transfer, fetch, and uploads.
 
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification. Finding F-27.
-- **Question:** Does Zaru claim anything against an attacker who controls the CI pipeline, a third-party dependency or the release-signing key, and which tasks must show it?
-- **Why it is open:** The docs name controls: signed artifacts, an SBOM and a reproducibility check (E0.2); reproducible builds and a signed release log (E10.5); pinned crypto libraries (E1.1); SLH-DSA for releases (D-008); release hashes in the log (D-019), [A:75]; signing keys in KMS (D-020); a key ceremony (H13). No doc names the attacker these answer. Not stated: who must reproduce a build before its hash enters the log, what covers dependencies other than the pinned crypto libraries, which key signs a release and who may use it. The answer to E0.6-6 covers delivery only, and its required check trusts the release log.
-- **Blocks:** E0.2, E10.5, E1.1, E9.3, E12.11, E13.1 (the red team's scope), H13.
-- **Options:**
-  - **A. In scope.** The threat model names this attacker, and E0.2 and E10.5 must state who reproduces a build before its hash is logged, how dependencies are controlled, and which key signs releases. *Pros:* the release log, which the E0.6-6 check relies on, gets a stated defence; fits D-022. *Cons:* more work in E0.2 and E10.5; one more red-team suite.
-  - **B. A non-goal, like store delivery.** *Pros:* no work. *Cons:* the E0.6-6 check would then verify against a log that an attacker in the pipeline could fill.
-  - **C. In scope for the release key and the log; dependencies a residual risk.** *Pros:* smaller. *Cons:* a hostile dependency meets only pinning and the SBOM.
-- **Recommendation:** A.
-- **Answer:** _open_
+  The answer is free text and names no option. It asks for a review, so the entry stays open. A review is under way (branch `research-doc-conflicts`, `docs/research/doc-conflicts-sdk-review.md`); its options for each part come back to the owner on card HAG-49.
 
-### E0.6-28 — What holds if the log witnesses collude?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification (a security trade-off). Finding F-28.
-- **Question:** After M4, is a split view signed by Zaru together with its witnesses an accepted residual risk, and does the two-endpoint cross-check stay on?
-- **Why it is open:** From M4, "at least two independent witnesses co-sign heads"; "Until M4, clients cross-check heads through two separate endpoints" [A:165]. No doc says what holds if the witnesses collude with Zaru or with each other, or whether the cross-check goes on after M4. D-014 says outright that a self-run relay "gives no non-collusion guarantee"; nothing similar is said of the witnesses.
-- **Blocks:** E4.3, E4.2 ★, E0.9, H10 (what the witness agreements must require), E9.5.
-- **Options:**
-  - **A. Accept it as a residual risk and say so.** *Pros:* honest; no work. *Cons:* anonymity against a split view then rests on the witnesses staying independent.
-  - **B. A, and ask E4.3 to say whether the cross-check stays on after M4,** and what the witness agreements (H10) must require. *Pros:* keeps a check that does not rest on the witnesses; informs H10. *Cons:* a little more scope.
-  - **C. Ask E0.9 for a defence that does not rest on honest witnesses.** *Pros:* the strongest. *Cons:* open-ended design work.
-- **Recommendation:** B.
-- **Answer:** _open_
-
-### E0.6-29 — What protects a strict-mode backend against a split view aimed at it?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification. Finding F-29.
-- **Question:** Must the server SDK run the same log checks as the client, and must a backend's log fetches be hidden from Zaru?
-- **Why it is open:** The backend verifies "against a log-consistent root" [A:109]. The checks that make a root consistent, keeping the last head, consistency proofs and the cross-check, are stated for clients [A:161] to [A:165]. E5.3 depends on E4.2, but no doc says the server SDK (E12.3) runs them. A backend is not anonymous, and no doc says its requests for roots go through OHTTP (D-014 covers "client traffic"). So a server can show one backend its own view of the log. The answer to E0.6-2 already asks E0.9 to separate root fetches from sign-ins.
-- **Blocks:** E5.3 ★, E12.3, E4.2 ★, E0.9, E13.4.
-- **Options:**
-  - **A. Make it a requirement on E0.9:** the spec states which log checks the server SDK runs and whether its fetches go through OHTTP. *Pros:* decided once, with the E0.6-2 work, under consultant review. *Cons:* E0.9 and E12.3 grow.
-  - **B. The server SDK runs the client's checks; its fetches are not hidden.** *Pros:* simple. *Cons:* Zaru sees which backend fetches and when; a protocol decision taken without the consultants.
-  - **C. Accept it:** a backend relies on consistency proofs and, from M4, on witnesses. *Pros:* no work. *Cons:* before M4 nothing stated protects a backend that is singled out.
-- **Recommendation:** A.
-- **Answer:** _open_
-
-### E0.6-30 — What does "handled like Zcash" select for nullifiers, and is it a standing rule?
+### E0.6-30 — Is "handled like Zcash" a standing rule for all zero-knowledge design?
 
 - **Date:** 2026-12-09
 - **Stop condition:** 1, clarification. Follows the answer to E0.6-9 ([ADR-0045](adr/0045-nullifier-linking-owner-answer.md)).
-- **Question:** (1) Which reading of the answer to E0.6-9 is meant? (2) Is "handle it like Zcash" a standing rule for all of Zaru's zero-knowledge design?
-- **Why it is open:** The answer was: "I believe it should be handled like how ZCash handles their Zero Knowledge work. Zaru is inspired by ZCash." It names none of options A, B or C. The repo docs do not describe Zcash, and agents may neither assume what is meant nor take a design from outside the docs without being told to (D-028). One caution, from general knowledge and not checked against any source: Zcash's own proof systems are built on elliptic curves, which D-004 and D-006 ban. Read as "use what Zcash uses", the answer would conflict with binding decisions.
-- **Blocks:** E0.9, E2.2 ★, E5.2 ★, E5.3 ★, E8.5, as E0.6-9 did.
+- **Question:** (1) *Settled; see below.* (2) Is the Zcash reference a standing rule for all of Zaru's zero-knowledge design, or only for the nullifier?
+- **Part (1) is settled.** The owner answered the follow-up on card HAG-26 on 2026-12-09; both answers are recorded word for word under E0.6-9 and in ADR-0045. Options 1A to 1C below are kept so that references still hold, and are withdrawn. Part (2) is not covered by either answer.
+- **Why it is open:** The first answer to E0.6-9 was: "I believe it should be handled like how ZCash handles their Zero Knowledge work. Zaru is inspired by ZCash." It names none of options A, B or C. The second answer, to the follow-up on the card, speaks of the nullifier question only. Neither says whether the Zcash reference holds for other zero-knowledge design choices. The repo docs do not describe Zcash, and agents may neither assume what is meant nor take a design from outside the docs without being told to (D-028). One caution, from general knowledge and not checked against any source: Zcash's own proof systems are built on elliptic curves, which D-004 and D-006 ban. Read as "use what Zcash uses", the answer would conflict with binding decisions.
+- **Blocks:** a possible `decisions.md` entry (stop condition 3), and any later zero-knowledge design choice that would cite Zcash. It no longer holds E0.9 on the nullifier; see ADR-0045.
 - **Options for (1):**
   - **A. A design direction for E0.9.** The consultants take Zcash's nullifier design as the model and adapt it inside D-004 to D-009. This is option C of E0.6-9 with a direction added. *Pros:* proper review; the binding decisions hold. *Cons:* E0.9 grows; it must be shown that the model fits a challenge the verifier chooses.
   - **B. Fix a Zcash-style construction now,** before E0.9. This is option A of E0.6-9 with a direction added. *Pros:* early certainty for E2.2. *Cons:* a protocol decision taken without the consultants; an agent would have to study Zcash outside the repo.
@@ -352,24 +57,21 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 - **Options for (2):**
   - **A. A standing rule:** Zcash is the reference design for Zaru's zero-knowledge work, always inside D-004 to D-009. It is then proposed as a `decisions.md` entry. *Pros:* E0.9 and the consultants get one stated reference. *Cons:* must be worded so that it can never be read as allowing Zcash's primitives.
   - **B. This question only.** *Pros:* narrow. *Cons:* the same question returns for the next design choice.
-- **Recommendation:** 1A and 2A, worded so that D-004 to D-009 always win.
+- **Recommendation:** 2A, worded so that D-004 to D-009 always win.
 - **Answer:** _open_
 
-### E0.6-31 — Three points the answers to E0.6-3 and E0.6-7 leave open
+### E0.6-33 — Which task makes a developer's build run the required check?
 
 - **Date:** 2026-12-09
-- **Stop condition:** 1, clarification. Follows [ADR-0042](adr/0042-architecture-stands-on-tenants-and-metering.md) and [ADR-0044](adr/0044-web-lower-assurance-stated.md).
-- **Question:** The owner chose option A in both entries. Each entry's recommendation or question carried a further point that the chosen option does not cover. What is the answer to each?
-- **(1) Who redesigns the meters, and under what rule?** The answer to E0.6-3 says the meters in `product.md` "are redesigned to fit" [PR:93], [PR:94], [PR:95]. It names no task. The recommendation named E0.9, "under the rule that no meter may tell a component more than its row in the table". *Blocks:* E5.6, E9.4, E0.9.
-  - **1A. E0.9 designs the meters under that rule.** *Pros:* the privacy rule is set with the protocol and seen by the consultants. *Cons:* E0.9 takes on a billing matter.
-  - **1B. A separate task, after E0.9 and before E5.6 and E9.4 need meters.** *Pros:* E0.9 stays on protocol. *Cons:* a new task in the plan; the meters could come late.
-- **(2) How does the web sealing key meet D-011?** `architecture.md` names WebAuthn PRF as the web sealing key [A:84]. D-011 asks for hardware-bound symmetric keys and says a P-256 key is never the only protection. No doc says what WebAuthn PRF rests on. *Blocks:* E3.1 ★, E12.4.
-  - **2A. E3.1 records in its ADR what WebAuthn PRF rests on,** and stops for the owner if it cannot meet D-011. *Pros:* evidence before a decision. *Cons:* web sealing may stall.
-  - **2B. Web sealing is exempt from D-011,** under the lower-assurance statement of ADR-0044. *Pros:* unblocks the web. *Cons:* weakens D-011 on one platform; changes `decisions.md`.
-- **(3) What is claimed for the web after signed bundles?** The answer to E0.6-7 covers the time "until E12.11". The question also asked about afterwards. *Blocks:* E12.11, E8.10, E9.5.
-  - **3A. The ADR-0044 statement stays until E12.11 shows,** in its own ADR, that signed bundles remove the reliance on the code server and on TLS. *Pros:* the claim follows the evidence. *Cons:* the web may stay lower assurance after M4.
-  - **3B. The statement lapses at M4 with E12.11.** *Pros:* simple. *Cons:* unproven.
-- **Recommendation:** 1A, 2A and 3A.
+- **Stop condition:** 1, clarification. From the independent re-review, finding R13. Follows [ADR-0043](adr/0043-client-code-delivery-non-goal.md).
+- **Question:** The owner chose "Non-goal, plus a required check" for E0.6-6: the developer's build verifies SDK artifacts against the release log. Which task builds that check, and what makes it run in a developer's build?
+- **Why it is open:** The entry listed E10.5, E9.3 (`zaru log verify`), E9.5 and E12.11 as the tasks it bears on. E10.5 delivers "Anyone can verify SDK binaries"; E9.3 delivers the CLI with `zaru log verify`. No doc says that a developer's build must run the check, or which task makes it do so (for example a build plugin for Flutter and for the server SDKs, or a step in the SDK's own install).
+- **Blocks:** E10.5, E9.3, E8.10, E12.3, E9.5.
+- **Options:**
+  - **A. E10.5 owns it:** it delivers the check and the way each SDK's build runs it. *Pros:* one task holds the release log and its check. *Cons:* E10.5 grows; it touches every SDK's build.
+  - **B. E9.3 owns the tool, and each SDK task (E8.10, E12.3) wires it into its build.** *Pros:* the check sits where developers already work. *Cons:* spread over several tasks; easy to miss in one SDK.
+  - **C. A new task** for build-time verification, after E10.5 and E9.3. *Pros:* clear ownership. *Cons:* a new task in the plan.
+- **Recommendation:** A. The release log and the check that trusts it belong together.
 - **Answer:** _open_
 
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names
@@ -459,7 +161,32 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 
 ## Answered
 
-The owner gave these answers on the hive ASK board on 2026-12-09. Each is recorded word for word, with the ADR that records it.
+The owner gave these answers on the hive ASK board on 2026-12-09. Each is recorded word for word from the card, with the question as the card asked it where a card asked more than once, and with the ADR that records it. Where an answer chose an option, that option is quoted as the card showed it; text that comes from the entry and not from the card is labelled as entry text. Where an answer is free text, any reading of it is in the ADR under "How it is applied (agent reading, not owner words)".
+
+### E0.6-1 — Is the ban on RSA and elliptic curves absolute?
+
+- **Date:** 2026-12-08
+- **Stop condition:** 10, conflict between docs. Finding F-01.
+- **Question:** May RSA or elliptic-curve crypto be used anywhere as an extra layer that nothing depends on, or is it banned outright apart from TLS and the compat ES256 token?
+- **Why it is open:** `architecture.md` bans them "as a sole protection" [A:46], and D-011 says hardware P-256 keys are "never the only protection". Both read as allowing an extra layer. `CLAUDE.md` says "no RSA, no finite-field or elliptic-curve DH/DSA" and lists TLS and the compat ES256 token as the only classical pieces allowed. D-007 refuses an X25519 hybrid.
+- **Blocks:** E1.1 (which libraries may be pinned), E3.1 (whether a Secure Enclave or StrongBox P-256 key may be used at all, for example as a second wrap or for attestation).
+- **Options:**
+  - **A. Banned outright,** except TLS and the compat token. *Pros:* one rule, easy to lint; nothing classical can become load-bearing by accident; matches D-007. *Cons:* no hardware P-256 key even as a second layer; the wording at [A:46] would need fixing.
+  - **B. Allowed as an extra layer** when a number-theory-free layer already gives the full guarantee alone. *Pros:* platform features stay usable. *Cons:* each use must be shown not to be load-bearing; more red-team surface; the wording in `CLAUDE.md` would need fixing.
+- **Recommendation:** A. It is the stricter reading, it matches D-007, and a lint can check it.
+- **Answer (2026-12-09, card HAG-15, answered 2026-12-09T14:25:00Z):** recorded in [ADR-0046](adr/0046-rsa-and-elliptic-curves-banned-outright.md). The owner's answer, word for word:
+
+  > Banned outright
+  >
+  > Note: We must assume that current day popular encryption methods are obsolete and have to rely on stronger encryption; thereby banning outright.
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Banned outright**
+  >
+  > Except TLS and the compat token. One rule a lint can check, matches D-007. No hardware P-256 key even as a second layer; one line in `architecture.md` needs fixing.
+
+  Entry text, not shown on the card: option A's clause "the wording at [A:46] would need fixing". The card said "one line in `architecture.md` needs fixing". The owner's note is applied as described under "How it is applied (agent reading, not owner words)" in the ADR.
 
 ### E0.6-2 — What may Zaru learn about a strict-mode sign-in?
 
@@ -472,7 +199,17 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   - **A. Keep the wording and make it true.** The spec separates path and root fetches from sign-ins, for example by fetching on a schedule. *Pros:* D-012 holds as written. *Cons:* the spec needs rules for how stale a root may be, which delays revocation; ties in with E0.6-10.
   - **B. Reword the guarantee** to what the design gives: Zaru learns nothing about who signed in or to which app, but may see that an anonymous client fetched a path. *Pros:* simple and honest. *Cons:* weakens D-012 and [A:13]; changes `decisions.md`.
 - **Recommendation:** A. D-012 is binding and is the product promise; the spec should say exactly how it is met.
-- **Answer (2026-12-09):** "Keep the wording and make it true". This is option A. Recorded in [ADR-0041](adr/0041-strict-mode-wording-stands.md). D-012 stands as written; E0.9 must say how path and root fetches are separated from sign-ins. The option's example, fetching on a schedule, is not decided.
+- **Answer (2026-12-09, card HAG-22, answered 2026-12-09T14:02:32Z):** recorded in [ADR-0041](adr/0041-strict-mode-wording-stands.md). The owner's answer, word for word:
+
+  > Keep the wording and make it true
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Keep the wording and make it true**
+  >
+  > The spec separates fetches from sign-ins, for example on a schedule. D-012 holds. Needs rules on how stale a root may be, which delays revocation.
+
+  It matches option A of this entry. D-012 stands as written; E0.9 must say how path and root fetches are separated from sign-ins. The example, fetching on a schedule, is not decided.
 
 ### E0.6-3 — How do metering and tenant namespaces work without telling Zaru more?
 
@@ -485,7 +222,65 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   - **A. The architecture stands.** Zaru attributes no read, write or sign-in to a tenant; the meters in `product.md` are redesigned to fit. *Pros:* the anonymity set stays global. *Cons:* billing has no design yet; `product.md` must change.
   - **B. The tenant is visible** on vault and PIR traffic, and that is added to "What each component learns" as an accepted leak. *Pros:* billing works as written. *Cons:* a user hides only among one tenant's users, which worsens OP-4 and OP-7; needs a new accepted limit beside D-003.
 - **Recommendation:** A, with the meter design given to E0.9 under the rule that no meter may tell a component more than its row in the table.
-- **Answer (2026-12-09):** "The architecture stands". This is option A. Recorded in [ADR-0042](adr/0042-architecture-stands-on-tenants-and-metering.md). `product.md` has not been changed yet. The recommendation's further point, who redesigns the meters and under what rule, is not part of option A and is asked in E0.6-31.
+- **Answer (2026-12-09, card HAG-23, answered 2026-12-09T14:04:22Z):** recorded in [ADR-0042](adr/0042-architecture-stands-on-tenants-and-metering.md). The owner's answer, word for word:
+
+  > The architecture stands
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **The architecture stands**
+  >
+  > Zaru attributes nothing to a tenant; billing meters are redesigned in E0.9. The anonymity set stays global. Billing has no design yet; `product.md` must change.
+
+  It matches option A of this entry, which reads "Zaru attributes no read, write or sign-in to a tenant" (entry text). `product.md` has not been changed yet. The card's option says the meters are redesigned in E0.9; the rule for them was asked in E0.6-31 and answered with the recommended set ([ADR-0068](adr/0068-metering-rule-web-sealing-and-web-claim.md)).
+
+### E0.6-4 — Is an account shared between apps, and is the host app trusted with its keys?
+
+- **Date:** 2026-12-08
+- **Stop condition:** 1, clarification. Finding F-04.
+- **Question:** Does each app install have its own account (`k_id`, `k_data`), or does one account serve several apps on a device? In either case, what may the host app's own code see of the keys?
+- **Why it is open:** [A:81] derives a pseudonym per app from one `k_id` and says rotating it "changes every app's `sub`", which reads as one account across apps. But the SDK is one package inside each app, so the keys are unsealed inside that app's process, and no doc draws a line between the app's code and the Zaru core. If one account serves many apps, any one app could read `k_id` and compute the user's pseudonym in every other app, against [A:178].
+- **Blocks:** E8.1 (the API freeze at M0), E0.9, E3.1, E3.2, E3.3 (what pairs with what), E7.1 (one kit, or one per app).
+- **Options:**
+  - **A. One account per app install.** Keys never leave that app's sandbox. *Pros:* the boundary is the operating system's app sandbox; no new component; a hostile app exposes only its own users in its own app. *Cons:* a kit and a pairing per app; the `app_id` in the pseudonym adds nothing; it departs from [A:81], where rotating `k_id` "changes every app's `sub`", so `architecture.md` would need changing.
+  - **B. One account across apps, keys held by each app.** *Pros:* one kit. *Cons:* every app a user installs is trusted with the whole account; a hostile app breaks [A:178].
+  - **C. One account across apps, keys held by a separate Zaru component** (an authenticator app or system service) that gives apps proofs and data only. *Pros:* one kit; apps never hold the keys. *Cons:* a new component and new UX; no longer "add one package"; hard on the web.
+- **Recommendation:** A for the MVP. It needs no new mechanism and no trust in app developers. Decide before E8.1 freezes the API.
+- **Answer (2026-12-09, card HAG-13, answered 2026-12-09T14:25:42Z):** recorded in [ADR-0047](adr/0047-one-account-per-app-on-each-device.md). The owner's answer, word for word:
+
+  > One account per app, on each device
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **One account per app, on each device**
+  >
+  > Keys never leave that app sandbox, and the device limit applies per app. No new component. A recovery kit and a pairing per app. `architecture.md` describes one account across apps and must be changed.
+
+  It matches option A of this entry, which words it as "One account per app install" (entry text). `architecture.md` has not been changed yet.
+
+### E0.6-5 — Who protects the strict-mode session against the D-004 attacker?
+
+- **Date:** 2026-12-08
+- **Stop condition:** 1, clarification. Finding F-05.
+- **Question:** In strict mode, is the channel between the app and its own backend inside Zaru's guarantee?
+- **Why it is open:** After verifying the proof, "the backend runs its own session from there" [A:110]. That channel is the app's own TLS, which the D-004 attacker can forge (D-010). The proof's public values [A:104] tie it to no channel and no key, so a man-in-the-middle could pass the challenge to the user, take the proof and present it first. [A:27] says the network attacker must not get sessions. `product.md` rates strict mode "Full (D-004)" [PR:21].
+- **Blocks:** E8.1 (the shape of `proveFor`), E5.3, E12.3, E0.9, E10.1.
+- **Options:**
+  - **A. Out of scope.** Zaru proves who the user is; the developer secures the channel. *Pros:* no API change. *Cons:* strict mode is not safe against D-004 end to end unless each developer builds a post-quantum channel; the product claim must be qualified and a non-goal added.
+  - **B. In scope.** The spec ties the proof to a key exchange with the backend, and the SDKs provide the channel. *Pros:* the claim holds. *Cons:* a larger API and server SDK; the backend's key must be distributed; more ★ work.
+  - **C. Tie only.** The proof commits to a key the client chose; the developer builds the channel on it. *Pros:* smaller than B. *Cons:* still leaves developers to get the channel right.
+- **Recommendation:** B. D-010 and [A:27] promise sessions safe from this attacker, and strict mode is sold as the full guarantee. Decide before E8.1 freezes the API.
+- **Answer (2026-12-09, card HAG-14, answered 2026-12-09T14:25:19Z):** recorded in [ADR-0048](adr/0048-sdks-provide-the-strict-mode-channel.md). The owner's answer, word for word:
+
+  > In scope: SDKs provide the channel
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **In scope: SDKs provide the channel**
+  >
+  > The spec ties the proof to a key exchange with the backend. The claim holds. Larger API and server SDK, more high-risk work.
+
+  It matches option B of this entry. "The backend's key must be distributed" is entry text, not shown on the card; how it is done is for E0.9.
 
 ### E0.6-6 — Are app stores, package registries and operating systems inside the threat model?
 
@@ -498,7 +293,17 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   - **A. Declare it a non-goal** and say so beside the other three. *Pros:* honest; no work. *Cons:* property 2, "no number-theory dependence", then carries a caveat.
   - **B. A, plus a required check:** the developer's build verifies SDK artifacts against the release log. *Pros:* closes the path from Zaru to the developer. *Cons:* does not cover delivery from the app store to the user; tooling work.
 - **Recommendation:** B.
-- **Answer (2026-12-09):** "Non-goal, plus a required check". This is option B. Recorded in [ADR-0043](adr/0043-client-code-delivery-non-goal.md). `architecture.md` has not been changed yet.
+- **Answer (2026-12-09, card HAG-24, answered 2026-12-09T14:04:48Z):** recorded in [ADR-0043](adr/0043-client-code-delivery-non-goal.md). The owner's answer, word for word:
+
+  > Non-goal, plus a required check
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Non-goal, plus a required check**
+  >
+  > The developer build verifies SDK artifacts against the release log. Closes the path from Zaru to the developer, not from the store to the user. Tooling work.
+
+  It matches option B of this entry. `architecture.md` has not been changed yet. Which task makes a developer's build run the check is asked in E0.6-33.
 
 ### E0.6-7 — What does "lower assurance" mean on the web?
 
@@ -512,7 +317,17 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   - **B. Bring signed bundles (E12.11) forward to M3.** *Pros:* narrows the gap at the MVP. *Cons:* schedule; it must still be shown that signed bundles remove the reliance on TLS.
   - **C. Take the web out of the MVP.** *Pros:* no weak platform. *Cons:* changes D-016.
 - **Recommendation:** A, and ask E3.1 to record in its ADR what WebAuthn PRF rests on.
-- **Answer (2026-12-09):** "State it". This is option A. Recorded in [ADR-0044](adr/0044-web-lower-assurance-stated.md). The recommendation's further point, what WebAuthn PRF rests on, and the claim after signed bundles are not part of option A and are asked in E0.6-31.
+- **Answer (2026-12-09, card HAG-25, answered 2026-12-09T14:05:10Z):** recorded in [ADR-0044](adr/0044-web-lower-assurance-stated.md). The owner's answer, word for word:
+
+  > State it
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **State it**
+  >
+  > On the web, until E12.11, D-002 holds only if the code server and TLS are honest; say so in the SDK label and docs. No schedule change. E3.1 records what WebAuthn PRF rests on.
+
+  It matches option A of this entry. The card's option includes "E3.1 records what WebAuthn PRF rests on". What E3.1 does if WebAuthn PRF cannot meet D-011, and the claim for the web after signed bundles, were asked in E0.6-31 and answered with the recommended set ([ADR-0068](adr/0068-metering-rule-web-sealing-and-web-claim.md)).
 
 ### E0.6-8 — Must the proof tie `k_id` to the enrolled leaf?
 
@@ -525,7 +340,17 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   - **A. Make it a stated requirement on E0.9:** the statement must include the tie, and `architecture.md` is corrected when OP-1 is resolved. *Pros:* cannot be missed. *Cons:* a larger circuit, which bears on OP-6.
   - **B. Leave it to E0.9 unstated.** *Pros:* nothing to do now. *Cons:* the gap is in both the architecture and the plan, so it may be copied into the circuit.
 - **Recommendation:** A.
-- **Answer (2026-12-09):** "Make it a stated requirement on E0.9". This is option A. Recorded in [ADR-0040](adr/0040-proof-must-tie-identity-key-to-leaf.md).
+- **Answer (2026-12-09, card HAG-21, answered 2026-12-09T14:02:03Z):** recorded in [ADR-0040](adr/0040-proof-must-tie-identity-key-to-leaf.md). The owner's answer, word for word:
+
+  > Make it a stated requirement on E0.9
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Make it a stated requirement on E0.9**
+  >
+  > Cannot be missed. A larger circuit, which bears on proving time (OP-6).
+
+  It matches option A of this entry. Its clause "`architecture.md` is corrected when OP-1 is resolved" is entry text, not shown on the card.
 
 ### E0.6-9 — How must a challenge be formed so nullifiers cannot link sign-ins?
 
@@ -539,7 +364,288 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   - **B. Rely on honest verifiers.** *Pros:* no change. *Cons:* contradicts the threat model, which assumes a malicious operator.
   - **C. Name it as an open problem for E0.9,** so the consultants choose the construction. *Pros:* proper review. *Cons:* E0.9 grows.
 - **Recommendation:** C.
-- **Answer (2026-12-09):** "I believe it should be handled like how ZCash handles their Zero Knowledge work. Zaru is inspired by ZCash." The answer names none of options A, B or C. Recorded word for word in [ADR-0045](adr/0045-nullifier-linking-owner-answer.md). It fixes no construction; what it selects is asked in E0.6-30, and the tasks above stay blocked on this point until then.
+- **Answers (2026-12-09, card HAG-26):** recorded in [ADR-0045](adr/0045-nullifier-linking-owner-answer.md). Each question as the card asked it, and the owner's answer, word for word, in order:
+
+  **Ask 1** (asked 2026-12-09T13:57:42Z):
+
+  > **What stops a verifier from repeating a challenge so that two sign-ins by one device give the same nullifier?** The nullifier is a hash of the device secret and the challenge only. A repeated or shared challenge links sessions, and links one user across apps.
+
+  Answer 1 (answered 2026-12-09T14:05:59Z):
+
+  > I believe it should be handled like how ZCash handles their Zero Knowledge work. Zaru is inspired by ZCash.
+
+  This answer is free text and names no option.
+
+  **Ask 2** (asked 2026-12-09T14:06:47Z):
+
+  > **How should "handle it like Zcash" be applied to the sign-in nullifier?** In Zcash the nullifier comes only from the holder secret key and a value fixed when the note was made; the verifier supplies nothing, so it cannot force two nullifiers to match. Zaru derives its nullifier from a challenge the verifier chooses, which is the gap.
+  >
+  > One limit: Zcash builds this with elliptic curves, which D-004 bans. Only the structure can carry over, rebuilt on SHAKE256.
+
+  Answer 2 (answered 2026-12-09T14:08:18Z):
+
+  > If we can do what ZCash does but with the better encryption algorithm, then do so. Otherwise, go with the option that is always the most secure from all ends.
+
+  This answer is free text and names no option.
+
+  Neither answer names a lettered option, of the entry or of the card. How they are applied, as an agent reading and not owner words, is in ADR-0045. Part (1) of E0.6-30 is settled by the second answer; part (2), whether Zcash is a standing rule for all of Zaru's zero-knowledge design, stays open.
+
+### E0.6-10 — Should the number of published roots be limited?
+
+- **Date:** 2026-12-08
+- **Stop condition:** 1, clarification. Finding F-10.
+- **Question:** Should the spec limit how often membership roots are published and say which root a client must use?
+- **Why it is open:** A proof reveals its root `R` [A:104]. Clients refuse a root that is not in the log [A:163], but a server can log many roots and give different ones to different anonymous path fetches [A:121]. Every one passes the consistency check. The `R` in a proof then narrows the member to those given that root and links the sign-in to a fetch. Even an honest server that publishes a root per enrollment lets two backends compare `R` values.
+- **Blocks:** E0.9, E4.1, E4.2, E5.1, E5.3, E13.4.
+- **Options:**
+  - **A. Fix a rule now,** for example roots on a fixed public schedule, with clients and witnesses rejecting any other. *Pros:* early certainty. *Cons:* delays new enrollments and revocations to the next slot; a protocol decision taken without the consultants.
+  - **B. Rely on outside monitors of the log.** *Pros:* no protocol change. *Cons:* no monitor is defined, and there are no witnesses before M4.
+  - **C. Name it as an open problem for E0.9.** *Pros:* proper review. *Cons:* E0.9 grows.
+- **Recommendation:** C.
+- **Answer (2026-12-09, card HAG-27, answered 2026-12-09T14:06:46Z):** recorded in [ADR-0049](adr/0049-root-publication-open-problem-for-e0-9.md). The owner's answer, word for word:
+
+  > Open problem for E0.9
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Open problem for E0.9**
+  >
+  > Proper review. E0.9 grows.
+
+  It matches option C of this entry.
+
+### E0.6-11 — What limits the creation of new accounts?
+
+- **Date:** 2026-12-08
+- **Stop condition:** 1, clarification. Finding F-11.
+- **Question:** What stops one attacker from enrolling an unlimited number of first devices?
+- **Why it is open:** Any device can insert a leaf through OHTTP [A:92]. OP-2 covers enrollment for an existing account only [A:187]. Rate-limit nullifiers bound what one member does, not how many members exist, so many leaves mean many quotas. [A:30] says the spammer must not get unbounded writes or sign-ins. E15.6 offers edge DoS protection only.
+- **Blocks:** E0.9, E5.1 ★, E15.6, E5.6.
+- **Options:**
+  - **A. Name it as an open problem for E0.9.** *Pros:* the consultants weigh the privacy cost of each design. *Cons:* E0.9 grows.
+  - **B. Let the app vouch:** a new account needs a token from an app's backend. *Pros:* the cost falls on the party that already knows the user (D-003(2)). *Cons:* Zaru may learn which app a leaf came from unless the token hides it; needs a design.
+  - **C. Accept it** as a residual risk, with edge limits only. *Pros:* no work. *Cons:* contradicts [A:30].
+- **Recommendation:** A.
+- **Answers (2026-12-09, card HAG-28):** recorded in [ADR-0050](adr/0050-one-account-per-device-goal-for-e0-9.md). Each question as the card asked it, and the owner's answer, word for word, in order:
+
+  **Ask 1** (asked 2026-12-09T13:57:42Z):
+
+  > **What stops one attacker from enrolling unlimited first devices?** Rate limits bound what one member does, not how many members exist, so many accounts mean many quotas.
+
+  Answer 1 (answered 2026-12-09T14:09:51Z):
+
+  > Define what first devices is and in what scenario would this happen? Are you talking about me as an individual deciding to make uniquely separate 'accounts' with my various physical devices? If a user wants to do that, then they can. Are you talking about if one singular physical device attempts to make multiple 'accounts' on one device? They can do that as well, during the sign in process, they'd have to choose. Is the latter secure?
+
+  This answer is free text and names no option.
+
+  **Ask 2** (asked 2026-12-09T14:10:12Z):
+
+  > **Should anything make it costly for a script to create accounts in bulk?** Your answer is recorded: a person may have several accounts, on several devices or on one, and picks one at sign-in. That is fine for the user own security.
+  >
+  > The open point is volume, not people. Enrollment is anonymous and free, so a script can create a million accounts. Each account brings its own quota of vault writes and sign-ins, so the per-account limits stop bounding abuse, and a banned user simply makes a new account. Zaru cannot limit by IP or identity because it sees neither.
+
+  Answer 2 (answered 2026-12-09T14:17:42Z):
+
+  > Hmmm.. in that case, let's actually limit it to one account per physical device.
+
+  This answer is free text and names no option.
+
+  **Ask 3** (asked 2026-12-09T14:18:10Z):
+
+  > **How should "one account per physical device" be enforced?** Recorded as your direction. Three facts stand in the way:
+  >
+  > - A rule inside the SDK stops honest users only. A script does not run the SDK.
+  > - For the server to enforce it, a device must prove it is real and not yet used. The tools phones offer for that (Apple App Attest, Android key attestation) are elliptic-curve signatures, which D-004 bans as load-bearing, and browsers have no equivalent.
+  > - The check must not let Zaru recognise a device, or sign-ins become linkable (D-002).
+  >
+  > It also bears on HAG-13: one account per device in total means every app on the device shares it.
+
+  Answer 3 (answered 2026-12-09T14:18:41Z):
+
+  > A goal for E0.9, enforced only if a clean design exists
+
+  That answer chose this option, as the card showed it, word for word:
+
+  > **A goal for E0.9, enforced only if a clean design exists**
+  >
+  > The consultants look for a way to bind one account to one device that identifies nobody and rests on no number theory. If none exists, it comes back to you.
+
+  The third answer chose an option of the card's third ask; that ask's options are not this entry's options. How the answers are applied, as an agent reading and not owner words, is in the ADR.
+
+### E0.6-12 — Who enforces a ban per pseudonym, and on what?
+
+- **Date:** 2026-12-08
+- **Stop condition:** 1, clarification. Finding F-12.
+- **Question:** D-003(3) allows a ban per pseudonym. Who applies it, and does it reach vault abuse?
+- **Why it is open:** `architecture.md` describes no ban. A strict backend knows `P` and can refuse it; the compat issuer sees `P`. A vault write carries a proof that names no pseudonym [A:129], so there is nothing there to ban.
+- **Blocks:** E0.9, E5.2, E6.1, E15.6, E9.4.
+- **Options:**
+  - **A. Bans belong to the app only.** Zaru never bans; vault abuse is bounded by quota alone. *Pros:* Zaru stays blind; nothing new to build. *Cons:* no remedy for vault abuse beyond the quota.
+  - **B. Zaru may also refuse compat tokens for a pseudonym.** *Pros:* helps apps with no backend logic. *Cons:* Zaru keeps a list of pseudonyms, which is more than D-003(1) says it sees.
+  - **C. Design an anonymous ban for vault abuse** in E0.9. *Pros:* a real remedy. *Cons:* a hard design problem; E0.9 grows.
+- **Recommendation:** A.
+- **Answer (2026-12-09, card HAG-29, answered 2026-12-09T14:17:55Z):** recorded in [ADR-0051](adr/0051-bans-belong-to-the-app-only.md). The owner's answer, word for word:
+
+  > Bans belong to the app only
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Bans belong to the app only**
+  >
+  > Zaru never bans; vault abuse is bounded by quota alone. Zaru stays blind and nothing new is built.
+
+  It matches option A of this entry. Part (c) of E0.6-26 (which doc's wording is corrected) stays open.
+
+### E0.6-13 — Are private reads rate-limited?
+
+- **Date:** 2026-12-08
+- **Stop condition:** 1, clarification. Finding F-13.
+- **Question:** May anyone send unlimited PIR reads?
+- **Why it is open:** Reads need no authorization [A:132]. PIR is compute-heavy [PR:95]. The spammer row names only writes and sign-ins [A:30]. E15.6 names anonymous rate limits at the gateway and edge DoS protection without saying whether reads are covered.
+- **Blocks:** E11.2, E15.6, E6.3, E8.6, E0.9.
+- **Options:**
+  - **A. Reads stay open,** with edge DoS protection only. *Pros:* matches [A:132]; simplest. *Cons:* a cost and availability attack stays possible.
+  - **B. Reads carry the same anonymous rate-limit proof as writes.** *Pros:* bounded per member. *Cons:* a STARK proof on every read (OP-6, D-026); contradicts [A:132]; only as good as the answer to E0.6-11.
+  - **C. Ask E0.9 for a cheaper anonymous limit on reads,** as part of OP-5. *Pros:* proper review. *Cons:* E0.9 grows.
+- **Recommendation:** C.
+- **Answer (2026-12-09, card HAG-30, answered 2026-12-09T14:19:02Z):** recorded in [ADR-0052](adr/0052-cheap-anonymous-limit-on-private-reads.md). The owner's answer, word for word:
+
+  > Ask E0.9 for a cheap anonymous limit
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Ask E0.9 for a cheap anonymous limit**
+  >
+  > Proper review as part of OP-5. E0.9 grows.
+
+  It matches option C of this entry.
+
+### E0.6-14 — Does D-010 cover links inside and around the cloud?
+
+- **Date:** 2026-12-08
+- **Stop condition:** 10, conflict between docs, and 1, clarification. Finding F-14.
+- **Question:** Does "never trust TLS" apply to a service's calls to the KMS, calls between services and to storage, and an app backend's fetch of log roots?
+- **Why it is open:** D-010 says every request is encrypted and authenticated at the app layer. `CLAUDE.md` (Non-negotiables) says "Never rely on TLS for confidentiality or authentication (D-010)", with no limit of scope. `architecture.md` describes app-layer protection for client traffic only [A:27]. D-020 puts signing keys in each cloud's KMS, and no doc says how a call to the KMS is authenticated without TLS, so D-010 and D-020 may conflict in practice. If a signing request to the KMS rests on TLS, the D-004 attacker on that path could obtain a signature on a forged log head.
+- **Blocks:** E0.3, E0.4, E15.2 (the KMS ADR), E4.1, E5.3, E12.3, E0.9.
+- **Options:**
+  - **A. D-010 covers every link that carries something security-relevant.** The E15.2 ADR must show each KMS call is authenticated without relying on TLS, or that KMS cannot hold the key. *Pros:* consistent with D-004. *Cons:* may rule out a provider's KMS; more infrastructure work.
+  - **B. D-010 covers client traffic only.** Links inside the cloud fall under the malicious-operator model, and the KMS path is a residual risk. *Pros:* simpler. *Cons:* a network attacker, not only the operator, could then get a forged head signed; it contradicts the `CLAUDE.md` non-negotiable as written, which would need a scope added, and D-010 with it.
+- **Recommendation:** A for the KMS path, because those signatures are the root of trust. Log data checks itself by signature, so a backend's fetch needs verification only.
+- **Answer (2026-12-09, card HAG-31, answered 2026-12-09T14:34:40Z):** recorded in [ADR-0055](adr/0055-d-010-covers-every-security-relevant-link.md). The owner's answer, word for word:
+
+  > Every security-relevant link
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Every security-relevant link**
+  >
+  > The E15.2 ADR must show each KMS call is authenticated without relying on TLS, or that KMS cannot hold the key. Consistent with D-004. May rule out a provider KMS.
+
+  It matches option A of this entry. The `CLAUDE.md` non-negotiable and D-010 stand as written.
+
+### E0.6-15 — Does Zaru promise anything about integrity, rollback or availability?
+
+- **Date:** 2026-12-08
+- **Stop condition:** 1, clarification. Finding F-15.
+- **Question:** Against a malicious server or relay, is a user promised that records are not withheld, rolled back or lost?
+- **Why it is open:** D-002 and the five properties cover secrecy and anonymity. A server can withhold the newest write, serve an older one, refuse an enrollment or drop requests; a relay can drop or delay them. Sync walks a deterministic address sequence and takes the newest write per record, with the ordering clock inside the ciphertext [A:136]. No doc gives a client a way to tell a withheld write from one never made (an inference from that silence). No doc says a write cannot be replayed either: the slot nullifier is described as a quota proof [A:129]. This is neither a guarantee nor a non-goal [A:19]. E10.1 lists authentication, secrecy and unlinkability only.
+- **Blocks:** E0.9, E6.4 (sync), E10.1 (which properties to prove), E9.5.
+- **Options:**
+  - **A. Declare it a non-goal.** Content cannot be forged, but it can be withheld. *Pros:* honest; no work. *Cons:* silent rollback stays possible in sync.
+  - **B. Detect rollback:** E0.9 adds a client-side check so devices notice a missing write. *Pros:* users learn of tampering. *Cons:* design work and client state.
+- **Recommendation:** A for the MVP wording, and ask E0.9 whether B is cheap enough to add.
+- **Answer (2026-12-09, card HAG-32, answered 2026-12-09T14:34:55Z):** recorded in [ADR-0056](adr/0056-integrity-rollback-availability-non-goal-for-mvp.md). The owner's answer, word for word:
+
+  > Non-goal for the MVP; ask E0.9 about detection
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Non-goal for the MVP; ask E0.9 about detection**
+  >
+  > Honest wording now, and E0.9 checks whether rollback detection is cheap enough to add.
+
+  It matches this entry's recommendation: option A for the MVP wording, and ask E0.9 whether option B is cheap enough. `architecture.md` has not been changed yet.
+
+### E0.6-16 — Is it acceptable that pairing sends the account keys through the KEM?
+
+- **Date:** 2026-12-08
+- **Stop condition:** 1, clarification (a security trade-off). Finding F-16.
+- **Question:** D-009 says a user's own data is encrypted "with symmetric keys only, never through a KEM". Does that allow `k_data` itself to cross the hybrid KEM channel during pairing?
+- **Why it is open:** In pairing the existing device "sends `k_id` and `k_data` over the hybrid channel" [A:145]. The D-004 attacker records all traffic [A:25]. For any account that has paired a device, whoever recorded that exchange and later breaks both KEM families gets `k_data` and every record under it. Lattice and code cryptanalysis is a listed residual risk [A:196].
+- **Blocks:** E3.3 ★, E0.9, E1.6.
+- **Options:**
+  - **A. Accept it.** Record that pairing rests on the hybrid KEM and that D-009 covers records, not the transfer of their root key. *Pros:* no change. *Cons:* weaker than D-009 reads.
+  - **B. Add a secret that never crosses the network,** for example one carried in the QR code, to the pairing channel key. *Pros:* a recorder of network traffic gains nothing from a KEM break alone. *Cons:* the QR code becomes secret; design and review work.
+- **Recommendation:** B, for the consultants to confirm in E0.9.
+- **Answers (2026-12-09, card HAG-33):** recorded in [ADR-0057](adr/0057-pairing-key-exchange-plus-qr-secret.md). Each question as the card asked it, and the owner's answer, word for word, in order:
+
+  **Ask 1** (asked 2026-12-09T13:57:42Z):
+
+  > **Is it acceptable that pairing sends `k_data` over the hybrid KEM channel?** D-009 says user data is never encrypted through a KEM. Someone who recorded a pairing and later breaks both KEM families would get `k_data` and every record under it.
+
+  Answer 1 (answered 2026-12-09T14:27:31Z):
+
+  > User data should be encrypted everywhere. Investigate more.
+
+  This answer is free text and names no option.
+
+  **Ask 2** (asked 2026-12-09T14:36:23Z):
+
+  > **How should pairing a second device protect the account keys?** The research you asked for is done and passed an independent review. Today the keys travel under the key exchange alone, so someone who records a pairing and later breaks both key-exchange algorithms gets every record.
+  >
+  > The choice also settles how D-009 is read: user data never goes through a key exchange *at all*, or never through a key exchange *alone*.
+  >
+  > For the first option, the reviewer found two things the spec must then guarantee: no path may ever skip the QR secret, and a QR code shown on a computer screen can leak through screen sharing. Which device shows the code is left to the protocol spec; if the trusted device shows it, that also helps against a deceptive QR code (your HAG-41 answer), but the new device then needs a camera.
+  >
+  > Full text: `docs/research/pairing-k-data.md` on branch `research-pairing-kdata`.
+
+  Answer 2 (answered 2026-12-09T14:37:10Z):
+
+  > Key exchange plus a secret in the QR code; both must fall
+
+  That answer chose this option, as the card showed it, word for word:
+
+  > **Key exchange plus a secret in the QR code; both must fall**
+  >
+  > A 256-bit secret travels only in the QR code and is mixed in with SHAKE256. A recording is useless without the code. D-009 is read as 'never through a key exchange alone'; I bring you the exact wording.
+
+  The first answer asked for more work, and an investigation followed (`docs/research/pairing-k-data.md` on branch `research-pairing-kdata`, not on this branch). The second answer chose an option of the card's second ask; that ask's options are not this entry's options. The option says the exact wording for D-009 is brought to the owner; `decisions.md` has not been changed. How the answers are applied, as an agent reading and not owner words, is in the ADR.
+
+### E0.6-17 — Should E0.9 take these ten smaller threats as named items?
+
+- **Date:** 2026-12-08
+- **Stop condition:** 1, clarification. Finding F-17.
+- **Question:** Each item below is a threat the docs do not answer and that no open problem's notes name. Should all ten be added to E0.9's scope, each to end as an ADR or a named residual risk? The list had twelve items; items 8 and 12 now have their own entries, and the other numbers are kept so that references still hold.
+- **The items:**
+  1. **Path-table shards (OP-4).** The Merkle-path tables are served by the sharded PIR service (E11.2), so a shard may narrow the set for a sign-in as it does for a vault read.
+  2. **Shard sequences (OP-4).** Sync walks the same address sequence each time [A:136]; the sequence of shards read may mark a user across sessions.
+  3. **Revocation witness (OP-1).** How a client gets proof that it is not revoked without revealing its own tag.
+  4. **Linking at recovery (OP-1).** Recovery publishes several revocation tags and then enrolls [A:153], [A:154]; done together, they may link the devices to each other and to the new leaf.
+  5. **Publishing a revocation tag (OP-1).** Who may publish one, and what stops junk tags.
+  6. **Revoking from a surviving device.** Only the kit path is described [A:29], [A:152].
+  7. **Unstated parameters.** The output lengths of `P`, `N`, revocation tags and addresses. D-005 gives 512-bit outputs "for long-lived commitments and Merkle trees"; [A:36] gives them "for long-lived values", in a row that also covers the hash and the KDF. Neither says which of these four outputs count as long-lived; `P` never changes [A:81], so it may be covered. The difference between the two wordings is part (b) of E0.6-26. Also: which of the two McEliece parameter sets in D-007 is used, and who chooses.
+  8. *(Moved to its own entry, E0.6-25: a deceptive pairing QR code.)*
+  9. **Gateway key lifetime.** Recorded OHTTP traffic plus a later theft of the gateway key [A:173] exposes past requests.
+  10. **Replacing the log key.** How clients learn a new pinned SLH-DSA log key after a rotation or a compromise (D-010, H13).
+  11. **The two endpoints.** Who runs the "two separate endpoints" clients cross-check before M4 [A:165].
+  12. *(Moved to its own entry, E0.6-24: private reads rest on lattices alone.)*
+- **Blocks:** E0.9, and through it E2.3, E4.2, E5.1, E7.2, E11.1, E14.1.
+- **Options:**
+  - **A. Add all ten to E0.9 as a checklist.** *Pros:* none is lost; the consultants see them together. *Cons:* E0.9 grows.
+  - **B. The owner answers each now.** *Pros:* early certainty. *Cons:* most need a specialist's judgement.
+  - **C. Leave them for E0.9 and the red team to find again.** *Pros:* nothing to do. *Cons:* some will be found late or not at all.
+- **Recommendation:** A.
+- **Answer (2026-12-09, card HAG-34, answered 2026-12-09T14:26:57Z):** recorded in [ADR-0053](adr/0053-twelve-smaller-threats-go-to-e0-9.md). The owner's answer, word for word:
+
+  > Add all twelve to E0.9
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Add all twelve to E0.9**
+  >
+  > None is lost and the consultants see them together. E0.9 grows.
+
+  It matches option A of this entry. The card counted twelve items; items 8 and 12 had become entries E0.6-25 and E0.6-24, which were answered separately. How the answer is applied, as an agent reading and not owner words, is in the ADR.
 
 ### E0.6-18 — Who accepts an ADR, and where does the threat model rank?
 
@@ -555,4 +661,317 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   - **A. Add it after `architecture.md`,** as a derived document that never outranks it. *Pros:* agents read it before working a task. *Cons:* a change to `CLAUDE.md`, a protected path.
   - **B. Leave it out;** it is reference only. *Pros:* no change. *Cons:* agents may not read it.
 - **Recommendation:** 1A and 2A.
-- **Answer (2026-12-09):** "By kind; add threat model after architecture.md". These are options 1A and 2A. Recorded in [ADR-0039](adr/0039-adr-acceptance-and-threat-model-rank.md). Applied to the log: records 0001 to 0028 are Accepted, 0029 is Proposed until its pull request merges, and 0039 to 0045 are Accepted. The rule does not name a record that restates `architecture.md`, so records 0030 to 0038 take the most cautious reading: Proposed until their pull request has merged and the consultants have reviewed them. `CLAUDE.md` has not been changed yet.
+- **Answer (2026-12-09, card HAG-20, answered 2026-12-09T14:00:40Z):** recorded in [ADR-0039](adr/0039-adr-acceptance-and-threat-model-rank.md). The owner's answer, word for word:
+
+  > By kind; add threat model after architecture.md
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **By kind; add threat model after architecture.md**
+  >
+  > No extra work for you. Changes `CLAUDE.md`, a protected file.
+
+  The card's question defined the first part, word for word:
+
+  > "By kind" means: an ADR recording your answer is accepted when written; a mechanics ADR when its pull request merges; a ★ ADR also needs consultant review.
+
+  It matches options 1A and 2A of this entry. Two clauses of those options are entry text, not shown on the card: 'A replaced ADR is marked "Superseded by NNNN"' (1A) and "as a derived document that never outranks it" (2A). The status of records that restate `decisions.md` or `architecture.md` was asked in E0.6-32 and answered "Keep the split". `CLAUDE.md` has not been changed yet.
+
+### E0.6-19 — What is the kit passphrase worth against an attacker with unlimited memory?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off). Finding F-19.
+- **Question:** Against the D-004 attacker who holds a recovery kit, does Zaru claim that the optional passphrase protects the account, and on what basis?
+- **Why it is open:** D-004 gives the attacker "unlimited memory". The kit's passphrase is optional [A:86] and its one hardening is Argon2id [A:42]. Argon2id is a memory-hard function: its cost to an attacker is meant to come from the memory each guess needs. That is general knowledge, not from the repo docs, which give only the name and the RFC. No doc says what is claimed for the passphrase, sets its parameters, or asks for a minimum passphrase strength.
+- **Blocks:** E7.1 (the kit and its passphrase), E1.1 (the pinned Argon2id), E0.9 (recovery), E13.5 (recovery-kit misuse), E9.5.
+- **Options:**
+  - **A. Claim nothing from Argon2id against the D-004 attacker.** State that a kit with a passphrase is only as strong as the passphrase is hard to guess. *Pros:* honest; no design work. *Cons:* users may expect more of a passphrase; the kit screens and docs need the wording.
+  - **B. Require a passphrase that is strong enough alone** whenever one is used. *Pros:* the kit no longer rests on Argon2id's cost. *Cons:* a UX change and a design choice for E7.1; what counts as strong enough still needs a number.
+  - **C. Ask E0.9 and the consultants** what the passphrase is worth and which parameters to use, then word the claim to match. *Pros:* a specialist's judgement. *Cons:* E0.9 grows; E7.1 waits on it.
+- **Recommendation:** C. What a memory-hard function is worth against unlimited memory is a specialist's question.
+- **Answer (2026-12-09, card HAG-44, answered 2026-12-09T14:37:20Z):** recorded in [ADR-0058](adr/0058-kit-passphrase-question-for-e0-9.md). The owner's answer, word for word:
+
+  > Ask E0.9 and the consultants
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Ask E0.9 and the consultants**
+  >
+  > They say what the passphrase is worth and which parameters to use; the claim is worded to match. E7.1 waits.
+
+  It matches option C of this entry.
+
+### E0.6-20 — Are security levels counted against a quantum attacker, and what is the minimum?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification. Finding F-20.
+- **Question:** Must every stated security level hold against a quantum attacker, and what is the minimum level?
+- **Why it is open:** D-004 "covers quantum computers". D-009 counts Grover's algorithm: "128-bit margin at 256-bit keys". D-005 gives "256-bit classical collision resistance". D-006 asks for proven soundness "of at least 128 bits" and does not say against which attacker [A:37]. The pairing QR code holds "a 32-byte commitment" [A:143]. The output lengths of `P`, `N`, revocation tags and addresses are unstated (E0.6-17, item 7). No doc gives one minimum level or says which figures are quantum.
+- **Blocks:** E0.9, E2.1 ★ (soundness parameters), E2.2 ★, E3.3 ★ (the QR commitment), E1.1, E13.3 (parameter checks).
+- **Options:**
+  - **A. Every level is counted against the D-004 attacker, quantum attacks included.** E0.9 sets one minimum and checks each parameter against it: STARK soundness, the QR commitment and every output length. *Pros:* matches D-004 and the way D-009 already counts; one rule for the red team. *Cons:* may enlarge proofs (OP-6) and the QR code; the minimum still needs a number from the consultants.
+  - **B. The figures stay as written,** and only D-009 counts Grover. *Pros:* no change. *Cons:* the D-004 attacker is quantum, so some margins may be lower than they read; unstated lengths stay unstated.
+  - **C. First ask E0.9 and the consultants for a table** of every parameter with its classical and quantum level; the owner then sets the minimum. *Pros:* the decision is made on numbers. *Cons:* slower; E2.1 may benchmark the wrong parameters meanwhile.
+- **Recommendation:** A. D-004 names quantum computers and D-009 already counts Grover; the consultants supply the number.
+- **Answer (2026-12-09, card HAG-40, answered 2026-12-09T14:33:41Z):** recorded in [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md). The owner's answer, word for word:
+
+  > Every level counts against the D-004 attacker
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Every level counts against the D-004 attacker**
+  >
+  > E0.9 sets one minimum and checks each parameter against it; the consultants supply the number. May enlarge proofs and the QR code.
+
+  It matches option A of this entry.
+
+### E0.6-21 — May whoever holds the account keys revoke the owner's devices?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off). Finding F-21.
+- **Question:** Is lockout by a thief who holds the account keys an accepted consequence of kit-only recovery, or must E0.9 prevent or limit it?
+- **Why it is open:** Recovery restores `k_id` and `k_data` from the kit, then "derives every earlier device secret and publishes their revocation tags" [A:152], [A:153]. `s_d` is derived from the account keys [A:83], "so the kit can revoke every device" [A:186]. The same steps work for a thief who holds a stolen kit or extracted keys. OP-3 asks what a thief who extracted `k_id` can still do [A:188], but its notes do not name lockout. D-015 covers losing the kit, not a thief using it against the owner. If both hold the keys, no doc says who prevails.
+- **Blocks:** E0.9 (OP-1, OP-3), E7.2 ★, E2.3 ★, E13.5.
+- **Options:**
+  - **A. Name it under OP-3 for E0.9.** The spec must say what a holder of the account keys can do to the owner's devices, and what the owner can do in return. *Pros:* reviewed with the rest of OP-3. *Cons:* E0.9 grows.
+  - **B. Accept it now as a residual risk:** whoever holds the kit holds the account. *Pros:* simple; fits the kit being the only backup (D-015). *Cons:* a stolen kit means takeover and lockout, with no remedy stated.
+  - **C. Require that revoking needs something the kit alone does not give.** *Pros:* a stolen kit cannot lock the owner out. *Cons:* contradicts the recovery flow, where the kit alone revokes [A:153]; changes `architecture.md`.
+- **Recommendation:** A.
+- **Answer (2026-12-09, card HAG-42, answered 2026-12-09T14:34:13Z):** recorded in [ADR-0060](adr/0060-key-holder-lockout-under-op-3.md). The owner's answer, word for word:
+
+  > Name it under OP-3 for E0.9
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Name it under OP-3 for E0.9**
+  >
+  > The spec must say what a holder of the account keys can do to the owner devices and what the owner can do in return.
+
+  It matches option A of this entry.
+
+### E0.6-22 — What binds `app_id` in a proof to the app that asked for it?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification. Finding F-22.
+- **Question:** Who fixes the `app_id` a proof is made for, and must the core check that the app or web page asking is that app?
+- **Why it is open:** `app_id` is a public value of the proof, and `P` is computed from it [A:101], [A:104]. `product.md` sets a project ID once at `Zaru.init` [PR:45] and passes only a challenge to `proveFor` [PR:55]; the backend names the `appId` it expects [PR:67]. No doc says who fixes `app_id` on the device or what ties it to the caller. A hostile app or page could ask for a proof under another app's `app_id` and challenge. How much that yields depends on E0.6-4: if one account serves several apps, the proof is the user's real sign-in to the other app.
+- **Blocks:** E8.1 (the API freeze at M0), E0.9, E5.6, E8.5, E12.4.
+- **Options:**
+  - **A. Decide it with E0.6-4, and make it a requirement on E0.9:** the spec says how `app_id` is fixed and what ties it to the caller on each platform. *Pros:* one answer for the scope of an account and for this; consultant review. *Cons:* E8.1 waits on both.
+  - **B. Rely on E0.6-4 alone.** If each app install has its own account, a proof under another app's `app_id` does not carry the user's pseudonym there; say so and add no tie. *Pros:* no new mechanism. *Cons:* holds only if E0.6-4 is answered A; a relayed challenge is still E0.6-5.
+  - **C. Leave it to developers.** *Pros:* no work. *Cons:* in a shared-account design a hostile app could sign in elsewhere as the user.
+- **Recommendation:** A. Decide before E8.1 freezes the API.
+- **Answer (2026-12-09, card HAG-39, answered 2026-12-09T14:33:07Z):** recorded in [ADR-0061](adr/0061-app-id-binding-requirement-on-e0-9.md). The owner's answer, word for word:
+
+  > Decide it with HAG-13, as a requirement on E0.9
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Decide it with HAG-13, as a requirement on E0.9**
+  >
+  > The spec says how `app_id` is fixed and what ties it to the caller on each platform. Consultant review. E8.1 waits on both.
+
+  It matches option A of this entry. E0.6-4 is answered: one account per app, on each device ([ADR-0047](adr/0047-one-account-per-app-on-each-device.md)).
+
+### E0.6-23 — Should E0.9 treat joint re-enrollment after a revocation as a named threat?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification. Finding F-23.
+- **Question:** When one device is revoked and the others re-enroll, must the spec keep those enrollments from linking the devices to each other?
+- **Why it is open:** `s_d` rotates "When any device is revoked" [A:83]. The leaf commits to `s_d` [A:92], so every remaining device then needs a new leaf (an inference). Enrollments made close together may link those devices. OP-1 is about linking a revoked device to its account [A:186]; its notes do not name the devices that remain. Item 4 of E0.6-17 covers recovery only. E13.4 lists "revocation and enrollment leaks".
+- **Blocks:** E0.9, E2.3 ★, E5.1 ★, E7.2 ★, E13.4.
+- **Options:**
+  - **A. Add it to E0.9 as a named item under OP-1,** beside items 3 to 6 of E0.6-17. *Pros:* it is not lost; the consultants see it with the rest of revocation. *Cons:* E0.9 grows.
+  - **B. Leave it for the red team (E13.4) to find.** *Pros:* nothing to do now. *Cons:* found after the design is built.
+- **Recommendation:** A.
+- **Answer (2026-12-09, card HAG-45, answered 2026-12-09T14:35:07Z):** recorded in [ADR-0062](adr/0062-joint-re-enrollment-under-op-1.md). The owner's answer, word for word:
+
+  > Add it to E0.9 under OP-1
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Add it to E0.9 under OP-1**
+  >
+  > Not lost; the consultants see it with the rest of revocation.
+
+  It matches option A of this entry.
+
+### E0.6-24 — Is it acceptable that private reads rest on lattices alone?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off). Finding F-24. Was item 12 of E0.6-17.
+- **Question:** Key exchange rests on two unrelated families, so both must break (D-007). Private reads rest on one. Is that accepted, or must reads get a second assumption?
+- **Why it is open:** PIR is LWE-based [A:43], "lattice-based" in D-013. The residual-risk note on lattice and code cryptanalysis names the hybrid of two families as the mitigation [A:196]; that hybrid does not cover PIR queries. The malicious operator sees every query [A:26], and which record was read is what the PIR service must not learn [A:176]. A later break of LWE would show an operator who kept the queries which records were read (an inference: how a PIR query hides the index is not in the docs).
+- **Blocks:** E11.1 ★ (the PIR spike), E0.9, E6.3, E9.5.
+- **Options:**
+  - **A. Accept it and list it as a residual risk.** *Pros:* honest; no change; D-013 already chose lattice-based PIR. *Cons:* read privacy is weaker than key exchange; a later break exposes past reads.
+  - **B. Ask E11.1 and the consultants** whether a second, unrelated assumption can be added to reads, and at what cost. *Pros:* an informed choice between A and C. *Cons:* E11.1 grows; the answer may be that nothing practical exists.
+  - **C. Require two families for reads,** as D-007 does for key exchange. *Pros:* consistent. *Cons:* no doc names such a scheme; the cost is unknown; may change D-013.
+- **Recommendation:** B. It costs one question in a spike that is already planned.
+- **Answer (2026-12-09, card HAG-46, answered 2026-12-09T14:35:20Z):** recorded in [ADR-0063](adr/0063-pir-second-assumption-question.md). The owner's answer, word for word:
+
+  > Ask the PIR spike and the consultants
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Ask the PIR spike and the consultants**
+  >
+  > Whether a second assumption can be added to reads and at what cost. One question in a spike already planned.
+
+  It matches option B of this entry, which names E11.1, the PIR spike. This was also item 12 of E0.6-17, whose answer put it on the E0.9 checklist.
+
+### E0.6-25 — Must pairing defend against a QR code the user is tricked into scanning?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off). Finding F-25. Was item 8 of E0.6-17.
+- **Question:** Is a deceptive pairing QR code inside what pairing must defend against?
+- **Why it is open:** The existing device scans a QR code, checks the keys against its commitment, confirms the short authentication string and sends `k_id` and `k_data` [A:143], [A:145]. Those checks stop a man-in-the-middle. They do not stop an attacker who gets the user to scan the attacker's own QR code; the checks then pass and the attacker receives the whole account. E13.5 lists "pairing man-in-the-middle" only. E3.4 has a "timed hold on risky actions", and no doc says pairing is one.
+- **Blocks:** E3.3 ★, E0.9 (pairing), E8.7 (`ZaruPairDevice`), E13.5.
+- **Options:**
+  - **A. In scope.** Make it a requirement on E0.9 and E3.3: the spec says what the existing device must show or require before it sends the keys. *Pros:* closes a path to full account takeover. *Cons:* design and UX work under ★ review.
+  - **B. A residual risk, with a warning on the pairing screen.** *Pros:* little work. *Cons:* one scan gives away the account; a warning is a weak defence.
+- **Recommendation:** A.
+- **Answer (2026-12-09, card HAG-41, answered 2026-12-09T14:34:00Z):** recorded in [ADR-0064](adr/0064-deceptive-pairing-qr-in-scope.md). The owner's answer, word for word:
+
+  > In scope
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **In scope**
+  >
+  > A requirement on E0.9 and E3.3: the spec says what the existing device must show or require before it sends the keys. Design and UX work under high-risk review.
+
+  It matches option A of this entry. This was also item 8 of E0.6-17, whose answer put it on the E0.9 checklist.
+
+### E0.6-27 — Are the build pipeline, dependencies and the release key inside the threat model?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification. Finding F-27.
+- **Question:** Does Zaru claim anything against an attacker who controls the CI pipeline, a third-party dependency or the release-signing key, and which tasks must show it?
+- **Why it is open:** The docs name controls: signed artifacts, an SBOM and a reproducibility check (E0.2); reproducible builds and a signed release log (E10.5); pinned crypto libraries (E1.1); SLH-DSA for releases (D-008); release hashes in the log (D-019), [A:75]; signing keys in KMS (D-020); a key ceremony (H13). No doc names the attacker these answer. Not stated: who must reproduce a build before its hash enters the log, what covers dependencies other than the pinned crypto libraries, which key signs a release and who may use it. The answer to E0.6-6 covers delivery only, and its required check trusts the release log.
+- **Blocks:** E0.2, E10.5, E1.1, E9.3, E12.11, E13.1 (the red team's scope), H13.
+- **Options:**
+  - **A. In scope.** The threat model names this attacker, and E0.2 and E10.5 must state who reproduces a build before its hash is logged, how dependencies are controlled, and which key signs releases. *Pros:* the release log, which the E0.6-6 check relies on, gets a stated defence; fits D-022. *Cons:* more work in E0.2 and E10.5; one more red-team suite.
+  - **B. A non-goal, like store delivery.** *Pros:* no work. *Cons:* the E0.6-6 check would then verify against a log that an attacker in the pipeline could fill.
+  - **C. In scope for the release key and the log; dependencies a residual risk.** *Pros:* smaller. *Cons:* a hostile dependency meets only pinning and the SBOM.
+- **Recommendation:** A.
+- **Answer (2026-12-09, card HAG-43, answered 2026-12-09T14:35:30Z):** recorded in [ADR-0065](adr/0065-build-pipeline-dependencies-release-key-in-scope.md). The owner's answer, word for word:
+
+  > In scope
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **In scope**
+  >
+  > E0.2 and E10.5 must state who reproduces a build, how dependencies are controlled and which key signs releases. More work and one more red-team suite.
+
+  It matches option A of this entry.
+
+### E0.6-28 — What holds if the log witnesses collude?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off). Finding F-28.
+- **Question:** After M4, is a split view signed by Zaru together with its witnesses an accepted residual risk, and does the two-endpoint cross-check stay on?
+- **Why it is open:** From M4, "at least two independent witnesses co-sign heads"; "Until M4, clients cross-check heads through two separate endpoints" [A:165]. No doc says what holds if the witnesses collude with Zaru or with each other, or whether the cross-check goes on after M4. D-014 says outright that a self-run relay "gives no non-collusion guarantee"; nothing similar is said of the witnesses.
+- **Blocks:** E4.3, E4.2 ★, E0.9, H10 (what the witness agreements must require), E9.5.
+- **Options:**
+  - **A. Accept it as a residual risk and say so.** *Pros:* honest; no work. *Cons:* anonymity against a split view then rests on the witnesses staying independent.
+  - **B. A, and ask E4.3 to say whether the cross-check stays on after M4,** and what the witness agreements (H10) must require. *Pros:* keeps a check that does not rest on the witnesses; informs H10. *Cons:* a little more scope.
+  - **C. Ask E0.9 for a defence that does not rest on honest witnesses.** *Pros:* the strongest. *Cons:* open-ended design work.
+- **Recommendation:** B.
+- **Answer (2026-12-09, card HAG-47, answered 2026-12-09T14:37:32Z):** recorded in [ADR-0066](adr/0066-colluding-witnesses-accepted-cross-check-to-e4-3.md). The owner's answer, word for word:
+
+  > Accept, and E4.3 says whether the cross-check stays
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Accept, and E4.3 says whether the cross-check stays**
+  >
+  > Also says what the witness agreements (H10) must require. Keeps a check that does not rest on the witnesses.
+
+  It matches option B of this entry.
+
+### E0.6-29 — What protects a strict-mode backend against a split view aimed at it?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification. Finding F-29.
+- **Question:** Must the server SDK run the same log checks as the client, and must a backend's log fetches be hidden from Zaru?
+- **Why it is open:** The backend verifies "against a log-consistent root" [A:109]. The checks that make a root consistent, keeping the last head, consistency proofs and the cross-check, are stated for clients [A:161] to [A:165]. E5.3 depends on E4.2, but no doc says the server SDK (E12.3) runs them. A backend is not anonymous, and no doc says its requests for roots go through OHTTP (D-014 covers "client traffic"). So a server can show one backend its own view of the log. The answer to E0.6-2 already asks E0.9 to separate root fetches from sign-ins.
+- **Blocks:** E5.3 ★, E12.3, E4.2 ★, E0.9, E13.4.
+- **Options:**
+  - **A. Make it a requirement on E0.9:** the spec states which log checks the server SDK runs and whether its fetches go through OHTTP. *Pros:* decided once, with the E0.6-2 work, under consultant review. *Cons:* E0.9 and E12.3 grow.
+  - **B. The server SDK runs the client's checks; its fetches are not hidden.** *Pros:* simple. *Cons:* Zaru sees which backend fetches and when; a protocol decision taken without the consultants.
+  - **C. Accept it:** a backend relies on consistency proofs and, from M4, on witnesses. *Pros:* no work. *Cons:* before M4 nothing stated protects a backend that is singled out.
+- **Recommendation:** A.
+- **Answer (2026-12-09, card HAG-48, answered 2026-12-09T14:37:51Z):** recorded in [ADR-0067](adr/0067-backend-split-view-requirement-on-e0-9.md). The owner's answer, word for word:
+
+  > A requirement on E0.9
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **A requirement on E0.9**
+  >
+  > The spec states which log checks the server SDK runs and whether its fetches go through OHTTP. Decided with the HAG-22 work.
+
+  It matches option A of this entry.
+
+### E0.6-31 — Three points the answers to E0.6-3 and E0.6-7 leave open
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification. Follows [ADR-0042](adr/0042-architecture-stands-on-tenants-and-metering.md) and [ADR-0044](adr/0044-web-lower-assurance-stated.md).
+- **Question:** The owner chose option A in both entries. Each entry's recommendation or question carried a further point that the chosen option does not cover. What is the answer to each?
+- **(1) Who redesigns the meters, and under what rule?** The answer to E0.6-3 says the meters in `product.md` "are redesigned to fit" [PR:93], [PR:94], [PR:95]. It names no task. The recommendation named E0.9, "under the rule that no meter may tell a component more than its row in the table". *Blocks:* E5.6, E9.4, E0.9.
+  - **1A. E0.9 designs the meters under that rule.** *Pros:* the privacy rule is set with the protocol and seen by the consultants. *Cons:* E0.9 takes on a billing matter.
+  - **1B. A separate task, after E0.9 and before E5.6 and E9.4 need meters.** *Pros:* E0.9 stays on protocol. *Cons:* a new task in the plan; the meters could come late.
+- **(2) How does the web sealing key meet D-011?** `architecture.md` names WebAuthn PRF as the web sealing key [A:84]. D-011 asks for hardware-bound symmetric keys and says a P-256 key is never the only protection. No doc says what WebAuthn PRF rests on. *Blocks:* E3.1 ★, E12.4.
+  - **2A. E3.1 records in its ADR what WebAuthn PRF rests on,** and stops for the owner if it cannot meet D-011. *Pros:* evidence before a decision. *Cons:* web sealing may stall.
+  - **2B. Web sealing is exempt from D-011,** under the lower-assurance statement of ADR-0044. *Pros:* unblocks the web. *Cons:* weakens D-011 on one platform; changes `decisions.md`.
+- **(3) What is claimed for the web after signed bundles?** The answer to E0.6-7 covers the time "until E12.11". The question also asked about afterwards. *Blocks:* E12.11, E8.10, E9.5.
+  - **3A. The ADR-0044 statement stays until E12.11 shows,** in its own ADR, that signed bundles remove the reliance on the code server and on TLS. *Pros:* the claim follows the evidence. *Cons:* the web may stay lower assurance after M4.
+  - **3B. The statement lapses at M4 with E12.11.** *Pros:* simple. *Cons:* unproven.
+- **Recommendation:** 1A, 2A and 3A.
+- **Answer (2026-12-09, card HAG-50, answered 2026-12-09T14:41:03Z):** recorded in [ADR-0068](adr/0068-metering-rule-web-sealing-and-web-claim.md). The owner's answer, word for word:
+
+  > The recommended set
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **The recommended set**
+  >
+  > As listed above.
+
+  The option's detail, "As listed above.", points to the set in the card's question, which read, word for word:
+
+  > **Three follow-ups to your answers on HAG-23 and HAG-25:**
+  >
+  > 1. Who redesigns the billing meters, and under what rule?
+  > 2. How does the web sealing key (WebAuthn PRF) meet D-011?
+  > 3. What is claimed for the web after signed bundles arrive?
+  >
+  > Recommended set: (1) E0.9 designs the meters under the rule that no meter tells a component more than the architecture allows; (2) E3.1 records what WebAuthn PRF rests on and stops for you if it cannot meet D-011; (3) the lower-assurance statement stays until E12.11 shows signed bundles remove the reliance on the code server and TLS.
+
+  It matches options 1A, 2A and 3A of this entry. The card worded the meter rule as "no meter tells a component more than the architecture allows"; the entry's wording ("its row in the table") is entry text. The re-review (finding R2) had noted that the cards for E0.6-3 and E0.6-7 already named E0.9 for the meters and E3.1 for WebAuthn PRF; this answer confirms both.
+
+### E0.6-32 — What status do ADRs have when they only restate an existing doc?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification. From the independent re-review, findings R3 and R4 (copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md)).
+- **Question:** The rule in ADR-0039 covers three kinds of record: owner answers, implementation mechanics and ★ records. Records 0001 to 0028 restate rows of `decisions.md`, and records 0030 to 0038 restate sections of `architecture.md`. What status should they have?
+- **Why it was open:** Neither group fits the three kinds. The branch had marked 0001 to 0028 Accepted and 0030 to 0038 Proposed until merge and consultant review. That split was an agent reading, not the owner's rule, and no entry had asked.
+- **Blocks:** nothing outside this log; `decisions.md` and `architecture.md` bind either way.
+- **Options** (as asked on the card):
+  - **Keep the split.** Restated decisions are Accepted, since you already decided them. Restated architecture stays Proposed until merge and consultant review, since the protocol is not yet reviewed.
+  - **All Accepted when the pull request merges.** Simpler. Protocol records would read as accepted before the consultants have seen them.
+  - **All Proposed until you accept each.** Tightest. 37 records wait on you one by one.
+- **Recommendation:** the first option.
+- **Answer (2026-12-09, card HAG-54, answered 2026-12-09T14:30:28Z):** recorded in [ADR-0054](adr/0054-status-of-restating-adrs.md). The owner's answer, word for word:
+
+  > Keep the split
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **Keep the split**
+  >
+  > Restated decisions are Accepted, since you already decided them. Restated architecture stays Proposed until merge and consultant review, since the protocol is not yet reviewed.
+
+  No status changes: these were already the statuses on this branch.

@@ -1,25 +1,44 @@
-# ADR-0045: Nullifier linking: the owner's answer, recorded as given
+# ADR-0045: Nullifier linking: the owner's answers, recorded as given
 
-- **Status:** Accepted. Records the owner's answer to owner-queue entry E0.6-9. The answer fixes no construction; a follow-up question is open (E0.6-30).
+- **Status:** Accepted. Records the owner's two answers to owner-queue entry E0.6-9; a record of an owner answer is Accepted when written ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md)).
 - **Date:** 2026-12-09
 - **Source:** task E0.6; owner-queue entry E0.6-9 (finding F-09); answered on the hive ASK board, card HAG-26.
 
 ## Context
 
-`N = SHAKE256("nf" ‖ s_d ‖ challenge)`, and the verifier chooses the challenge: the backend in strict mode, Zaru in compatibility mode. The same device and challenge give the same `N`. An issuer that repeats a challenge, or two backends that agree on one, can link sessions, and can link one user's pseudonyms across apps, since `N` does not include `app_id`. The entry offered three options: fix a construction now, rely on honest verifiers, or name it as an open problem for E0.9.
+`N = SHAKE256("nf" ‖ s_d ‖ challenge)`, and the verifier chooses the challenge: the backend in strict mode, Zaru in compatibility mode. The same device and challenge give the same `N`. An issuer that repeats a challenge, or two backends that agree on one, can link sessions, and can link one user's pseudonyms across apps, since `N` does not include `app_id`. The entry offered three options: fix a construction now, rely on honest verifiers, or name it as an open problem for E0.9. The card was asked twice.
 
 ## Decision
 
-Decided by the owner on 2026-12-09. The answer, word for word:
+Decided by the owner on 2026-12-09. Each question as the card asked it, and the owner's answer to it, word for word, in order:
+
+**Ask 1** (asked 2026-12-09T13:57:42Z):
+
+> **What stops a verifier from repeating a challenge so that two sign-ins by one device give the same nullifier?** The nullifier is a hash of the device secret and the challenge only. A repeated or shared challenge links sessions, and links one user across apps.
+
+Answer 1 (answered 2026-12-09T14:05:59Z):
 
 > I believe it should be handled like how ZCash handles their Zero Knowledge work. Zaru is inspired by ZCash.
 
-The answer does not name option A, B or C.
+**Ask 2** (asked 2026-12-09T14:06:47Z):
+
+> **How should "handle it like Zcash" be applied to the sign-in nullifier?** In Zcash the nullifier comes only from the holder secret key and a value fixed when the note was made; the verifier supplies nothing, so it cannot force two nullifiers to match. Zaru derives its nullifier from a challenge the verifier chooses, which is the gap.
+>
+> One limit: Zcash builds this with elliptic curves, which D-004 bans. Only the structure can carry over, rebuilt on SHAKE256.
+
+Answer 2 (answered 2026-12-09T14:08:18Z):
+
+> If we can do what ZCash does but with the better encryption algorithm, then do so. Otherwise, go with the option that is always the most secure from all ends.
+
+Neither answer names a lettered option, of the entry or of the card.
+
+## How it is applied (agent reading, not owner words)
+
+The second answer is read as a direction for E0.9: do what Zcash does, as the second ask described it (the verifier supplies nothing to the nullifier), with "the better encryption algorithm" read as the approved primitives of D-005 to D-009; if that cannot be done, E0.9 takes the most secure option. What counts as most secure "from all ends" is for E0.9 and the consultants to show. The construction itself is not fixed here. E0.9 is ★, so the merge policy's consultant sign-off applies.
 
 ## Consequences
 
-- The answer is recorded as given. The repo docs do not describe Zcash, so this record fixes no nullifier construction, no rule on challenges and no process. Agents must not read one into it (D-028).
-- What the answer selects is asked in owner-queue entry E0.6-30: which part of Zcash's approach is meant, whether it is a standing rule for all zero-knowledge design, and how it sits with D-004 and D-006.
-- D-004 and D-006 are binding and unchanged. Whatever is taken from Zcash must still meet them.
-- The tasks the entry listed (E0.9, E2.2, E5.2, E5.3, E8.5) stay blocked on this point until E0.6-30 is answered.
-- No `decisions.md` entry is proposed from this answer until E0.6-30 says what the rule is.
+- **Direction for E0.9 ★.** The specification must give a nullifier construction that stops a verifier from making two sign-ins by one device produce the same nullifier, following the direction above. Replay protection must still hold (`architecture.md`, Sign-in).
+- D-004 to D-009 are binding and unchanged. Whatever is taken from Zcash must still meet them; the second ask said that only the structure can carry over, rebuilt on SHAKE256.
+- E2.2, E5.2, E5.3 and E8.5 now wait on E0.9 for the construction, not on the owner.
+- Still open: whether the Zcash reference is a standing rule for all of Zaru's zero-knowledge design (owner-queue entry E0.6-30, part 2). No `decisions.md` entry is proposed from these answers until that is answered.

@@ -6,8 +6,8 @@ This log holds recorded owner answers and structural implementation choices (`CL
 
 - **Authority.** This log is last in the order of authority. `decisions.md`, the spec, `architecture.md`, the plan and `product.md` all outrank it. A seeded record restates its source and never changes it.
 - **Format.** One file per record, `NNNN-short-slug.md`, with Context, Decision and Consequences. Copy [template.md](template.md). The format is recorded in [ADR-0029](0029-adr-log-format.md).
-- **Next number:** 0046.
-- **Status.** *Proposed*, *Accepted* or *Superseded by NNNN*. The owner's rule is in [ADR-0039](0039-adr-acceptance-and-threat-model-rank.md): a record of an owner answer or decision is Accepted when written; a record of implementation mechanics is Accepted when its pull request merges; a ★ record also needs consultant review; a replaced record is marked "Superseded by NNNN".
+- **Next number:** 0069.
+- **Status.** *Proposed*, *Accepted* or *Superseded by NNNN*. Who sets a status is the owner's rule in [ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), as the owner's card stated it: a record of an owner answer is Accepted when written; a record of implementation mechanics when its pull request merges; a ★ record also needs consultant review. Records that restate `decisions.md` are Accepted, and records that restate `architecture.md` are Proposed until their pull request merges and the consultants have reviewed them: the owner's answer "Keep the split" to entry E0.6-32 ([ADR-0054](0054-status-of-restating-adrs.md)). The orchestrator relayed the first rule as "an owner answer or decision"; "or decision" is the orchestrator's wording, not the owner's (ADR-0039). "Superseded by NNNN" comes from the text of entry E0.6-18, not from the card, and is used as a format ([ADR-0029](0029-adr-log-format.md)).
 - **Before you write one.** If the docs don't settle a question, ask the owner first (D-028). An ADR records the owner's answer, or a structural choice of implementation mechanics. It is never a way to settle a question the docs leave open.
 
 ## Records seeded from decisions.md
@@ -53,7 +53,7 @@ Record `00NN` restates decision `D-0NN`, with the decision and its reason copied
 
 ## Records seeded from architecture.md
 
-These are Proposed. The owner's rule does not name a record that restates `architecture.md`, so the most cautious reading is used ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md)): each becomes Accepted when its pull request has merged and the consultants have reviewed it. `architecture.md` binds meanwhile.
+These are Proposed. Each becomes Accepted when its pull request has merged and the consultants have reviewed it: the owner's answer "Keep the split" to entry E0.6-32 ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile.
 
 Three sections of `architecture.md` have no record: Threat model, Open protocol problems and Residual risks.
 
@@ -78,10 +78,33 @@ Each records an answer the owner gave to an entry in [owner-queue.md](../owner-q
 | [0039](0039-adr-acceptance-and-threat-model-rank.md) | Who accepts an ADR, and where the threat model ranks | Accepted | E0.6-18 | 2026-12-09 |
 | [0040](0040-proof-must-tie-identity-key-to-leaf.md) | The sign-in proof must tie `k_id` to the enrolled leaf | Accepted | E0.6-8 | 2026-12-09 |
 | [0041](0041-strict-mode-wording-stands.md) | D-012's strict-mode wording stands, and the spec must make it true | Accepted | E0.6-2 | 2026-12-09 |
-| [0042](0042-architecture-stands-on-tenants-and-metering.md) | The architecture stands: Zaru attributes no read, write or sign-in to a tenant | Accepted | E0.6-3 | 2026-12-09 |
+| [0042](0042-architecture-stands-on-tenants-and-metering.md) | The architecture stands on tenants and metering | Accepted | E0.6-3 | 2026-12-09 |
 | [0043](0043-client-code-delivery-non-goal.md) | Client-code delivery by stores, registries and operating systems is a non-goal, with a required check | Accepted | E0.6-6 | 2026-12-09 |
 | [0044](0044-web-lower-assurance-stated.md) | What "lower assurance" means on the web is stated | Accepted | E0.6-7 | 2026-12-09 |
-| [0045](0045-nullifier-linking-owner-answer.md) | Nullifier linking: the owner's answer, recorded as given | Accepted | E0.6-9 | 2026-12-09 |
+| [0045](0045-nullifier-linking-owner-answer.md) | Nullifier linking: the owner's answers, recorded as given | Accepted | E0.6-9 | 2026-12-09 |
+| [0046](0046-rsa-and-elliptic-curves-banned-outright.md) | RSA and elliptic curves are banned outright | Accepted | E0.6-1 | 2026-12-09 |
+| [0047](0047-one-account-per-app-on-each-device.md) | One account per app, on each device | Accepted | E0.6-4 | 2026-12-09 |
+| [0048](0048-sdks-provide-the-strict-mode-channel.md) | In strict mode the SDKs provide the channel to the app backend | Accepted | E0.6-5 | 2026-12-09 |
+| [0049](0049-root-publication-open-problem-for-e0-9.md) | How membership roots are published is an open problem for E0.9 | Accepted | E0.6-10 | 2026-12-09 |
+| [0050](0050-one-account-per-device-goal-for-e0-9.md) | One account per physical device is a goal for E0.9, enforced only if a clean design exists | Accepted | E0.6-11 | 2026-12-09 |
+| [0051](0051-bans-belong-to-the-app-only.md) | Bans belong to the app only | Accepted | E0.6-12 | 2026-12-09 |
+| [0052](0052-cheap-anonymous-limit-on-private-reads.md) | E0.9 is asked for a cheap anonymous limit on private reads | Accepted | E0.6-13 | 2026-12-09 |
+| [0053](0053-twelve-smaller-threats-go-to-e0-9.md) | All twelve smaller threats go to E0.9 | Accepted | E0.6-17 | 2026-12-09 |
+| [0054](0054-status-of-restating-adrs.md) | Status of ADRs that restate an existing doc: keep the split | Accepted | E0.6-32 | 2026-12-09 |
+| [0055](0055-d-010-covers-every-security-relevant-link.md) | D-010 covers every security-relevant link | Accepted | E0.6-14 | 2026-12-09 |
+| [0056](0056-integrity-rollback-availability-non-goal-for-mvp.md) | Integrity, rollback and availability are a non-goal for the MVP; E0.9 is asked about detection | Accepted | E0.6-15 | 2026-12-09 |
+| [0057](0057-pairing-key-exchange-plus-qr-secret.md) | Pairing: key exchange plus a secret in the QR code; both must fall | Accepted | E0.6-16 | 2026-12-09 |
+| [0058](0058-kit-passphrase-question-for-e0-9.md) | What the kit passphrase is worth goes to E0.9 and the consultants | Accepted | E0.6-19 | 2026-12-09 |
+| [0059](0059-security-levels-count-against-d-004-attacker.md) | Every security level counts against the D-004 attacker | Accepted | E0.6-20 | 2026-12-09 |
+| [0060](0060-key-holder-lockout-under-op-3.md) | Lockout by whoever holds the account keys is named under OP-3 for E0.9 | Accepted | E0.6-21 | 2026-12-09 |
+| [0061](0061-app-id-binding-requirement-on-e0-9.md) | What binds `app_id` to the calling app is a requirement on E0.9 | Accepted | E0.6-22 | 2026-12-09 |
+| [0062](0062-joint-re-enrollment-under-op-1.md) | Joint re-enrollment after a revocation goes to E0.9 under OP-1 | Accepted | E0.6-23 | 2026-12-09 |
+| [0063](0063-pir-second-assumption-question.md) | Whether private reads can rest on a second assumption goes to the PIR spike and the consultants | Accepted | E0.6-24 | 2026-12-09 |
+| [0064](0064-deceptive-pairing-qr-in-scope.md) | A deceptive pairing QR code is in scope | Accepted | E0.6-25 | 2026-12-09 |
+| [0065](0065-build-pipeline-dependencies-release-key-in-scope.md) | The build pipeline, dependencies and the release key are in scope | Accepted | E0.6-27 | 2026-12-09 |
+| [0066](0066-colluding-witnesses-accepted-cross-check-to-e4-3.md) | Colluding witnesses are an accepted risk; E4.3 says whether the cross-check stays | Accepted | E0.6-28 | 2026-12-09 |
+| [0067](0067-backend-split-view-requirement-on-e0-9.md) | Protecting a strict-mode backend against a split view is a requirement on E0.9 | Accepted | E0.6-29 | 2026-12-09 |
+| [0068](0068-metering-rule-web-sealing-and-web-claim.md) | Metering rule, web sealing and the web claim after signed bundles: the recommended set | Accepted | E0.6-31 | 2026-12-09 |
 
 ## ADRs the docs already call for
 

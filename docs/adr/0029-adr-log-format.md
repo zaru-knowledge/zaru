@@ -16,7 +16,7 @@ Decided by the E0.6 agent:
 
 1. **Files.** One file per record, named `NNNN-short-slug.md`, numbered from `0001` with four digits and no gaps. `README.md` is the index. `template.md` is the template.
 2. **Sections.** Each record has a title line, then Status, Date and Source, then Context, Decision and Consequences.
-3. **Status.** Three values: *Proposed*, *Accepted* and *Superseded by NNNN*. Who moves a record between them is the owner's rule in [ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), not a choice made here.
+3. **Status.** Three values: *Proposed*, *Accepted* and *Superseded by NNNN*. Who moves a record between them is the owner's rule in [ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), not a choice made here. The value *Superseded by NNNN* comes from the text of entry E0.6-18, which the owner's card did not show; it is used here as a format.
 4. **Seeding.** Records 0001 to 0028 restate decisions D-001 to D-028, one each, with the decision and its reason copied word for word, so that record `00NN` is decision `D-0NN`. That numbering match holds for the seed only; it is not a rule for later records. Records 0030 to 0038 record these sections of `architecture.md`: Guarantees, Cryptographic baseline, Components, Keys on the device, Sign-in, Vault, Pairing a second device, Recovery (MVP), Transparency and split-view defense, and What each component learns. Three sections have no record: Threat model, Open protocol problems and Residual risks. [docs/threat-model.md](../threat-model.md) restates the first and the third; the E0.9 ADRs resolve the second.
 5. **Authority.** A record never outranks the doc it restates. `CLAUDE.md` (Read first) puts `decisions.md` first and `docs/adr/` last.
 

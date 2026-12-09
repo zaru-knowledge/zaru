@@ -81,7 +81,7 @@ A break of lattices or codes is a listed residual risk, not part of D-004 [A:196
 | AS-6 | Plaintext records and record keys | The unlocked device only | The user's data | [A:7], [A:126] |
 | AS-7 | The link between a sign-in and a member | Nowhere | D-002: who signed in | [A:13] |
 | AS-8 | Pseudonym `P` | The app's backend; the issuer in compat mode | A stable ID in one app. It must not link across apps | [A:81], [A:104], [A:178] |
-| AS-9 | Nullifiers `N` and write-slot nullifiers | The app's backend; the identity service's nullifier store; the vault | Replay protection. A linkable nullifier links sessions | [A:102], [A:72], [A:129] |
+| AS-9 | Nullifiers `N` and write-slot nullifiers | The app's backend; the identity service's nullifier store; the vault | `N`: replay protection for sign-ins. Write-slot nullifier: proves a write is within quota. A linkable nullifier links sessions | [A:102], [A:109], [A:116], [A:72], [A:129] |
 | AS-10 | Which record is whose, and which was read | Nowhere | D-002: what is read or written, and whose it is | [A:14], [A:132] |
 | AS-11 | IP addresses, request times and sizes | The relay only | Identity through network metadata | [A:71], [A:172] |
 | AS-12 | Membership tree, its roots, the revocation set | Identity service; the log | Who counts as a member; a unique root singles a user out | [A:72], [A:160], D-019 |
@@ -141,8 +141,8 @@ Each table lists what the actor can try, the defence the docs state, and what is
 | S-14 | Use the KMS-held log key to sign a forged head | Consistency checks and witnesses detect split views | [A:177], D-020 | No witnesses before M4. F-14 |
 | S-15 | Break one component and use it against another | Each component holds its own keys | [A:15] | — |
 | S-16 | Show one strict-mode backend its own view of the log | The backend verifies against a log-consistent root | [A:109], E5.3 | A backend is not anonymous. No doc says its fetches are hidden, or that the server SDK runs the client's log checks: F-29 |
-| S-17 | After M4, sign a split view together with the witnesses | At least two independent witnesses co-sign heads | [A:165], D-019, H10 | The defence is organizational. Nothing is stated for witnesses that collude: F-28 |
-| S-18 | Link a user's devices when they re-enroll together after a revocation | None stated | [A:83] | F-23 |
+| S-17 | After M4, sign a split view together with the witnesses | At least two independent witnesses co-sign heads | [A:165], D-019, H10 | The defence rests on the witnesses being independent (an inference; no doc says so). Nothing is stated for witnesses that collude: F-28 |
+| S-18 | Link a user's devices if they re-enroll together after a revocation (that they must is an inference: F-23) | None stated | [A:83] | F-23 |
 
 What each component holds, learns and yields when breached is the table at [A:169] to [A:178].
 
@@ -204,7 +204,7 @@ What each component holds, learns and yields when breached is the table at [A:16
 | T-2 | Skip the unlock prompt by patching the app | The gate is cryptographic: the hardware releases the key only after user authentication. Never a `local_auth` yes/no | D-011, E8.8, [C: Non-negotiables] | — |
 | T-3 | Guess the PIN, or wait for the device to be left open | App PIN, idle lock, a timed hold on risky actions | E3.4, [A:29] | — |
 | T-4 | Use a device that is already unlocked | None. A stated non-goal | [A:19], [A:197] | — |
-| T-5 | Keep access after the owner notices | The owner restores from the kit, derives every earlier device secret and publishes their revocation tags; `s_d` rotates when any device is revoked; `k_data` rotates after a compromise | [A:152], [A:153], [A:154], [A:83], [A:82] | OP-1, OP-3. Revoking from a surviving device is not described: F-17. The remaining devices re-enroll together: F-23 |
+| T-5 | Keep access after the owner notices | The owner restores from the kit, derives every earlier device secret and publishes their revocation tags; `s_d` rotates when any device is revoked; `k_data` rotates after a compromise | [A:152], [A:153], [A:154], [A:83], [A:82] | OP-1, OP-3. Revoking from a surviving device is not described: F-17. The remaining devices may have to re-enroll together (an inference): F-23 |
 | T-6 | Use keys already extracted from the device. `k_id` never rotates, so the thief keeps it [A:81] | None stated | [A:81], [A:188] | OP-3 defines what a thief holding `k_id` can still do. OP-2 must stop that thief enrolling new leaves. Locking the owner out: F-21 |
 | T-7 | Steal the printed kit instead | An optional Argon2id passphrase | [A:86] | Without the passphrase the kit is the account. OP-2, OP-3. What the passphrase is worth against unlimited memory: F-19. Revoking the owner's devices with the kit: F-21 |
 | T-8 | Attack a web client's sealing | WebAuthn PRF wrapping key; web is labelled lower assurance | [A:84], D-016 | F-07 |
@@ -273,7 +273,7 @@ D-002 has five clauses (G1 to G5). D-003 has three limits (L1 to L3). For each: 
 
 | Open problem | How it threatens G1 |
 |---|---|
-| OP-1 | Revoking a device may link that device to its account [A:186]. The remaining devices then re-enroll together (F-23) |
+| OP-1 | Revoking a device may link that device to its account [A:186]. The remaining devices may then have to re-enroll together (an inference: F-23) |
 | OP-2 | Whatever authorizes a new device's enrollment may link the new leaf to the account [A:187]. E13.4 lists "enrollment leaks" |
 | OP-3 | A thief who extracted `k_id` can compute that user's pseudonym in any app [A:81], [A:188] |
 | OP-4 | The Merkle-path tables are served by the same sharded PIR service as the vault (E11.2), so a shard may narrow the set for a sign-in too (F-17) |
@@ -461,7 +461,7 @@ Some defences arrive late by decision. Until they do, the guarantee they uphold 
 
 So between the hosted beta (M2) and public launch (M4), a malicious operator who uses both its own relay and its own log faces only the two-endpoint cross-check and the "not independent" label. Both are stated and accepted in D-014 and D-019.
 
-After M4 the independent relay and the witnesses are organizational defences. What holds if either colludes with Zaru is R-2 for the relay and F-28 for the witnesses.
+After M4 the independent relay and the witnesses are defences that rest on those parties staying independent, not on cryptography (an inference; the docs do not put it this way). What holds if either colludes with Zaru is R-2 for the relay and F-28 for the witnesses.
 
 ## 8. Non-goals and residual risks, as the docs state them
 
@@ -494,7 +494,7 @@ After M4 the independent relay and the witnesses are organizational defences. Wh
 
 Each finding is a gap, a contradiction between docs, or a threat with no stated defence. None is resolved here. Each has an entry in [owner-queue.md](owner-queue.md) with options, their pros and cons, and a recommendation.
 
-Findings F-19 to F-29 were added on 2026-12-09 after independent review. The owner has answered seven findings; see "Owner answers" at the end of this section.
+Findings F-19 to F-29 were added on 2026-12-09 after independent review. The owner has answered thirty queue entries, twenty-eight of them findings; see "Owner answers" at the end of this section. F-26 has an answer that asks for a review and stays open.
 
 ### Contradictions between docs
 
@@ -545,31 +545,71 @@ An independent review of this document found threats and doc conflicts it had mi
 | F-21 | **Revocation by whoever holds the account keys.** Recovery "derives every earlier device secret and publishes their revocation tags", and `s_d` is derived from the account keys. So whoever holds those keys, through a stolen kit or keys extracted from a device, can revoke the owner's devices and lock the owner out. This falls under OP-3, but its notes do not name it, and no doc says whether it is accepted | [A:83], [A:153], [A:186], [A:188], D-015 | E0.6-21 |
 | F-22 | **Nothing binds `app_id` to the app that asks.** `app_id` is a public value of the proof, and `P` is computed from it. `product.md` sets a project ID once at `Zaru.init` and passes only a challenge to `proveFor`. No doc says who fixes `app_id`, or how the core checks that the app or web page asking for a proof is that app. A hostile app or page could ask for a proof under another app's `app_id` and challenge. How much that yields depends on F-04 | [A:101], [A:104], [PR:45], [PR:55], [PR:67], E5.6 | E0.6-22 |
 | F-23 | **Devices that re-enroll together.** `s_d` rotates "When any device is revoked". The leaf commits to `s_d`, so every remaining device of that account then needs a new leaf (an inference; no doc spells it out). Enrollments made close together may link those devices to each other. F-17 names this for recovery only | [A:83], [A:92], [A:186], E13.4 | E0.6-23 |
-| F-24 | **Private reads rest on lattices alone.** PIR is LWE-based. D-007 uses two unrelated families for key exchange "so both must break", and the residual-risk note opens with "A hybrid of two families" as the mitigation for lattice and code cryptanalysis. That hybrid does not cover PIR queries. The malicious operator sees every query, so a later break of LWE could show which records were read. A network recorder would have to break the OHTTP hybrid as well. (Was item 12 of F-17.) | D-007, D-013, [A:26], [A:43], [A:196] | E0.6-24 |
+| F-24 | **Private reads rest on lattices alone.** PIR is LWE-based. D-007 uses two unrelated families for key exchange "so both must break", and the residual-risk note opens with "A hybrid of two families" as the mitigation for lattice and code cryptanalysis. That hybrid does not cover PIR queries. The malicious operator sees every query, so a later break of LWE could show which records were read (an inference: how a PIR query hides the index is not in the docs). A network recorder would have to break the OHTTP hybrid as well. (Was item 12 of F-17.) | D-007, D-013, [A:26], [A:43], [A:196] | E0.6-24 |
 | F-25 | **A deceptive pairing QR code.** The existing device sends `k_id` and `k_data` to the device whose QR code it scanned. The commitment and the short authentication string stop a man-in-the-middle. They do not stop a QR code that the user is tricked into scanning, and that hands the attacker the whole account. (Was item 8 of F-17.) | [A:143], [A:145], E3.3, E13.5 | E0.6-25 |
 | F-26 | **Four more places where the docs disagree.** (a) D-013 says writes are "append-only"; the architecture has a delete that "reveals a per-record delete preimage", and no doc says whether a delete removes ciphertext. (b) D-005 gives 512-bit outputs "for long-lived commitments and Merkle trees"; the architecture gives them "for long-lived values", in a row that also covers the hash and the KDF. (c) D-003(3) says abuse can only be "rate-limited anonymously or banned per pseudonym"; the architecture's accepted limits say "limited anonymously, never blocked by identity" and leave out the ban. (d) `CLAUDE.md` lists `CLAUDE.md` and `docs/decisions.md` among the protected paths; the plan's list has neither | (a) D-013, [A:73], [A:130]. (b) D-005, [A:36]. (c) D-003, [A:17]. (d) [C: Merge policy], plan (Agent operating model) | E0.6-26 |
 | F-27 | **The build pipeline, dependencies and the release key.** The docs name controls: signed artifacts, an SBOM and a reproducibility check in CI; reproducible builds and a signed release log; pinned crypto libraries; SLH-DSA for releases; a key ceremony. No doc treats the pipeline, a third-party dependency or the release-signing key as an attacker's target. Not stated: who must reproduce a build before its hash enters the log, what covers dependencies other than the pinned crypto libraries, which key signs a release and who may use it. F-06 covers delivery only | D-008, D-019, D-020, E0.2, E1.1, E10.5, H13, [A:75] | E0.6-27 |
-| F-28 | **Witnesses that collude.** From M4, "at least two independent witnesses co-sign heads"; until M4, clients cross-check through two endpoints. No doc says what holds if the witnesses collude with Zaru or with each other, or whether the cross-check goes on after M4. Like the independent relay, the defence is organizational | D-019, [A:28], [A:165], E4.3, H10 | E0.6-28 |
+| F-28 | **Witnesses that collude.** From M4, "at least two independent witnesses co-sign heads"; until M4, clients cross-check through two endpoints. No doc says what holds if the witnesses collude with Zaru or with each other, or whether the cross-check goes on after M4. Like the independent relay, the defence rests on independence (an inference) | D-019, [A:28], [A:165], E4.3, H10 | E0.6-28 |
 | F-29 | **A split view aimed at a strict-mode backend.** The backend verifies "against a log-consistent root". A backend is not anonymous, and no doc says its requests for roots are hidden, so a server can show one backend its own view of the log; one that leaves out a revocation would be an example (an inference). The log checks, keeping the last head, consistency proofs and the cross-check, are stated for clients. E5.3 depends on E4.2, but no doc says the server SDK runs them | [A:28], [A:109], [A:161] to [A:165], E4.2, E5.3, E12.3 | E0.6-29 |
 
 ### Owner answers
 
-The owner answered seven findings on 2026-12-09. Each answer is recorded in the queue entry and in an ADR. The docs the answers bear on (`CLAUDE.md`, `architecture.md`, `product.md`) have not been changed yet; those edits go through the protected-path process, and until then those docs read as before.
+The owner answered these findings on 2026-12-09. Each answer is recorded word for word in the queue entry and in an ADR; where a card was asked more than once, every answer is there in order. This table quotes the answer that settles each finding. The docs the answers bear on (`CLAUDE.md`, `decisions.md`, `architecture.md`, `product.md`) have not been changed yet. Those edits go through the protected-path process, and until then those docs read as before. Owner-queue entries E0.6-31 and E0.6-32 (not findings) were also answered: [ADR-0068](adr/0068-metering-rule-web-sealing-and-web-claim.md) and [ADR-0054](adr/0054-status-of-restating-adrs.md).
 
 | Finding | Entry | The owner's answer, word for word | Record | What follows |
 |---|---|---|---|---|
+| F-01 | E0.6-1 | "Banned outright", with a note quoted in full in the entry | [ADR-0046](adr/0046-rsa-and-elliptic-curves-banned-outright.md) | No RSA or elliptic-curve crypto, except TLS and the compat token; no hardware P-256 key even as a second layer |
 | F-02 | E0.6-2 | "Keep the wording and make it true" | [ADR-0041](adr/0041-strict-mode-wording-stands.md) | D-012 stands as written. E0.9 must say how path and root fetches are separated from sign-ins |
-| F-03 | E0.6-3 | "The architecture stands" | [ADR-0042](adr/0042-architecture-stands-on-tenants-and-metering.md) | Zaru attributes no read, write or sign-in to a tenant. The meters in `product.md` are to be redesigned. Who redesigns them is open: E0.6-31 |
+| F-03 | E0.6-3 | "The architecture stands" | [ADR-0042](adr/0042-architecture-stands-on-tenants-and-metering.md) | The card's option: Zaru attributes nothing to a tenant; billing meters are redesigned in E0.9. The rule: no meter tells a component more than the architecture allows (E0.6-31, [ADR-0068](adr/0068-metering-rule-web-sealing-and-web-claim.md)) |
+| F-04 | E0.6-4 | "One account per app, on each device" | [ADR-0047](adr/0047-one-account-per-app-on-each-device.md) | Keys never leave the app sandbox; a kit and a pairing per app. `architecture.md` must change |
+| F-05 | E0.6-5 | "In scope: SDKs provide the channel" | [ADR-0048](adr/0048-sdks-provide-the-strict-mode-channel.md) | E0.9 ties the proof to a key exchange with the backend; the SDKs provide the channel |
 | F-06 | E0.6-6 | "Non-goal, plus a required check" | [ADR-0043](adr/0043-client-code-delivery-non-goal.md) | A fourth non-goal. The developer's build verifies SDK artifacts against the release log |
-| F-07 | E0.6-7 | "State it" | [ADR-0044](adr/0044-web-lower-assurance-stated.md) | On the web, until E12.11, D-002 holds only if the code server and TLS are honest; the SDK label and docs say so. WebAuthn PRF against D-011, and the claim after signed bundles, are open: E0.6-31 |
+| F-07 | E0.6-7 | "State it" | [ADR-0044](adr/0044-web-lower-assurance-stated.md) | On the web, until E12.11, D-002 holds only if the code server and TLS are honest; the SDK label and docs say so. E3.1 records what WebAuthn PRF rests on. The statement stays until E12.11 shows signed bundles remove that reliance (E0.6-31, [ADR-0068](adr/0068-metering-rule-web-sealing-and-web-claim.md)) |
 | F-08 | E0.6-8 | "Make it a stated requirement on E0.9" | [ADR-0040](adr/0040-proof-must-tie-identity-key-to-leaf.md) | E0.9 must give a proof statement that ties `k_id` to the enrolled leaf |
-| F-09 | E0.6-9 | "I believe it should be handled like how ZCash handles their Zero Knowledge work. Zaru is inspired by ZCash." | [ADR-0045](adr/0045-nullifier-linking-owner-answer.md) | Recorded as given. It fixes no construction. What it selects is asked in E0.6-30 |
+| F-09 | E0.6-9 | First: "I believe it should be handled like how ZCash handles their Zero Knowledge work. Zaru is inspired by ZCash." Second, to a follow-up: "If we can do what ZCash does but with the better encryption algorithm, then do so. Otherwise, go with the option that is always the most secure from all ends." | [ADR-0045](adr/0045-nullifier-linking-owner-answer.md) | Neither names an option. Read as a direction for E0.9 (agent reading, in the ADR). Whether Zcash is a standing rule is open: E0.6-30 (2) |
+| F-10 | E0.6-10 | "Open problem for E0.9" | [ADR-0049](adr/0049-root-publication-open-problem-for-e0-9.md) | A named item for E0.9 |
+| F-11 | E0.6-11 | Third of three answers: "A goal for E0.9, enforced only if a clean design exists" | [ADR-0050](adr/0050-one-account-per-device-goal-for-e0-9.md) | One account per physical device, as a goal for E0.9; if no clean design exists, it returns to the owner |
+| F-12 | E0.6-12 | "Bans belong to the app only" | [ADR-0051](adr/0051-bans-belong-to-the-app-only.md) | Zaru never bans; vault abuse is bounded by quota alone |
+| F-13 | E0.6-13 | "Ask E0.9 for a cheap anonymous limit" | [ADR-0052](adr/0052-cheap-anonymous-limit-on-private-reads.md) | E0.9 is asked for a cheap anonymous limit on reads, as part of OP-5 |
+| F-14 | E0.6-14 | "Every security-relevant link" | [ADR-0055](adr/0055-d-010-covers-every-security-relevant-link.md) | D-010 covers KMS calls, calls between services and to storage, and a backend's root fetches. The E15.2 ADR must show each KMS call is authenticated without relying on TLS |
+| F-15 | E0.6-15 | "Non-goal for the MVP; ask E0.9 about detection" | [ADR-0056](adr/0056-integrity-rollback-availability-non-goal-for-mvp.md) | A non-goal for the MVP. E0.9 says whether rollback detection is cheap enough to add |
+| F-16 | E0.6-16 | Second of two answers: "Key exchange plus a secret in the QR code; both must fall" | [ADR-0057](adr/0057-pairing-key-exchange-plus-qr-secret.md) | Pairing uses the key exchange and a secret carried only in the QR code. The D-009 wording goes to the owner |
+| F-17 | E0.6-17 | "Add all twelve to E0.9" | [ADR-0053](adr/0053-twelve-smaller-threats-go-to-e0-9.md) | All twelve items, including those now in F-24 and F-25, go on the E0.9 checklist |
 | F-18 | E0.6-18 | "By kind; add threat model after architecture.md" | [ADR-0039](adr/0039-adr-acceptance-and-threat-model-rank.md) | ADRs are accepted by kind. This document joins the reading order after `architecture.md` |
+| F-19 | E0.6-19 | "Ask E0.9 and the consultants" | [ADR-0058](adr/0058-kit-passphrase-question-for-e0-9.md) | No claim for the passphrase until E0.9 and the consultants say what it is worth |
+| F-20 | E0.6-20 | "Every level counts against the D-004 attacker" | [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) | E0.9 sets one minimum, from the consultants, and checks every parameter against it |
+| F-21 | E0.6-21 | "Name it under OP-3 for E0.9" | [ADR-0060](adr/0060-key-holder-lockout-under-op-3.md) | A named item under OP-3 for E0.9 |
+| F-22 | E0.6-22 | "Decide it with HAG-13, as a requirement on E0.9" | [ADR-0061](adr/0061-app-id-binding-requirement-on-e0-9.md) | E0.9 says how `app_id` is fixed and what ties it to the caller on each platform |
+| F-23 | E0.6-23 | "Add it to E0.9 under OP-1" | [ADR-0062](adr/0062-joint-re-enrollment-under-op-1.md) | A named item under OP-1 for E0.9 |
+| F-24 | E0.6-24 | "Ask the PIR spike and the consultants" | [ADR-0063](adr/0063-pir-second-assumption-question.md) | A question for E11.1 and the consultants |
+| F-25 | E0.6-25 | "In scope" | [ADR-0064](adr/0064-deceptive-pairing-qr-in-scope.md) | E0.9 and E3.3 say what the existing device must show or require before it sends the keys |
+| F-26 | E0.6-26 | "Please do a review for what the best long-term solution would be as an SDK and a way for other companies/apps to integrate this easily into varying uses for secure data transfer, fetch, and uploads." | none yet | Names no option and asks for a review. The entry stays open while the review runs |
+| F-27 | E0.6-27 | "In scope" | [ADR-0065](adr/0065-build-pipeline-dependencies-release-key-in-scope.md) | E0.2 and E10.5 state who reproduces a build, how dependencies are controlled and which key signs releases |
+| F-28 | E0.6-28 | "Accept, and E4.3 says whether the cross-check stays" | [ADR-0066](adr/0066-colluding-witnesses-accepted-cross-check-to-e4-3.md) | An accepted risk after M4. E4.3 says whether the cross-check stays and what H10 must require |
+| F-29 | E0.6-29 | "A requirement on E0.9" | [ADR-0067](adr/0067-backend-split-view-requirement-on-e0-9.md) | E0.9 states which log checks the server SDK runs and whether its fetches go through OHTTP |
 
 **Requirements these answers place on E0.9:**
 
 1. The sign-in proof statement must tie `k_id` to the enrolled leaf (ADR-0040).
 2. The specification must separate Merkle-path fetches and root fetches from sign-ins, and say how stale a root may be (ADR-0041).
+3. Billing meters are redesigned in E0.9 (ADR-0042), under the rule that no meter tells a component more than the architecture allows (ADR-0068).
+4. The nullifier construction, following the owner's two answers in ADR-0045 (how they are applied is an agent reading, stated there).
+5. The strict-mode proof is tied to a key exchange with the app's backend, and the SDKs provide the channel (ADR-0048).
+6. How often membership roots are published and which root a client uses, as a named item (ADR-0049).
+7. One account per physical device, as a goal, enforced only if a clean design exists (ADR-0050).
+8. A cheap anonymous limit on private reads, as part of OP-5 (ADR-0052).
+9. The twelve smaller threats as a checklist, each ending as an ADR or a named residual risk (ADR-0053).
+10. Whether rollback detection is cheap enough to add (ADR-0056).
+11. Pairing protects the account keys with the key exchange and a secret carried only in the QR code; no path may skip the secret (ADR-0057).
+12. What the kit passphrase is worth, and its parameters, with the consultants (ADR-0058).
+13. One minimum security level against the D-004 attacker, checked for every parameter (ADR-0059).
+14. What a holder of the account keys can do to the owner's devices, under OP-3 (ADR-0060).
+15. How `app_id` is fixed and tied to the caller on each platform (ADR-0061).
+16. Joint re-enrollment after a revocation, under OP-1 (ADR-0062).
+17. What the existing device must show or require before it sends the keys in pairing (ADR-0064).
+18. Which log checks the server SDK runs, and whether its fetches go through OHTTP (ADR-0067).
+
+Requirements placed on other tasks: E3.1 records what WebAuthn PRF rests on (ADR-0044) and uses no hardware P-256 key (ADR-0046); E8.1 freezes the API with one account per app on each device (ADR-0047); the E15.2 ADR shows each KMS call is authenticated without relying on TLS (ADR-0055); E11.1 asks whether reads can rest on a second assumption (ADR-0063); E0.2 and E10.5 state who reproduces a build, how dependencies are controlled and which key signs releases (ADR-0065); E4.3 says whether the cross-check stays after M4 (ADR-0066).
 
 ## 10. What this document does not do
 
