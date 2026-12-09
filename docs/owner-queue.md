@@ -14,7 +14,7 @@ Each entry needs:
 
 ## Open
 
-Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38, E0.6-39 and PLAN-3 to PLAN-8 are open. E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
+Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38, E0.6-39 and PLAN-3 to PLAN-8 are open. E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". E1.1-1 to E1.1-10 come from task E1.1 ([ADR-0079](adr/0079-crypto-library-selection.md)) and are open; none is decided. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
 
 **Most urgent:** E0.6-26 blocks E0.1 and E0.2 (the protected-path list and the required checks) as well as E0.9.
 
@@ -416,6 +416,131 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - A new company, jurisdiction chosen with counsel. Pro: limited liability, clean IP ownership. Con: setup time and cost.
   - An existing entity. Pro: no setup. Con: unknown fit.
 - **Recommendation:** ask counsel to advise on entity and jurisdiction as part of H6, before the trademark filing.
+
+### E1.1-1 — Accept these libraries?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (new dependencies, CLAUDE.md "Always ask"). From task E1.1, [ADR-0079](adr/0079-crypto-library-selection.md).
+- **Question:** Beyond the picks: the signature library brings its own older SHA-3 code; 7 libraries come in two versions; about 46 end up in the app. Both key-exchange pins still wait on the consultant (H4-2); no key-exchange code before then.
+- **Blocks:** E1.2, E1.3 and E1.4 adding any library; ADR-0079 becoming Accepted.
+- **Options:**
+  - A. Accept the table with those facts written in.
+  - B. RustCrypto runners-up for ML-KEM and SLH-DSA. For: one SHA-3 copy. Against: fewer SHAKE-256s vectors, no HashSLH-DSA, 8 other libraries, recent ML-KEM timing fixes.
+  - C. Ask for changes.
+- **Recommendation:** A, most first-hand evidence. The ML-KEM pick was also released today.
+- **Answer:** _open_
+
+### E1.1-2 — No proposed library has had an outside security audit: what do we do?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (security trade-off); option B also 6 (money). From task E1.1, [ADR-0079](adr/0079-crypto-library-selection.md).
+- **Question:** None of the proposed libraries has had a third-party security audit of the pinned version. How should that risk be handled?
+- **Blocks:** ADR-0079 becoming Accepted; the H5 audit scope.
+- **Options:**
+  - A. Add the pinned libraries to the external audit scope (H5, E10.2).
+  - B. Pay for a separate audit before M3 (stop condition 6, money).
+  - C. Accept the risk with our own timing tests and test vectors only.
+- **Recommendation:** A, plus our own timing tests on phones.
+- **Answer:** _open_
+
+### E1.1-3 — Turn off libcrux's ARM fast path on phones?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (security trade-off). From task E1.1, [ADR-0079](adr/0079-crypto-library-selection.md).
+- **Question:** The ARM (NEON) code has no proofs. The portable code is more proven, but not fully: key parts (`ind_cpa`, sampling, matrix) are unproven. The switch is a build setting that app build tools can drop without warning.
+- **Blocks:** E1.2 (`zaru::kem`), which also waits on H4-2.
+- **Options:**
+  - A. Use the portable code on iOS and Android, and have CI fail the build if the fast code slipped back in. Costs speed; benchmark 3 measures it.
+  - B. Accept the fast code.
+- **Recommendation:** A. Speed never overrides security (D-026).
+- **Answer:** _open_
+
+### E1.1-4 — Which Classic McEliece library, after the consultant's H4-2 answer?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (choice of library); asked only after the H4-2 answer. From task E1.1, [ADR-0079](adr/0079-crypto-library-selection.md).
+- **Question:** Either way the build must fail if the parameter set is not 6688128; today one missing line quietly builds a weaker set.
+- **Blocks:** The McEliece half of E1.2 and the hybrid KEM.
+- **Options:**
+  - A. `classic-mceliece-rust`: pure Rust, easy builds, but no timing tests and no release since Feb 2025.
+  - B. libmceliece: the designers' C code with timing tests and partial proofs, but we must cross-build it ourselves.
+- **Recommendation:** B, set 6688128. Timing evidence matters more than build ease. Final pick goes with the consultant.
+- **Answer:** _open_
+
+### E1.1-5 — argon2 does not wipe its working memory.
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification; option A also 5 (outside contact: the owner files any report, H11). From task E1.1, [ADR-0079](adr/0079-crypto-library-selection.md).
+- **Question:** Our wrapper can hand it a buffer we own and wipe ourselves.
+- **Blocks:** The Argon2id wrapper in E1.4.
+- **Options:**
+  - A. Accept this workaround, and have an agent draft a bug report for you to file upstream (outside contact, H11).
+  - B. Accept the workaround, no report.
+  - C. Look for another library (none found today that fits every target).
+- **Recommendation:** A. The fix is in our code either way; the report helps upstream at no risk.
+- **Answer:** _open_
+
+### E1.1-6 — Minimum Rust version.
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (choice of dependency version). From task E1.1, [ADR-0079](adr/0079-crypto-library-selection.md).
+- **Question:** CI uses Rust 1.95.0 (approved for E0.2). This sets only the oldest version the code declares.
+- **Blocks:** The `rust-version` floor and the `aes` pin in E1.4.
+- **Options:**
+  - A. Pin `aes 0.9.4`; floor 1.89. Newest release, smaller key schedule.
+  - B. Pin `aes 0.9.2`; floor 1.88 (set by libcrux). Same security fixes, older release.
+- **Recommendation:** A. No security difference; newest release; CI is far above both.
+- **Answer:** _open_
+
+### E1.1-7 — Which licences may dependencies use?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (dependency policy). From task E1.1, [ADR-0079](adr/0079-crypto-library-selection.md).
+- **Question:** CI allows only Apache-2.0 today; you said this is settled with E1.1. The chosen set needs Apache-2.0, MIT and Unicode-3.0 (a build-time text-table library).
+- **Blocks:** The first library in E1.2 to E1.4; the licence list in E0.2's `core/deny.toml`.
+- **Options:**
+  - A. Allow exactly those three; add others only when a new library needs one.
+  - B. Allow a wider permissive list now: also ISC, BSD-2/3-Clause, CC0-1.0, 0BSD, MIT-0, Unlicense.
+- **Recommendation:** A. Fails closed, and each widening gets a look. All are fine with Apache-2.0 and AGPL-3.0.
+- **Answer:** _open_
+
+### E1.1-8 — Allow 7 libraries in two versions?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (exception to the E0.2 dependency policy). From task E1.1, [ADR-0079](adr/0079-crypto-library-selection.md).
+- **Question:** E0.2's CI rule bans duplicate versions. The set has 7 pairs (`keccak`, `digest`, `rand`, `rand_core`, `crypto-common`, `block-buffer`, `cpufeatures`), mostly because `fips205` uses older RustCrypto parts.
+- **Blocks:** The first library in E1.2 to E1.4; the duplicate rule in E0.2's `core/deny.toml`.
+- **Options:**
+  - A. Allow these 7 by name, each with a written reason; any new duplicate still fails.
+  - B. Change the picks to avoid them (for example `slh-dsa`; see E1.1-1 B).
+  - C. Turn the rule into a warning.
+- **Recommendation:** A. Keeps the rule strict and the best-evidenced picks.
+- **Answer:** _open_
+
+### E1.1-9 — Wait before using a brand-new release?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (security trade-off in the dependency policy). From task E1.1, [ADR-0079](adr/0079-crypto-library-selection.md).
+- **Question:** The proposed libcrux versions came out today.
+- **Blocks:** Pinning `libcrux-ml-kem 0.0.13` and every later bump.
+- **Options:**
+  - A. A version must be public for N days before we pin it (you pick N, for example 14), unless it fixes a security bug.
+  - B. No wait; review each release as it comes.
+- **Recommendation:** A, N = 14. A short wait lets others find a broken or hijacked release first; security fixes still go in fast.
+- **Answer:** _open_
+
+### E1.1-10 — Which Android chip types ship?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (scope of shipped targets). From task E1.1, [ADR-0079](adr/0079-crypto-library-selection.md).
+- **Question:** Flutter builds 64-bit ARM, 32-bit ARM and x86_64 (emulators) by default. Our timing evidence covers 64-bit ARM and x86_64 only; 32-bit ARM uses a fallback that had a timing bug this year.
+- **Blocks:** The Android build configuration and the reach of the CT harness.
+- **Options:**
+  - A. 64-bit ARM only.
+  - B. 64-bit ARM and x86_64.
+  - C. All three; add 32-bit ARM timing tests.
+- **Recommendation:** A for release builds; x86_64 only in debug builds for emulators. Fewer targets to prove.
+- **Answer:** _open_
 
 ## Answered
 
