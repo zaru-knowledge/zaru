@@ -14,7 +14,7 @@ Each entry needs:
 
 ## Open
 
-Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Thirty entries were answered on 2026-12-09, up to 14:41:03Z, and are under "Answered". E0.6-26 has an answer that asks for a review and stays open; E0.6-30 and E0.6-33 are open. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
+Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38 and E0.6-39 are open. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
 
 **Most urgent:** E0.6-26 blocks E0.1 and E0.2 (the protected-path list and the required checks) as well as E0.9.
 
@@ -42,36 +42,132 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 
   The answer is free text and names no option. It asks for a review, so the entry stays open. A review is under way (branch `research-doc-conflicts`, `docs/research/doc-conflicts-sdk-review.md`); its options for each part come back to the owner on card HAG-49.
 
-### E0.6-30 — Is "handled like Zcash" a standing rule for all zero-knowledge design?
+- **Answer to part (a) (2026-12-09, card HAG-49, its second question, answered 2026-12-09T14:53:02.289Z):** recorded in [ADR-0071](adr/0071-delete-levels-chosen-by-the-developer.md). The question as the card asked it:
+
+  > **When an app deletes a user's record, what must Zaru guarantee?** This is conflict (a): D-013 says the vault is append-only, while the architecture and plan have deletes. The review you asked for is written; its independent check failed it on two points, both folded in below, and confirmed its sources.
+  >
+  > Why it matters to a company integrating the SDK: "delete" is part of create, read, update, delete, and a company may have legal duties to erase data. That legal side is a question for counsel, not something agents can advise on.
+  >
+  > What the check added:
+  >
+  > - If the server simply removes a record, other devices cannot tell "deleted" from "the server is hiding it". So removal must always leave a delete marker.
+  > - Destroying a key means re-writing the surviving records in one burst, which can link them as one user's.
+  >
+  > The mechanism is designed in the protocol spec (E0.9) and reviewed by the consultants. Any option but the second changes the wording of D-013; I bring you that text to approve.
+
+  The card's options:
+
+  Option 1 (the card recommended it):
+
+  > **Three kinds of delete, by purpose**
+  >
+  > A delete marker by default; removal of the stored ciphertext to free space, always with a marker; key destruction for erase-everything. Most useful to integrators. Most to design and audit.
+
+  Option 2:
+
+  > **Append-only, as D-013 says**
+  >
+  > A delete is only a marker. The encrypted data stays for good, storage grows, and a future key leak opens deleted records. Simplest and easiest to audit. An app with erasure duties may not be able to use it.
+
+  Option 3:
+
+  > **Marker plus removal, no key destruction**
+  >
+  > Covers ordinary deletes and storage. No erase-everything beyond deleting each record.
+
+  Option 4:
+
+  > **Ask counsel first**
+  >
+  > The erasure question joins the brief for counsel (H6); you choose after their answer. The API spec (E8.1) keeps delete open meanwhile.
+
+  The owner's answer, word for word:
+
+  > Determine the best solution such that the developer can determine what their definition of delete. Zaru as a system as a whole can attempt to securely delete at various levels.
+
+  The answer is free text and names no option. Agent reading (in ADR-0071): the developer chooses which kind of delete an app uses, and Zaru offers secure deletion at several levels; E0.9 designs it under OP-5, and the D-013 wording comes to the owner to approve. Part (a) is settled as a direction.
+
+- **Answer to part (b) (2026-12-09, card HAG-62, answered 2026-12-09T14:53:52.788Z):** recorded in [ADR-0072](adr/0072-hash-output-lengths-best-security-developer-choice.md). The question as the card asked it:
+
+  > **Which values should use 512-bit hash outputs?** This is conflict (b): D-005 says long-lived commitments and Merkle trees; `architecture.md` says every long-lived value.
+  >
+  > Longer outputs give more margin against your D-004 attacker and cost size: bigger proofs, tokens and stored IDs. For an integrating company the one that matters most is the user ID an app stores for good.
+  >
+  > The reviewer corrected one claim in the research: a later change of length is hard but not impossible, because a shorter SHAKE256 output is the start of the longer one. Whatever you pick, the protocol spec (E0.9) confirms each length under your rule that every level counts against the D-004 attacker.
+
+  The card's options:
+
+  Option 1 (the card recommended it):
+
+  > **Anything that binds or that others store**
+  >
+  > 512 bits for commitments, trees, user IDs, revocation tags and stored nullifiers. Keys stay 256 bits. D-005 wording is widened to say so; I bring you the text.
+
+  Option 2:
+
+  > **Commitments and Merkle trees only**
+  >
+  > D-005 as written. `architecture.md` is corrected to match. Smallest outputs.
+
+  Option 3:
+
+  > **Every long-lived value**
+  >
+  > The `architecture.md` wording. Largest sizes; D-005 is widened.
+
+  Option 4:
+
+  > **Let E0.9 set each length**
+  >
+  > No rule beyond HAG-40. The consultants propose a table and you approve it.
+
+  The owner's answer, word for word:
+
+  > Whichever answer has the best strong security and allows the end-user developer to decide.
+
+  The answer is free text and names no option. Agent reading (in ADR-0072): it sets two tests, the strongest security and room for the developer to decide; E0.9 and the consultants propose a table of lengths with a floor, and the D-005 wording comes to the owner with it. Part (b) is settled as a direction.
+
+- **Still open:** parts (c) and (d).
+
+### E0.6-37 — Does the MVP non-goal on withheld records also cover their secrecy effects?
 
 - **Date:** 2026-12-09
-- **Stop condition:** 1, clarification. Follows the answer to E0.6-9 ([ADR-0045](adr/0045-nullifier-linking-owner-answer.md)).
-- **Question:** (1) *Settled; see below.* (2) Is the Zcash reference a standing rule for all of Zaru's zero-knowledge design, or only for the nullifier?
-- **Part (1) is settled.** The owner answered the follow-up on card HAG-26 on 2026-12-09; both answers are recorded word for word under E0.6-9 and in ADR-0045. Options 1A to 1C below are kept so that references still hold, and are withdrawn. Part (2) is not covered by either answer.
-- **Why it is open:** The first answer to E0.6-9 was: "I believe it should be handled like how ZCash handles their Zero Knowledge work. Zaru is inspired by ZCash." It names none of options A, B or C. The second answer, to the follow-up on the card, speaks of the nullifier question only. Neither says whether the Zcash reference holds for other zero-knowledge design choices. The repo docs do not describe Zcash, and agents may neither assume what is meant nor take a design from outside the docs without being told to (D-028). One caution, from general knowledge and not checked against any source: Zcash's own proof systems are built on elliptic curves, which D-004 and D-006 ban. Read as "use what Zcash uses", the answer would conflict with binding decisions.
-- **Blocks:** a possible `decisions.md` entry (stop condition 3), and any later zero-knowledge design choice that would cite Zcash. It no longer holds E0.9 on the nullifier; see ADR-0045.
-- **Options for (1):**
-  - **A. A design direction for E0.9.** The consultants take Zcash's nullifier design as the model and adapt it inside D-004 to D-009. This is option C of E0.6-9 with a direction added. *Pros:* proper review; the binding decisions hold. *Cons:* E0.9 grows; it must be shown that the model fits a challenge the verifier chooses.
-  - **B. Fix a Zcash-style construction now,** before E0.9. This is option A of E0.6-9 with a direction added. *Pros:* early certainty for E2.2. *Cons:* a protocol decision taken without the consultants; an agent would have to study Zcash outside the repo.
-  - **C. Process, not construction:** do zero-knowledge work the way the Zcash project does. *Pros:* none known until the practices are named. *Cons:* the owner would need to name them; the nullifier question stays open.
-- **Options for (2):**
-  - **A. A standing rule:** Zcash is the reference design for Zaru's zero-knowledge work, always inside D-004 to D-009. It is then proposed as a `decisions.md` entry. *Pros:* E0.9 and the consultants get one stated reference. *Cons:* must be worded so that it can never be read as allowing Zcash's primitives.
-  - **B. This question only.** *Pros:* narrow. *Cons:* the same question returns for the next design choice.
-- **Recommendation:** 2A, worded so that D-004 to D-009 always win.
+- **Stop condition:** 1, clarification (a security trade-off). From the E0.6 red team at `1c166fb`, finding S8. Follows [ADR-0056](adr/0056-integrity-rollback-availability-non-goal-for-mvp.md).
+- **Question:** The owner made it a non-goal for the MVP that records may be "withheld, rolled back or lost" by a malicious server or relay. Withholding can also hurt secrecy: a server that withholds the record announcing a `k_data` rotation (E3.2), or revocation state, keeps honest devices writing new data under keys a thief already holds. Does the non-goal cover those secrecy effects too?
+- **Why it is open:** The answer speaks of integrity, rollback and availability. It does not say whether withholding that lets a thief keep reading new data is waived with them. Read broadly, the non-goal could be cited to wave away a secrecy loss as "availability".
+- **Blocks:** E3.2 (rotating `k_data` after a compromise), E7.2 (revocation), E0.9 (OP-3).
+- **Options:**
+  - **A. Availability only.** The non-goal covers lost, withheld or stale records as an availability matter. Their secrecy effects are not waived: E0.9 must show, under OP-3, how a device learns of a rotation or revocation it must not miss. *Pros:* keeps G5 honest after a compromise. *Cons:* more E0.9 design work; may need a part of rollback detection in the MVP.
+  - **B. The non-goal covers them too, stated plainly.** The docs say that after a compromise, a malicious server can keep a thief reading new data until the user rotates from a device that sees the rotation. *Pros:* no new work. *Cons:* weakens what rotating `k_data` buys.
+  - **C. Ask E0.9 and the consultants first,** together with the rollback-detection question already on E0.9. *Pros:* one study. *Cons:* E3.2 waits.
+- **Recommendation:** A. The red team's fix is wording that keeps the secrecy effects out of the non-goal; nothing the owner said waives secrecy.
+- **Meanwhile:** no task cites the ADR-0056 non-goal for these secrecy effects (ADR-0056, threat model S-13).
 - **Answer:** _open_
 
-### E0.6-33 — Which task makes a developer's build run the required check?
+### E0.6-38 — May a restating ADR become Accepted while an owner answer has changed its section?
 
 - **Date:** 2026-12-09
-- **Stop condition:** 1, clarification. From the independent re-review, finding R13. Follows [ADR-0043](adr/0043-client-code-delivery-non-goal.md).
-- **Question:** The owner chose "Non-goal, plus a required check" for E0.6-6: the developer's build verifies SDK artifacts against the release log. Which task builds that check, and what makes it run in a developer's build?
-- **Why it is open:** The entry listed E10.5, E9.3 (`zaru log verify`), E9.5 and E12.11 as the tasks it bears on. E10.5 delivers "Anyone can verify SDK binaries"; E9.3 delivers the CLI with `zaru log verify`. No doc says that a developer's build must run the check, or which task makes it do so (for example a build plugin for Flutter and for the server SDKs, or a step in the SDK's own install).
-- **Blocks:** E10.5, E9.3, E8.10, E12.3, E9.5.
+- **Stop condition:** 1, clarification (process). From the E0.6 red team at `1c166fb`, blocker B1.
+- **Question:** Under the owner's answer "Keep the split" ([ADR-0054](adr/0054-status-of-restating-adrs.md)), records 0030 to 0038 become Accepted once their pull request merges and the consultants have reviewed them. Several now carry "Changed by" lines because later owner answers changed their sections, while `architecture.md`, which they restate, is not yet edited. May such a record become Accepted before `architecture.md` is edited?
+- **Why it is open:** ADR-0054 does not cover the case. If accepted as they stand, they would be Accepted while still describing designs the owner overruled.
+- **Blocks:** the status of ADR-0030, 0031, 0032, 0033, 0034, 0035, 0036 and 0037.
 - **Options:**
-  - **A. E10.5 owns it:** it delivers the check and the way each SDK's build runs it. *Pros:* one task holds the release log and its check. *Cons:* E10.5 grows; it touches every SDK's build.
-  - **B. E9.3 owns the tool, and each SDK task (E8.10, E12.3) wires it into its build.** *Pros:* the check sits where developers already work. *Cons:* spread over several tasks; easy to miss in one SDK.
-  - **C. A new task** for build-time verification, after E10.5 and E9.3. *Pros:* clear ownership. *Cons:* a new task in the plan.
-- **Recommendation:** A. The release log and the check that trusts it belong together.
+  - **A. Not until `architecture.md` is edited and the record is updated to match.** *Pros:* no Accepted record describes an overruled design. *Cons:* those records wait on the protected-path edit.
+  - **B. Accepted as the rule says, with the "Changed by" lines.** *Pros:* no new rule. *Cons:* an Accepted record and a later answer differ until the edit; stop condition 10 handles each case.
+- **Recommendation:** A.
+- **Answer:** _open_
+
+### E0.6-39 — Is a record about ★ work itself a ★ record that needs consultant review?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (process). From the third review of E0.6 at `1c166fb`, note N6; the first review raised the same point (R3).
+- **Question:** The owner's rule ([ADR-0039](adr/0039-adr-acceptance-and-threat-model-rank.md)) makes a record of an owner answer Accepted when written, and says a ★ record also needs consultant review. Many owner-answer records place requirements on ★ tasks such as E0.9 (for example ADR-0040, 0045, 0048, 0057, 0071, 0077). Is such a record a ★ record that also needs consultant review before it is Accepted?
+- **Why it is open:** The rule does not say whether "★ record" means a record written by a ★ task or any record about ★ work. The branch reads it literally: owner-answer records are Accepted when written.
+- **Blocks:** nothing now; the status of those records.
+- **Options:**
+  - **A. No.** A record of what the owner said is Accepted when written; the consultants review the design E0.9 produces, not the record of the owner's words. *Pros:* matches the rule as written; the owner's words do not wait. *Cons:* none known beyond today's state.
+  - **B. Yes.** Any record that places a requirement on ★ work also needs consultant review. *Pros:* consultants see every constraint on ★ work early. *Cons:* the owner's own answers wait on consultants who are not yet hired (H4).
+- **Recommendation:** A. The consultants still sign off the ★ design itself under the merge policy.
 - **Answer:** _open_
 
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names
@@ -188,6 +284,8 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   Entry text, not shown on the card: option A's clause "the wording at [A:46] would need fixing". The card said "one line in `architecture.md` needs fixing". The owner's note is applied as described under "How it is applied (agent reading, not owner words)" in the ADR.
 
+  Later change: the exception for the compat token ended by the owner's answer to PLAN-1 ([ADR-0076](adr/0076-no-elliptic-curve-signatures-anywhere.md)); TLS remains the only exception.
+
 ### E0.6-2 — What may Zaru learn about a strict-mode sign-in?
 
 - **Date:** 2026-12-08
@@ -258,6 +356,8 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   It matches option A of this entry, which words it as "One account per app install" (entry text). `architecture.md` has not been changed yet.
 
+  Later: "Keys never leave that app sandbox" does not protect against the host app itself, whose sandbox it is. That question is E0.6-34, answered "research first" ([ADR-0073](adr/0073-host-app-trust-research-first.md)).
+
 ### E0.6-5 — Who protects the strict-mode session against the D-004 attacker?
 
 - **Date:** 2026-12-08
@@ -281,6 +381,8 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   > The spec ties the proof to a key exchange with the backend. The claim holds. Larger API and server SDK, more high-risk work.
 
   It matches option B of this entry. "The backend's key must be distributed" is entry text, not shown on the card; how it is done is for E0.9.
+
+  Later: how the client learns the backend's key is E0.6-35 and whether the traffic may rest on the key exchange alone is E0.6-36; both were answered "research first".
 
 ### E0.6-6 — Are app stores, package registries and operating systems inside the threat model?
 
@@ -566,6 +668,8 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   It matches this entry's recommendation: option A for the MVP wording, and ask E0.9 whether option B is cheap enough. `architecture.md` has not been changed yet.
 
+  Later: whether the non-goal also covers the secrecy effects of withholding is asked in E0.6-37.
+
 ### E0.6-16 — Is it acceptable that pairing sends the account keys through the KEM?
 
 - **Date:** 2026-12-08
@@ -818,7 +922,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   >
   > Whether a second assumption can be added to reads and at what cost. One question in a spike already planned.
 
-  It matches option B of this entry, which names E11.1, the PIR spike. This was also item 12 of E0.6-17, whose answer put it on the E0.9 checklist.
+  It matches option B of this entry, which names E11.1, the PIR spike (entry text; the plan's E11.1 row confirms it is the PIR spike). This was also item 12 of E0.6-17, whose answer put it on the E0.9 checklist.
 
 ### E0.6-25 — Must pairing defend against a QR code the user is tricked into scanning?
 
@@ -915,6 +1019,62 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   It matches option A of this entry.
 
+### E0.6-30 — Is the Zcash reference a standing rule for all zero-knowledge design?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification. Follows the answer to E0.6-9 ([ADR-0045](adr/0045-nullifier-linking-owner-answer.md)).
+- **Question:** (1) *Settled; see below.* (2) Is the Zcash reference a standing rule for all of Zaru's zero-knowledge design, or only for the nullifier?
+- **Part (1) is settled.** The owner answered the follow-up on card HAG-26 on 2026-12-09; both answers are recorded word for word under E0.6-9 and in ADR-0045. Options 1A to 1C below are kept so that references still hold, and are withdrawn. Part (2) is not covered by either answer.
+- **Why it was open:** The first answer to E0.6-9 was: "I believe it should be handled like how ZCash handles their Zero Knowledge work. Zaru is inspired by ZCash." It names none of options A, B or C. The second answer, to the follow-up on the card, speaks of the nullifier question only. Neither says whether the Zcash reference holds for other zero-knowledge design choices. The repo docs do not describe Zcash, and agents may neither assume what is meant nor take a design from outside the docs without being told to (D-028). One caution, from general knowledge and not checked against any source: Zcash's own proof systems are built on elliptic curves, which D-004 and D-006 ban. Read as "use what Zcash uses", the answer would conflict with binding decisions.
+- **Blocks:** a possible `decisions.md` entry (stop condition 3), and any later zero-knowledge design choice that would cite Zcash. It no longer holds E0.9 on the nullifier; see ADR-0045.
+- **Options for (1):**
+  - **A. A design direction for E0.9.** The consultants take Zcash's nullifier design as the model and adapt it inside D-004 to D-009. This is option C of E0.6-9 with a direction added. *Pros:* proper review; the binding decisions hold. *Cons:* E0.9 grows; it must be shown that the model fits a challenge the verifier chooses.
+  - **B. Fix a Zcash-style construction now,** before E0.9. This is option A of E0.6-9 with a direction added. *Pros:* early certainty for E2.2. *Cons:* a protocol decision taken without the consultants; an agent would have to study Zcash outside the repo.
+  - **C. Process, not construction:** do zero-knowledge work the way the Zcash project does. *Pros:* none known until the practices are named. *Cons:* the owner would need to name them; the nullifier question stays open.
+- **Options for (2), entry text, withdrawn:** these were the entry's own options; the card offered different ones (below). They are kept so that references still hold.
+  - **A. A standing rule:** Zcash is the reference design for Zaru's zero-knowledge work, always inside D-004 to D-009. It is then proposed as a `decisions.md` entry. *Pros:* E0.9 and the consultants get one stated reference. *Cons:* must be worded so that it can never be read as allowing Zcash's primitives.
+  - **B. This question only.** *Pros:* narrow. *Cons:* the same question returns for the next design choice.
+- **Recommendation (entry text, withdrawn):** 2A, worded so that D-004 to D-009 always win. The card recommended its first option, "A design reference, not a rule", the opposite direction; the review found the mismatch (third review S2, red team N4).
+- **Options for (2), as the card showed them (card HAG-60):**
+
+  Option 1 (the card recommended it):
+
+  > **A design reference, not a rule**
+  >
+  > For zero-knowledge questions, agents and consultants look at how Zcash structures it first. The approved primitives always win, and nothing is adopted without the consultants.
+
+  Option 2:
+
+  > **Only for the nullifier**
+  >
+  > It stays as answered on HAG-26 and applies nowhere else.
+
+  Option 3:
+
+  > **A standing rule**
+  >
+  > Follow Zcash design patterns wherever they need no number theory. Strongest steer; highest chance of being over-applied.
+
+- **Answer (2026-12-09, card HAG-60, answered 2026-12-09T14:55:43.852Z):** recorded in [ADR-0069](adr/0069-zcash-is-a-design-reference-not-a-rule.md). The question as the card asked it:
+
+  > **Should "inspired by Zcash" be written down as a rule for zero-knowledge design, beyond the sign-in nullifier?** You said it when answering the nullifier question (HAG-26), and it is settled there. No doc says it for anything else.
+  >
+  > One caution: Zcash is built on elliptic curves, which you have banned outright. Only its structure can carry over, never its cryptography. A broad rule could be misread by an agent as permission to copy a Zcash mechanism.
+
+  The owner's answer, word for word:
+
+  > A design reference, not a rule
+  >
+  > Note: ZCash is purely a soft role-model for zero-knowledge transactions. Zaru operates differently than ZCash and we need to (1) always be cryptographically secure from quantum related hacking and the chance of computational efficiency with large number and prime number compute and (2) be able to develop for developers to help aid in code integration for secure and private authentication, authorization, and data CRUD operations.
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **A design reference, not a rule**
+  >
+  > For zero-knowledge questions, agents and consultants look at how Zcash structures it first. The approved primitives always win, and nothing is adopted without the consultants.
+
+  It is the card's recommended option. Agent reading: Zcash is a design reference only, never a source of Zaru's cryptography; D-004 to D-009 always win (ADR-0069).
+
 ### E0.6-31 — Three points the answers to E0.6-3 and E0.6-7 leave open
 
 - **Date:** 2026-12-09
@@ -975,3 +1135,278 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   > Restated decisions are Accepted, since you already decided them. Restated architecture stays Proposed until merge and consultant review, since the protocol is not yet reviewed.
 
   No status changes: these were already the statuses on this branch.
+
+### E0.6-33 — Which task makes a developer's build run the required check?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification. From the independent re-review, finding R13. Follows [ADR-0043](adr/0043-client-code-delivery-non-goal.md).
+- **Question:** The owner chose "Non-goal, plus a required check" for E0.6-6: the developer's build verifies SDK artifacts against the release log. Which task builds that check, and what makes it run in a developer's build?
+- **Why it was open:** The entry listed E10.5, E9.3 (`zaru log verify`), E9.5 and E12.11 as the tasks it bears on. E10.5 delivers "Anyone can verify SDK binaries"; E9.3 delivers the CLI with `zaru log verify`. No doc says that a developer's build must run the check, or which task makes it do so (for example a build plugin for Flutter and for the server SDKs, or a step in the SDK's own install).
+- **Blocks:** E10.5, E9.3, E8.10, E12.3, E9.5.
+- **Options:**
+  - **A. E10.5 owns it:** it delivers the check and the way each SDK's build runs it. *Pros:* one task holds the release log and its check. *Cons:* E10.5 grows; it touches every SDK's build.
+  - **B. E9.3 owns the tool, and each SDK task (E8.10, E12.3) wires it into its build.** *Pros:* the check sits where developers already work. *Cons:* spread over several tasks; easy to miss in one SDK.
+  - **C. A new task** for build-time verification, after E10.5 and E9.3. *Pros:* clear ownership. *Cons:* a new task in the plan.
+- **Recommendation:** A. The release log and the check that trusts it belong together.
+- **Options, as the card showed them (card HAG-61):**
+
+  Option 1 (the card recommended it):
+
+  > **E10.5 owns the check and how each SDK build runs it**
+  >
+  > One owner for the whole check. Simplest to track.
+
+  Option 2:
+
+  > **E9.3 builds the tool; each SDK task wires it in**
+  >
+  > Splits the work across E9.3, E8.10 and E12.3. Each SDK team fits it to its own build.
+
+  Option 3:
+
+  > **A new task**
+  >
+  > Clearest scope; adds a row to the plan.
+
+- **Answer (2026-12-09, card HAG-61, answered 2026-12-09T14:59:43.133Z):** recorded in [ADR-0070](adr/0070-e10-5-owns-the-sdk-build-check.md). The question as the card asked it:
+
+  > **Which task in the plan should own the build check you required on HAG-24?** That check makes a developer build verify the SDK files against the release log. No task in the plan has it yet.
+
+  The owner's answer, word for word:
+
+  > E10.5 owns the check and how each SDK build runs it
+
+  The option the owner chose, as the card showed it, word for word:
+
+  > **E10.5 owns the check and how each SDK build runs it**
+  >
+  > One owner for the whole check. Simplest to track.
+
+  It matches option A of this entry. The plan's E10.5 row is to be edited (protected path; listed in the [second fix report](reviews/e0.6-threat-model/4-fix-report-2.md)).
+
+### E0.6-34 — Is the host app trusted with its own users' keys and data?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off). From the E0.6 red team at `1c166fb`, blocker B2.
+- **Question:** as the card asked it, below.
+- **Why it was open:** The threat model marked threats B-7 and C-13 as answered by "Keys never leave that app sandbox" ([ADR-0047](adr/0047-one-account-per-app-on-each-device.md)), but that sandbox is the host app's own. D-003(2) covers an app knowing its user, not reading that user's vault.
+- **Blocks:** any claim about the host app in E8.1, E3.1 and E9.5; threat-model threats B-7 and C-13 are open.
+- **Options, as the card showed them (card HAG-63):**
+
+  Option 1 (the card recommended it):
+
+  > **Accepted limit, stated in the docs**
+  >
+  > A malicious or hacked app can read its own users’ data in that app, and nothing in other apps. Written beside D-003; the wording comes to you.
+
+  Option 2:
+
+  > **Ask E0.9 and the consultants first**
+  >
+  > They say whether the SDK can keep any key from its host app. Until then the docs make no claim either way.
+
+  Option 3:
+
+  > **Not acceptable**
+  >
+  > Keys must live outside each app, for example in a separate Zaru app or an operating-system service. Per-app accounts and the SDK design would change.
+
+- **Answer (2026-12-09, card HAG-63, answered 2026-12-09T14:56:46.640Z):** recorded in [ADR-0073](adr/0073-host-app-trust-research-first.md). The question as the card asked it:
+
+  > **Is the app that embeds the SDK trusted with its own users’ keys and data?** You chose one account per app (HAG-13). The SDK runs inside the app, so the app’s own code can read that account’s keys (`k_id`, `k_data`) and the decrypted data, and could send them to its backend. The threat model marked this as answered by "keys never leave the app sandbox", but the sandbox is the app’s own.
+  >
+  > What I know: the damage stops at that one app’s account, which is what per-app accounts buy. I know of no way for an SDK to hide keys from the app it runs in; I have not researched it.
+
+  The owner's answer, word for word:
+
+  > Research it first, determine what the secure protocol is and determine the balance of that with how a developer would utilize Zaru in a broad way.
+
+  The answer is free text and names no option: research first. The research runs separately and its options come back to the owner. Until then the docs make no claim either way.
+
+### E0.6-35 — How does a strict-mode client learn its backend's key?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off). From the E0.6 red team at `1c166fb`, S4.
+- **Question:** as the card asked it, below.
+- **Why it was open:** [ADR-0048](adr/0048-sdks-provide-the-strict-mode-channel.md) sends the channel design to E0.9, but the E0.9 requirement list omitted how the backend's key reaches the client. Shipping it in the app rests on store delivery, a non-goal; fetching it from Zaru's log tells Zaru which app a client uses.
+- **Blocks:** E0.9 (the strict-mode channel), E8.1, E12.3; whether strict mode's "Full (D-004)" rating holds against an attacker posing as the backend.
+- **Options, as the card showed them (card HAG-64):**
+
+  Option 1 (the card recommended it):
+
+  > **Requirement on E0.9; no full rating until designed**
+  >
+  > The spec and the consultants design it. Until then the docs do not claim full security for strict mode.
+
+  Option 2:
+
+  > **Ship the key inside the app**
+  >
+  > Simple, but it then rests on app-store delivery, which you made a non-goal (HAG-24).
+
+  Option 3:
+
+  > **Fetch the key from Zaru’s log**
+  >
+  > Tamper-evident, but Zaru learns which app a client uses, against your HAG-23 answer.
+
+- **Answer (2026-12-09, card HAG-64, answered 2026-12-09T14:58:09.035Z):** recorded in [ADR-0074](adr/0074-strict-mode-backend-key-research-first.md). The question as the card asked it:
+
+  > **In strict mode, how does the user’s app learn its backend’s public key?** You put the app-to-backend channel in scope (HAG-14), and `product.md` rates strict mode as full security against your attacker. That holds only if the client has the backend’s real key; otherwise the attacker can pose as the backend. The red team found that each known route has a cost, and the list of requirements for the protocol spec (E0.9) leaves the question out.
+
+  The owner's answer, word for word:
+
+  > Using red team's findings, do more research to determine what the best answer is for a secure means of public key handling; is this something that is modular that the developer can determine how to handle? Is this something easy to just encrypt and have a specific ZK handshake?
+
+  The answer is free text and names no option: research first. The research runs separately and its options come back to the owner. Until then the docs make no claim either way.
+
+### E0.6-36 — May strict-mode traffic rest on the key exchange alone?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off). From the E0.6 red team at `1c166fb`, S5.
+- **Question:** as the card asked it, below.
+- **Why it was open:** The strict-mode channel carries app and user data under the two-family key exchange (D-007) alone, the same tension as pairing (E0.6-16). No doc raised it.
+- **Blocks:** E0.9 (the strict-mode channel), E12.3.
+- **Options, as the card showed them (card HAG-65):**
+
+  Option 1 (the card recommended it):
+
+  > **State it as a limit and ask E0.9 and the consultants**
+  >
+  > The docs say channel traffic is safe only while one of the two key-exchange families holds. The spec asks whether a second secret is possible.
+
+  Option 2:
+
+  > **Accept and close**
+  >
+  > D-009 covers stored data and key handover only; D-007 is the protection for traffic.
+
+  Option 3:
+
+  > **Require a second secret**
+  >
+  > Strict mode is not offered until traffic no longer rests on the key exchange alone.
+
+- **Answer (2026-12-09, card HAG-65, answered 2026-12-09T14:59:05.524Z):** recorded in [ADR-0075](adr/0075-strict-mode-traffic-research-first.md). The question as the card asked it:
+
+  > **May the strict-mode channel between an app and its backend rest on the key exchange alone?** Your D-009 wording (HAG-58) covers a user’s stored data and keys handed to another device. This channel carries app and user data in transit, protected only by the two-family key exchange (D-007). Someone who records it and later breaks both families could read that traffic. No doc raises this.
+  >
+  > What I know: a second secret needs something shared in advance, and a first sign-in has none. I have not researched alternatives.
+
+  The owner's answer, word for word:
+
+  > Do the research to come up with an optimal solution to prevent hackers from accessing or decoding/reading. Determine a road-map for how the flow of this data can best be exchanged for security.
+
+  The answer is free text and names no option: research first. The research runs separately and its options come back to the owner. Until then the docs make no claim either way.
+
+### PLAN-1 — Keep, defer or drop compatibility mode?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 3, binding decisions (D-003, D-008, D-012). From the plan review the owner asked for on 2026-12-09. Numbered PLAN-1 because it comes from the plan review, not from the threat model.
+- **Question:** as the card asked it, below.
+- **Blocks:** E5.4, E5.5, milestone M2 ("OIDC compatibility").
+- **Options, as the card showed them (card HAG-68):**
+
+  Option 1 (the card recommended it):
+
+  > **Move it out of the first release**
+  >
+  > Strict mode only for now. Compatibility can return later as an option behind the same SDK interface. D-012 and the plan change; the wording comes to you.
+
+  Option 2:
+
+  > **Drop it for good**
+  >
+  > No classical-security path, ever. Developers always verify with a Zaru server SDK.
+
+  Option 3:
+
+  > **Keep it in the first release**
+  >
+  > As planned: two modes, with the token labelled classical security only.
+
+- **Answer (2026-12-09, card HAG-68, answered 2026-12-09T15:12:47.399Z):** recorded in [ADR-0076](adr/0076-no-elliptic-curve-signatures-anywhere.md). The question as the card asked it:
+
+  > **Should compatibility mode stay in the first release?** It lets a backend accept a standard sign-in token (OIDC) with no new code. It is the only part of Zaru that uses an elliptic-curve signature (ES256), it is documented as classical security only, and it is why Zaru sees the per-app pseudonym, the app and the time (D-003, limit 1). You have since banned elliptic curves outright (HAG-15), with this token kept as an exception.
+  >
+  > Without it there is one sign-in mode, strict, where Zaru is not contacted at all. The cost: a developer must add the Zaru server SDK (Rust or Node) to their backend to verify a sign-in.
+
+  The owner's answer, word for word:
+
+  > No elliptic-curve signatures in Zaru at all. We must be quantum secure.
+
+  The answer is free text and names no option.
+
+  Agent reading (in ADR-0076, not owner words): the ES256 exception of [ADR-0046](adr/0046-rsa-and-elliptic-curves-banned-outright.md) ends for good; the TLS exception is untouched; compatibility mode as D-012 defines it cannot exist without ES256. Whether a different compatibility path may return later is not settled and goes to the owner with the D-012 wording. The binding-doc edits this implies (D-003, D-008, D-012, `architecture.md`, plan E5.4, E5.5 and M2) are in the [second fix report](reviews/e0.6-threat-model/4-fix-report-2.md); `decisions.md` is not edited.
+
+### PLAN-2 — What authorization means in the first release
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (scope). From the plan review the owner asked for on 2026-12-09.
+- **Question:** the card asked twice; both questions are below.
+- **Blocks:** E0.9 (scope), the plan's M3 and M6 rows.
+- **Ask 1 (asked 2026-12-09T15:09:14.307Z), as the card asked it:**
+
+  > **What should "authorization" mean in the first release?** You name three things Zaru serves: authentication, authorization, and data create, read, update, delete. The plan covers sign-in and storage. It has no authorization feature before milestone M6, where "ZK attribute policies" sit: proving a fact about a user, such as a role, without revealing who they are.
+  >
+  > I read the plan goal, milestones and decisions for this, not every task row.
+
+  The card's options:
+
+  Option 1:
+
+  > **The app decides, keyed on the Zaru user ID**
+  >
+  > Zaru gives each user a stable ID per app. The developer keeps roles and permissions in their own backend against that ID. The SDK documents the pattern. No new cryptography.
+
+  Option 2:
+
+  > **Zero-knowledge authorization in the first release**
+  >
+  > A user proves a role or attribute without revealing which user they are. Pulls M6 work forward: a new circuit, issuer keys and more audit scope.
+
+  Option 3 (the card recommended it):
+
+  > **Both, staged**
+  >
+  > The first option ships in the first release. The protocol spec (E0.9) designs the zero-knowledge form so the API leaves room for it; it is built after the MVP.
+
+- **Answer 1 (card HAG-69, answered 2026-12-09T15:14:13.497Z),** word for word:
+
+  > Tell me what 'release' means in all of this context. I'm imagining that this entire roadmap implementation plan is 1 release, the MVP. After that, we make fine-tuned adjustments because this entire thing must be built for anything to work.
+
+- **Ask 2 (asked 2026-12-09T15:14:30.375Z), as the card asked it:**
+
+  > **Where should the MVP line sit, and where does authorization fall?** By "first release" I meant the MVP, which the plan puts at milestone M3. The plan has seven milestones:
+  >
+  > - **M0 to M3** build what must exist for anything to work: sign-in, the vault, pairing, recovery, the SDK, audits. M3 is the MVP.
+  > - **M4** is the public launch: independent relay and witnesses, second cloud, signed web bundles.
+  > - **M5 and M6** add to a working product: more SDKs, sharing, guardians, ORAM (a stronger way to hide data access), zero-knowledge attribute policies.
+  >
+  > So not all of it must be built for it to work; M5 and M6 are additions. Making all seven the MVP means outside developers test nothing until every addition is done.
+
+  The card's options:
+
+  Option 1 (the card recommended it):
+
+  > **MVP stays at M3; authorization staged**
+  >
+  > In the MVP the app decides permissions, keyed on the Zaru user ID. The protocol spec (E0.9) designs zero-knowledge authorization now so the API leaves room; it is built after M3.
+
+  Option 2:
+
+  > **MVP stays at M3; zero-knowledge authorization pulled into it**
+  >
+  > A user proves a role or attribute without revealing who they are, in the MVP. Adds a circuit, issuer keys and audit scope to M3.
+
+  Option 3:
+
+  > **The whole plan, M0 to M6, is the MVP**
+  >
+  > One release with everything. Nothing reaches outside developers until sharing, guardians, ORAM and the extra SDKs are done.
+
+- **Answer 2 (card HAG-69, answered 2026-12-09T15:16:26.040Z),** word for word:
+
+  > zero knowledge is important to be to get correct earlier
+
+  Both answers are free text and name no option. Recorded in [ADR-0077](adr/0077-zero-knowledge-authorization-early.md). Agent reading (in the ADR, not owner words): zero-knowledge authorization is designed in E0.9 and built inside the MVP (M3). The plan edit is in the [second fix report](reviews/e0.6-threat-model/4-fix-report-2.md).
