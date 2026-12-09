@@ -1,10 +1,12 @@
 # ADR-0032: Components and what each learns
 
-- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile.
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile.
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Components; What each component learns. Seeded by task E0.6.
 
-`architecture.md` outranks this record. If the two differ, `architecture.md` is right.
+`architecture.md` outranks this record. If the two differ, `architecture.md` is right, except where a later owner answer, recorded in an Accepted ADR, changes the section. There neither text simply wins: until `architecture.md` is edited, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10).
+
+- **Changed by [ADR-0076](0076-no-elliptic-curve-signatures-anywhere.md):** the identity service no longer issues an ES256 compatibility-mode token.
 
 ## Context
 
@@ -43,4 +45,4 @@ What each holds and learns:
 - `services/identity`, `services/vault`, `services/pir` and `core/` are protected paths (`CLAUDE.md`, Merge policy).
 - The emulator runs every MVP service locally (E9.2).
 - The anonymity red team is E13.4: cross-session linkability, split-view roots, size and timing correlation through OHTTP, revocation and enrollment leaks, and nullifier reuse. No doc says that this table defines what counts as a break for that suite.
-- [docs/threat-model.md](../threat-model.md) records three places where other docs imply a component learns more than its row says (findings F-02 and F-03) or where a boundary is not drawn (finding F-04). The owner answered F-02 and F-03 on 2026-12-09: D-012's wording stands ([ADR-0041](0041-strict-mode-wording-stands.md)), and the architecture stands against per-tenant metering ([ADR-0042](0042-architecture-stands-on-tenants-and-metering.md)).
+- [docs/threat-model.md](../threat-model.md) records three places where other docs imply a component learns more than its row says (findings F-02 and F-03) or where a boundary is not drawn (finding F-04). The owner answered F-02 and F-03 on 2026-12-09: D-012's wording stands ([ADR-0041](0041-strict-mode-wording-stands.md)), and the architecture stands against per-tenant metering ([ADR-0042](0042-architecture-stands-on-tenants-and-metering.md)). F-04: one account per app, on each device ([ADR-0047](0047-one-account-per-app-on-each-device.md)); whether the host app is trusted with its own account's keys is open, research first ([ADR-0073](0073-host-app-trust-research-first.md)).

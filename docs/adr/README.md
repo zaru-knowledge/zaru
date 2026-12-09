@@ -4,10 +4,10 @@ This log holds recorded owner answers and structural implementation choices (`CL
 
 ## How to read it
 
-- **Authority.** This log is last in the order of authority. `decisions.md`, the spec, `architecture.md`, the plan and `product.md` all outrank it. A seeded record restates its source and never changes it.
+- **Authority.** This log is last in the order of authority. `decisions.md`, the spec, `architecture.md`, the plan and `product.md` all outrank it. A seeded record restates its source and never changes it. One exception: where a record of an owner answer (Accepted when written) changes what an older binding doc says, the older text does not simply win. Until that doc is edited through the protected-path process, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10). Each restating record lists the answers that change it under "Changed by".
 - **Format.** One file per record, `NNNN-short-slug.md`, with Context, Decision and Consequences. Copy [template.md](template.md). The format is recorded in [ADR-0029](0029-adr-log-format.md).
-- **Next number:** 0069.
-- **Status.** *Proposed*, *Accepted* or *Superseded by NNNN*. Who sets a status is the owner's rule in [ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), as the owner's card stated it: a record of an owner answer is Accepted when written; a record of implementation mechanics when its pull request merges; a ★ record also needs consultant review. Records that restate `decisions.md` are Accepted, and records that restate `architecture.md` are Proposed until their pull request merges and the consultants have reviewed them: the owner's answer "Keep the split" to entry E0.6-32 ([ADR-0054](0054-status-of-restating-adrs.md)). The orchestrator relayed the first rule as "an owner answer or decision"; "or decision" is the orchestrator's wording, not the owner's (ADR-0039). "Superseded by NNNN" comes from the text of entry E0.6-18, not from the card, and is used as a format ([ADR-0029](0029-adr-log-format.md)).
+- **Next number:** 0078.
+- **Status.** *Proposed*, *Accepted* or *Superseded by NNNN*. Who sets a status is the owner's rule in [ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), as the owner's card stated it: a record of an owner answer is Accepted when written; a record of implementation mechanics when its pull request merges; a ★ record also needs consultant review. Records that restate `decisions.md` are Accepted, and records that restate `architecture.md` are Proposed until their pull request merges and the consultants have reviewed them: the owner's answer "Keep the split" to entry E0.6-32 ([ADR-0054](0054-status-of-restating-adrs.md)). The orchestrator relayed the first rule as "an owner answer or decision"; "or decision" is the orchestrator's wording, not the owner's (ADR-0039). "Superseded by NNNN" comes from the text of entry E0.6-18, not from the card, and is used as a format ([ADR-0029](0029-adr-log-format.md)). A record changed only in part by a later one keeps its status and names the later record in its status line. Because a record of an owner answer is Accepted as soon as it is written, a recording error would carry Accepted status: every review checks such records word for word against the owner's card.
 - **Before you write one.** If the docs don't settle a question, ask the owner first (D-028). An ADR records the owner's answer, or a structural choice of implementation mechanics. It is never a way to settle a question the docs leave open.
 
 ## Records seeded from decisions.md
@@ -53,7 +53,7 @@ Record `00NN` restates decision `D-0NN`, with the decision and its reason copied
 
 ## Records seeded from architecture.md
 
-These are Proposed. Each becomes Accepted when its pull request has merged and the consultants have reviewed it: the owner's answer "Keep the split" to entry E0.6-32 ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile.
+These are Proposed. Each becomes Accepted when its pull request has merged and the consultants have reviewed it: the owner's answer "Keep the split" to entry E0.6-32 ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile, except where an owner answer has changed a section: each record lists those answers under "Changed by", and there a task stops and asks the owner (stop condition 10) until `architecture.md` is edited. Whether such a record may become Accepted while it still describes what the owner overruled is not settled by ADR-0054; it is asked in owner-queue entry E0.6-38.
 
 Three sections of `architecture.md` have no record: Threat model, Open protocol problems and Residual risks.
 
@@ -105,6 +105,15 @@ Each records an answer the owner gave to an entry in [owner-queue.md](../owner-q
 | [0066](0066-colluding-witnesses-accepted-cross-check-to-e4-3.md) | Colluding witnesses are an accepted risk; E4.3 says whether the cross-check stays | Accepted | E0.6-28 | 2026-12-09 |
 | [0067](0067-backend-split-view-requirement-on-e0-9.md) | Protecting a strict-mode backend against a split view is a requirement on E0.9 | Accepted | E0.6-29 | 2026-12-09 |
 | [0068](0068-metering-rule-web-sealing-and-web-claim.md) | Metering rule, web sealing and the web claim after signed bundles: the recommended set | Accepted | E0.6-31 | 2026-12-09 |
+| [0069](0069-zcash-is-a-design-reference-not-a-rule.md) | Zcash is a design reference, not a rule | Accepted | E0.6-30 (2) | 2026-12-09 |
+| [0070](0070-e10-5-owns-the-sdk-build-check.md) | E10.5 owns the check that a developer's build verifies SDK files | Accepted | E0.6-33 | 2026-12-09 |
+| [0071](0071-delete-levels-chosen-by-the-developer.md) | Deletion: the developer chooses what delete means, and Zaru offers secure deletion at several levels | Accepted | E0.6-26 (a) | 2026-12-09 |
+| [0072](0072-hash-output-lengths-best-security-developer-choice.md) | Hash output lengths: the strongest security, with room for the developer to decide | Accepted | E0.6-26 (b) | 2026-12-09 |
+| [0073](0073-host-app-trust-research-first.md) | Whether the host app is trusted with its users' keys: research first | Accepted | E0.6-34 | 2026-12-09 |
+| [0074](0074-strict-mode-backend-key-research-first.md) | How a strict-mode client learns its backend's key: research first | Accepted | E0.6-35 | 2026-12-09 |
+| [0075](0075-strict-mode-traffic-research-first.md) | Whether strict-mode traffic may rest on the key exchange alone: research first | Accepted | E0.6-36 | 2026-12-09 |
+| [0076](0076-no-elliptic-curve-signatures-anywhere.md) | No elliptic-curve signatures anywhere in Zaru (changes ADR-0046 in part) | Accepted | PLAN-1 | 2026-12-09 |
+| [0077](0077-zero-knowledge-authorization-early.md) | Zero-knowledge authorization is to be got right early | Accepted | PLAN-2 | 2026-12-09 |
 
 ## ADRs the docs already call for
 

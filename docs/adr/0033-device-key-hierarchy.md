@@ -1,10 +1,12 @@
 # ADR-0033: Keys on the device
 
-- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile. The derivation of the device secret is still open (OP-1).
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile. The derivation of the device secret is still open (OP-1).
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Keys on the device. Seeded by task E0.6.
 
-`architecture.md` outranks this record. If the two differ, `architecture.md` is right.
+`architecture.md` outranks this record. If the two differ, `architecture.md` is right, except where a later owner answer, recorded in an Accepted ADR, changes the section. There neither text simply wins: until `architecture.md` is edited, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10).
+
+- **Changed by [ADR-0047](0047-one-account-per-app-on-each-device.md):** each app on a device has its own account and its own `k_id`, so "Rotating it changes every app's `sub`" no longer describes it.
 
 ## Context
 
@@ -27,4 +29,4 @@ The printed recovery kit encodes `k_id` and `k_data`. It can optionally be encry
 - `k_id` never rotates, so whoever extracts it keeps it. What that person can still do, and what rotating `k_data` costs, is open problem OP-3.
 - Because `s_d` is derived from the account keys, the kit can revoke every device (OP-1). How a new device's enrollment is authorized is open problem OP-2.
 - `sdk/**/keys` is a protected path (`CLAUDE.md`, Merge policy).
-- The docs do not say whether one account's keys serve several apps on a device, or what the host app may see of them ([docs/threat-model.md](../threat-model.md), finding F-04).
+- `architecture.md` did not say whether one account's keys serve several apps on a device, or what the host app may see of them ([docs/threat-model.md](../threat-model.md), finding F-04). The owner answered the first: one account per app, on each device ([ADR-0047](0047-one-account-per-app-on-each-device.md)). The second, whether the host app is trusted with its own account's keys, is open: the owner asked for research first ([ADR-0073](0073-host-app-trust-research-first.md), entry E0.6-34).

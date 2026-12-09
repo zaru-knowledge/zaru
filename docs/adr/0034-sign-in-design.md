@@ -1,10 +1,13 @@
 # ADR-0034: Sign-in: global membership tree, proof statement and the two flows
 
-- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile. Open problems OP-1, OP-2, OP-6 and OP-7 still apply.
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile. Open problems OP-1, OP-2, OP-6 and OP-7 still apply.
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Sign-in. Seeded by task E0.6.
 
-`architecture.md` outranks this record. If the two differ, `architecture.md` is right.
+`architecture.md` outranks this record. If the two differ, `architecture.md` is right, except where a later owner answer, recorded in an Accepted ADR, changes the section. There neither text simply wins: until `architecture.md` is edited, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10).
+
+- **Changed by [ADR-0048](0048-sdks-provide-the-strict-mode-channel.md):** in strict mode the proof is tied to a key exchange with the backend and the session runs over a channel the SDKs provide.
+- **Changed by [ADR-0076](0076-no-elliptic-curve-signatures-anywhere.md):** the compatibility flow issues an ES256 compact JWT, which may no longer exist.
 
 ## Context
 
@@ -35,4 +38,4 @@ The proof reveals only `R`, `P`, `N`, `app_id` and the challenge.
 - The circuit is E2.2 ★, revocation non-membership is E2.3 ★, the verifier is E2.5, the phone and web prover is E2.6. Enrollment is E5.1 ★, compat sign-in E5.2 ★, the strict protocol E5.3 ★, the OIDC provider E5.4.
 - Revoking a device without linking it to the account is open problem OP-1. A small early anonymity set is open problem OP-7. `architecture.md` lists three candidate directions for it and settles none as the answer: one global tree across tenants, publishing set-size metrics, and warning developers below a threshold. The global tree is already part of enrollment, above. The plan (Key risks) names it and published set-size metrics as the mitigation. The developer warning appears only as a candidate.
 - The formal model covers enrollment and both sign-in modes (E10.1).
-- [docs/threat-model.md](../threat-model.md) records four threats to this design that the docs do not answer: nothing in the statement ties `k_id` to the enrolled leaf (F-08), a repeated challenge makes nullifiers linkable (F-09), many logged roots can still split the anonymity set (F-10), and nothing bounds new enrollments (F-11). The owner answered F-08 and F-09 on 2026-12-09: the tie becomes a stated requirement on E0.9 ([ADR-0040](0040-proof-must-tie-identity-key-to-leaf.md)), and both answers on nullifiers are recorded word for word in [ADR-0045](0045-nullifier-linking-owner-answer.md). The owner answered F-10 and F-11 the same day ([ADR-0049](0049-root-publication-open-problem-for-e0-9.md), [ADR-0050](0050-one-account-per-device-goal-for-e0-9.md)).
+- [docs/threat-model.md](../threat-model.md) records four threats to this design that `architecture.md` does not answer: nothing in the statement ties `k_id` to the enrolled leaf (F-08), a repeated challenge makes nullifiers linkable (F-09), many logged roots can still split the anonymity set (F-10), and nothing bounds new enrollments (F-11). The owner answered F-08 and F-09 on 2026-12-09: the tie becomes a stated requirement on E0.9 ([ADR-0040](0040-proof-must-tie-identity-key-to-leaf.md)), and both answers on nullifiers are recorded word for word in [ADR-0045](0045-nullifier-linking-owner-answer.md). The owner answered F-10 and F-11 the same day ([ADR-0049](0049-root-publication-open-problem-for-e0-9.md), [ADR-0050](0050-one-account-per-device-goal-for-e0-9.md)).

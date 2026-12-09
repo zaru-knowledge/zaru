@@ -46,10 +46,10 @@ The card's second ask was a follow-up of its own; its options are not the entry'
 
 ## How it is applied (agent reading, not owner words)
 
-The second answer chose an option, so it settles the entry. The first answer, "User data should be encrypted everywhere", is read as the aim the chosen option serves. The option's own text says D-009 is then read as "never through a key exchange alone" and that the exact wording is brought to the owner; until the owner approves that wording, D-009 reads as before.
+The second answer chose an option, so it settles the entry. The first answer, "User data should be encrypted everywhere", is read as the aim the chosen option serves. The option's own text says D-009 is then read as "never through a key exchange alone" and that the exact wording is brought to the owner. The reading the owner chose applies now, so the chosen design does not break D-009; only the text of `decisions.md` waits for the owner to approve its wording. The reading is the option's, and the option is about pairing: it covers account keys handed to another device under the key exchange plus a 256-bit secret that travels only in the QR code. It is not a general licence: whether any other flow (the strict-mode channel, sharing mailboxes in E6.5) may put user data under a key exchange plus some other secret is not settled here ([ADR-0075](0075-strict-mode-traffic-research-first.md)).
 
 ## Consequences
 
 - **Requirement on E0.9 ★ and E3.3 ★.** Pairing protects the account keys with the key exchange and a secret carried only in the QR code, so that both must fall. The option says: "A 256-bit secret travels only in the QR code and is mixed in with SHAKE256."
 - The second ask named two things the spec must then guarantee: no path may ever skip the QR secret, and a QR code shown on a computer screen can leak through screen sharing. Which device shows the code is left to the protocol spec.
-- D-009 is then read as "never through a key exchange alone", per the option; the exact wording goes to the owner for approval (stop condition 3). `decisions.md` is not changed here.
+- For pairing, D-009 is read as "never through a key exchange alone", per the option, with the 256-bit QR-carried secret as the second protection. No other flow may cite this reading. The exact wording goes to the owner for approval (stop condition 3). `decisions.md` is not changed here.

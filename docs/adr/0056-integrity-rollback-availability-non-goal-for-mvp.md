@@ -30,4 +30,5 @@ It matches the entry's recommendation: option A for the MVP wording, and ask E0.
 
 - Zaru promises nothing, for the MVP, about records being withheld, rolled back or lost by a malicious server or relay. This is to be stated as a non-goal (the option: "Honest wording now").
 - **Question for E0.9 ★:** whether rollback detection is cheap enough to add.
+- Withholding can also hurt secrecy, not only availability: a server that withholds the record announcing a `k_data` rotation (E3.2), or revocation state, keeps honest devices writing under keys a thief holds. The answer speaks of records "withheld, rolled back or lost" and does not say whether the non-goal covers those secrecy effects. Until the owner answers owner-queue entry E0.6-37, no task may cite this non-goal for them; they are listed for E0.9 under OP-3.
 - `architecture.md` (Guarantees, Non-goals) does not yet carry it. It is a protected path; the proposed text is in the [second fix report](../reviews/e0.6-threat-model/4-fix-report-2.md).

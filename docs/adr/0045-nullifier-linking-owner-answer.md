@@ -34,11 +34,12 @@ Neither answer names a lettered option, of the entry or of the card.
 
 ## How it is applied (agent reading, not owner words)
 
-The second answer is read as a direction for E0.9: do what Zcash does, as the second ask described it (the verifier supplies nothing to the nullifier), with "the better encryption algorithm" read as the approved primitives of D-005 to D-009; if that cannot be done, E0.9 takes the most secure option. What counts as most secure "from all ends" is for E0.9 and the consultants to show. The construction itself is not fixed here. E0.9 is ★, so the merge policy's consultant sign-off applies.
+The second answer is read as a direction for E0.9: do what Zcash does, as the second ask described it (the verifier supplies nothing to the nullifier), with "the better encryption algorithm" read as the approved primitives of D-005 to D-009; if that cannot be done, E0.9 takes the most secure option. What counts as most secure "from all ends" is for E0.9 and the consultants to show. The second ask's phrase "the verifier supplies nothing" is not read literally: a nullifier that depends on the device alone would never change and would link every sign-in of that device, across apps too, which is the opposite of the aim in the Consequences below. The direction is bounded by that aim: `N` must not link sign-ins or apps beyond what `P` already does, with `app_id` and a value from the client as the safeguards the second ask relied on. If the Zcash structure cannot meet that, the owner's fallback applies. The construction itself is not fixed here. E0.9 is ★, so the merge policy's consultant sign-off applies.
 
 ## Consequences
 
 - **Direction for E0.9 ★.** The specification must give a nullifier construction that stops a verifier from making two sign-ins by one device produce the same nullifier, following the direction above. Replay protection must still hold (`architecture.md`, Sign-in).
 - D-004 to D-009 are binding and unchanged. Whatever is taken from Zcash must still meet them; the second ask said that only the structure can carry over, rebuilt on SHAKE256.
 - E2.2, E5.2, E5.3 and E8.5 now wait on E0.9 for the construction, not on the owner.
-- Still open: whether the Zcash reference is a standing rule for all of Zaru's zero-knowledge design (owner-queue entry E0.6-30, part 2). No `decisions.md` entry is proposed from these answers until that is answered.
+- Whether the Zcash reference is a standing rule was asked in owner-queue entry E0.6-30, part 2. The owner answered "A design reference, not a rule" ([ADR-0069](0069-zcash-is-a-design-reference-not-a-rule.md)). No `decisions.md` entry is proposed from these answers.
+- E0.9 is told that the condition may fail: if no construction meets the aim without linking, the result returns to the owner.

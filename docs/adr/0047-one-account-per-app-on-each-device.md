@@ -33,6 +33,7 @@ It matches option A of the entry, which the entry words as "One account per app 
 ## Consequences
 
 - Each app on a device has its own account: its own `k_id` and `k_data`, kept inside that app's sandbox. The option says: "A recovery kit and a pairing per app."
+- "Keys never leave that app sandbox" protects against other apps, not against the host app: the sandbox is the host app's own. Whether the host app is trusted with its users' keys is open; the owner asked for research first ([ADR-0073](0073-host-app-trust-research-first.md)). No task may cite the sandbox as protection against the host app.
 - E8.1 freezes the API on this basis. E7.1 (the kit) and E3.3 (pairing) work per app.
 - `architecture.md` (Keys on the device, "Rotating it changes every app's `sub`") describes one account across apps and must change, as the option says. It is a protected path and is not edited here; the proposed text is in the [second fix report](../reviews/e0.6-threat-model/4-fix-report-2.md), for the owner to approve.
 - The one-account-per-device goal of [ADR-0050](0050-one-account-per-device-goal-for-e0-9.md) applies per app, as the option says.

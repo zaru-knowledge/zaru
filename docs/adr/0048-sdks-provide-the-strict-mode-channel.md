@@ -32,5 +32,6 @@ It matches option B of the entry. The entry's further clause "the backend's key 
 
 - **Requirement on E0.9 ★.** The specification ties the sign-in proof to a key exchange with the app's backend, and the SDKs provide that channel. The construction, and how the backend's key reaches the client, are for E0.9 and the consultants; the binding primitives (D-005 to D-011) apply.
 - E8.1 (the shape of `proveFor`) and E12.3 (the server SDK) grow. The option says: "Larger API and server SDK, more high-risk work."
-- `product.md`'s rating of strict mode as "Full (D-004)" stands; the option says "The claim holds". No non-goal is added.
+- `product.md`'s rating of strict mode as "Full (D-004)" stands; the option says "The claim holds". No non-goal is added. The claim rests on the client having the backend's real key; how it gets it is open, research first ([ADR-0074](0074-strict-mode-backend-key-research-first.md)). Whether channel traffic may rest on the key exchange alone is open too ([ADR-0075](0075-strict-mode-traffic-research-first.md)).
+- **Asset (from the red team's S4).** The backend's channel key: whoever steals it can pose as the backend to clients, pick challenges (and so link users, threat-model F-09), feed a fake session, and read channel traffic.
 - The entry also listed E5.3 and E10.1 as blocked; they now wait on E0.9 for the mechanism, not on the owner.

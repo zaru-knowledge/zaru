@@ -1,10 +1,15 @@
 # ADR-0030: Guarantees, accepted limits and non-goals
 
-- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile.
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile.
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Guarantees. Seeded by task E0.6.
 
-`architecture.md` outranks this record. If the two differ, `architecture.md` is right.
+`architecture.md` outranks this record. If the two differ, `architecture.md` is right, except where a later owner answer, recorded in an Accepted ADR, changes the section. There neither text simply wins: until `architecture.md` is edited, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10).
+
+- **Changed by [ADR-0043](0043-client-code-delivery-non-goal.md):** client-code delivery by stores, registries and operating systems becomes a fourth non-goal, with a required check.
+- **Changed by [ADR-0044](0044-web-lower-assurance-stated.md):** on the web, until E12.11, D-002 holds only if the code server and TLS are honest.
+- **Changed by [ADR-0056](0056-integrity-rollback-availability-non-goal-for-mvp.md):** integrity, rollback and availability are a non-goal for the MVP.
+- **Changed by [ADR-0076](0076-no-elliptic-curve-signatures-anywhere.md):** no elliptic-curve signatures anywhere; the compat-mode ES256 token, and with it accepted limit (1) and the third non-goal as written, no longer have a basis.
 
 ## Context
 

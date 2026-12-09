@@ -63,7 +63,7 @@ The second answer ("limit it to one account per physical device") is read as rep
 ## Consequences
 
 - **Goal for E0.9 ★.** One account per physical device. The consultants look for a way to bind one account to one device that identifies nobody and rests on no number theory. If none exists, the question comes back to the owner (the chosen option says so).
-- Platform attestation (Apple App Attest, Android key attestation) is not adopted; the owner did not choose that option.
-- A rule inside the SDK alone is not adopted either.
+- Platform attestation (Apple App Attest, Android key attestation) and a rule inside the SDK alone were not chosen in this answer. That is not a permanent no: if no clean design exists the question returns to the owner, who may choose differently.
+- **Constraint on the goal (agent text, from the red team's S6).** With one account per app ([ADR-0047](0047-one-account-per-app-on-each-device.md)), any token that enforces uniqueness per device and app must neither carry `app_id` to Zaru (Zaru would then attribute an enrollment to a tenant, against [ADR-0042](0042-architecture-stands-on-tenants-and-metering.md)) nor be the same across apps (Zaru would then link one device's accounts across apps, against ADR-0047). If no design meets both, the goal returns to the owner.
 - Bulk creation of accounts by a script stays unbounded until E0.9 reports. If E0.9 finds no clean design, it returns to the owner with the goal.
 - The entry listed E0.9, E5.1 ★, E15.6 and E5.6 as blocked; they wait on E0.9.

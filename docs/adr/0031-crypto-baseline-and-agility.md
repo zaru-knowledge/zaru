@@ -1,10 +1,13 @@
 # ADR-0031: Cryptographic baseline and crypto agility
 
-- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), cautious reading). `architecture.md` binds meanwhile.
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile.
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Cryptographic baseline. Seeded by task E0.6.
 
-`architecture.md` outranks this record. If the two differ, `architecture.md` is right.
+`architecture.md` outranks this record. If the two differ, `architecture.md` is right, except where a later owner answer, recorded in an Accepted ADR, changes the section. There neither text simply wins: until `architecture.md` is edited, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10).
+
+- **Changed by [ADR-0046](0046-rsa-and-elliptic-curves-banned-outright.md):** RSA and elliptic curves are banned outright, not only "as a sole protection".
+- **Changed by [ADR-0076](0076-no-elliptic-curve-signatures-anywhere.md):** the ES256 signature on compatibility-mode tokens is no longer one of the classical pieces that remain; TLS is.
 
 ## Context
 
@@ -34,4 +37,4 @@ Beyond D-005 to D-009, the baseline is:
 - The libraries, versions and constant-time evidence are pinned in the E1.1 ADR. Primitives are wrapped, never hand-rolled (`CLAUDE.md`, Non-negotiables).
 - The PIR scheme is chosen by the E11.1 spike ADR.
 - Suites can be rotated through the signed policy list if lattice or code cryptanalysis advances (`architecture.md`, Residual risks).
-- The wording "as a sole protection" in the banned list reads differently from D-004, D-007 and `CLAUDE.md` ([docs/threat-model.md](../threat-model.md), finding F-01).
+- The wording "as a sole protection" in the banned list reads differently from D-004, D-007 and `CLAUDE.md` ([docs/threat-model.md](../threat-model.md), finding F-01). The owner answered: banned outright ([ADR-0046](0046-rsa-and-elliptic-curves-banned-outright.md)); the ES256 exception later ended ([ADR-0076](0076-no-elliptic-curve-signatures-anywhere.md)).
