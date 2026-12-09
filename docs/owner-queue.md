@@ -51,7 +51,7 @@ Each entry needs:
 ### H4-1 · May one firm both consult (H4) and audit (H5)?
 - **Date:** 2026-12-09
 - **Stop condition:** 1 (clarification).
-- **Question:** CLAUDE.md and D-023 require independent review, but don't say whether a retained consultant's firm may also run the external audit. Several firms (zkSecurity, Trail of Bits, Least Authority, Quarkslab, Symbolic Software) appear on both shortlists.
+- **Question:** CLAUDE.md and D-023 require independent review, but don't say whether a retained consultant's firm may also run the external audit. Seven firms appear on both the H4 and H5 shortlists: zkSecurity, Nethermind, Least Authority, Veridise, Trail of Bits, Quarkslab and Symbolic Software.
 - **Blocks:** final choice of firms in H4 and H5.
 - **Options:**
   - Strict separation. Pro: an independent audit of designs the consultant shaped. Con: shrinks an already small pool.
@@ -63,9 +63,11 @@ Each entry needs:
 - **Date:** 2026-12-09
 - **Stop condition:** 3 (binding decision D-007).
 - **Question:** BSI's notes dated 29 Sep 2026 say Classic McEliece "should currently no longer be used in new developments". Source: https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Crypto/Notes_Classic_McEliece.pdf?__blob=publicationFile&v=2. The same notes also say (exact quotes):
-  - [Wei26] (https://eprint.iacr.org/2026/1984) states key recovery at "between 2^99 and 2^102 operations" for the parameter sets TR-02102-1 recommends, below "the security level of at least 120 bits recommended in TR-02102"; "the most recent publications in particular have not yet completed a full peer-review process"; "So far, the results do not enable a practical attack".
+  - BSI reports that [Wei26] (https://eprint.iacr.org/2026/1984) stated key recovery at "between 2^99 and 2^102 operations" for the parameter sets TR-02102-1 recommends, below "the security level of at least 120 bits recommended in TR-02102"; "the most recent publications in particular have not yet completed a full peer-review process"; "So far, the results do not enable a practical attack".
   - Hybrid: McEliece combined "with a further key negotiated using a classical scheme" ... "At present, such a hybrid combination with Classic McEliece therefore still provides at least the security of the classical scheme."
   - "The recommendation on Classic McEliece will be revised in the next version of TR-02102-1 ... expected to be published in early 2027."
+
+  Not from BSI: The cited paper was revised after those notes: its eprint page shows "2026-09-11: received" and "2026-10-06: last of 5 revisions" (read 2026-12-09, version 0.5). Its current abstract says (exact; exponents written as 2^n): "First, we lower the cost of a run to 2^89 to 2^98 bit operations. If every operation is charged for the memory that it addresses, at square-root cost, a run costs 2^107 to 2^117. This is our best estimate, and it is below the cost of generic decoding with free memory. The Classic McEliece security guide charges every operation for the whole memory. Under that rule a run costs 2^117 to 2^128, against 2^159 to 2^316 for generic decoding." On key recovery: "One rests on a theorem that we prove and needs 100 to 1400 runs. The other builds on the key recovery of GIJS26 and needs a single run." And: "None of this is close to practical, and a run at full size cannot be tested." Source: https://eprint.iacr.org/2026/1984
 
   This queue's own reading, not BSI's: D-007 pairs McEliece with ML-KEM-1024, not with a classical scheme, so BSI's hybrid sentence does not cover D-007 directly. Should D-007 be reviewed?
 - **Blocks:** nothing yet. It affects E1.1, E1.2 and E3.3 (QR pairing is designed around McEliece key size) and the E0.9 spec.
