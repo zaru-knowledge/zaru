@@ -120,6 +120,8 @@ Each entry needs:
 - **Recommendation:** A (the card's recommended option). Each round has found a new class of file; only a default closes the class.
 - **Answer:** none yet (2026-12-09). Not implemented on branch `e0.1-monorepo`: when answered, it gets its own change.
 
+## Answered
+
 ### E0.1-13 · `CLAUDE.md`'s non-protected bullet now overlaps the protected list
 
 - **Date:** 2026-12-09
@@ -132,8 +134,8 @@ Each entry needs:
   - C. Answer it together with E0.1-12: if you flip to protected by default, both bullets are rewritten anyway. Pro: one edit. Con: the overlap stays until E0.1-12 is applied.
   - D. You make the edit yourself. Pro: your wording. Con: waits for you.
 - **Recommendation:** C if you choose E0.1-12's flip, otherwise A. The flip rewrites this bullet anyway; without it, A removes the overlap in one line.
-
-## Answered
+- **Answer (2026-12-09, owner's words):** "Add one sentence now". The chosen option as the card showed it: label "Add one sentence now", detail (in a code span, because it holds its own quotation marks) `"A protected path always gets the heavy review, whatever this line says." It goes into the next change on the branch.`
+- **Agent reading:** this is option B above, with the card's wording of the sentence, not the wording option B shows here. Done in `CLAUDE.md`: the sentence "A protected path always gets the heavy review, whatever this line says." is added at the end of the **Non-protected paths** bullet of the Merge policy; nothing else in that file changed. E0.1-12 is still open and may rewrite both bullets.
 
 ### E0.1-11 · Who owns the licence files and the planning records in CODEOWNERS?
 
