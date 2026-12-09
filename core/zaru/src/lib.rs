@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 //! Zaru core library.
 //!
 //! Scaffold only (task E0.1). It holds no code and no cryptography yet.
