@@ -609,7 +609,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   >
   > A 256-bit secret travels only in the QR code and is mixed in with SHAKE256. A recording is useless without the code. D-009 is read as 'never through a key exchange alone'; I bring you the exact wording.
 
-  The first answer asked for more work, and an investigation followed (`docs/research/pairing-k-data.md` on branch `research-pairing-kdata`, not on this branch). The second answer chose an option of the card's second ask; that ask's options are not this entry's options. The option says the exact wording for D-009 is brought to the owner; `decisions.md` has not been changed. How the answers are applied, as an agent reading and not owner words, is in the ADR.
+  The first answer asked for more work, and an investigation followed ([docs/research/pairing-k-data.md](research/pairing-k-data.md)). The second answer chose an option of the card's second ask; that ask's options are not this entry's options. The option says the exact wording for D-009 is brought to the owner; `decisions.md` has not been changed. How the answers are applied, as an agent reading and not owner words, is in the ADR.
 
 ### E0.6-17 — Should E0.9 take these ten smaller threats as named items?
 

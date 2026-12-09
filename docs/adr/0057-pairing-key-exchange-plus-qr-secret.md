@@ -6,7 +6,7 @@
 
 ## Context
 
-D-009 says a user's own data is encrypted "with symmetric keys only, never through a KEM". In pairing the existing device "sends `k_id` and `k_data` over the hybrid channel" (`architecture.md`, Pairing). The card was asked twice: the owner's first answer asked for more work, an investigation followed (`docs/research/pairing-k-data.md` on branch `research-pairing-kdata`, not on this branch), and the card then asked again.
+D-009 says a user's own data is encrypted "with symmetric keys only, never through a KEM". In pairing the existing device "sends `k_id` and `k_data` over the hybrid channel" (`architecture.md`, Pairing). The card was asked twice: the owner's first answer asked for more work, an investigation followed ([docs/research/pairing-k-data.md](../research/pairing-k-data.md), merged into `main` and brought into this branch), and the card then asked again.
 
 ## Decision
 
