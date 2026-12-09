@@ -1,0 +1,134 @@
+# Zaru protected paths (E0.1).
+#
+# A change to any path below needs, on top of CI, the regression app and one
+# independent review: the red-team check (E13) and a second independent
+# review. Tasks marked ★ in the plan also need 3 red-team agents and
+# consultant sign-off.
+#
+# Sources: CLAUDE.md "Merge policy", widened by owner answers E0.1-5 (all of
+# .github/), E0.1-8 (red-team review of E0.1, hive card HAG-16: build and
+# toolchain config, manifests and lock files, licence files, planning docs,
+# and sdk/**/keys widened to sdk/**/*key*), E0.1-9 (build config at any
+# depth, plus package-manager config files) and E0.1-10 (.yarnrc and
+# bunfig.toml). CLAUDE.md's "Merge policy" names this file as the full list.
+#
+# Format: one pattern per line, gitignore syntax, paths from the repo root.
+# Lines starting with # are comments. A pattern with a leading / is anchored
+# at the repo root; a pattern with no / matches a file or directory of that
+# name at any depth. A pattern matches a file or a directory of that name,
+# and everything in that directory. Directory patterns carry no trailing /:
+# with one, git matches directories only, so a symlink of that name (a file
+# entry) would escape the list (red team 2, B1).
+#
+# MATCHING RULE (owner answer E0.1-8): patterns match WITHOUT REGARD TO CASE.
+# gitignore syntax cannot say this, so the checker must apply it: compare
+# paths and patterns case-insensitively (for git's matcher, run it with
+# core.ignorecase=true). Cargo.lock, cargo.lock and CARGO.LOCK are all
+# protected; so are sdk/x/KeyStore.kt and /CLAUDE.MD. CI enforcement is E0.2.
+
+/core
+/circuits
+/services/identity
+/services/vault
+/services/pir
+/sdk/**/*key*
+/docs/spec
+/CLAUDE.md
+/docs/decisions.md
+
+# All of .github/ is protected (owner answer E0.1-5, 2026-12-09). It holds
+# this file, CODEOWNERS and the CI config.
+/.github
+
+# Build and toolchain config at any depth (owner answer E0.1-8, widened
+# from the repo root to any depth by owner answer E0.1-9).
+# .cargo/config.toml can swap the registry, linker or rustc wrapper;
+# rust-toolchain(.toml) picks the compiler; Cargo and rustup read both from
+# the build directory and every directory above it. .gitattributes can hide
+# a diff (-diff) or run a filter; .gitignore can hide a new file from review;
+# git applies both to every file below the directory that holds them.
+.cargo
+rust-toolchain*
+.gitattributes
+.gitignore
+
+# Package-manager config at any depth (owner answers E0.1-9 and E0.1-10):
+# each can point downloads at another registry. .yarnrc is Yarn 1's config
+# file, bunfig.toml is Bun's (E0.1-10).
+.npmrc
+.yarnrc.yml
+.yarnrc
+bunfig.toml
+gradle.properties
+
+# Manifests and lock files at any depth (owner answer E0.1-8): they choose
+# which third-party code is built and run.
+# Rust (Cargo)
+Cargo.toml
+Cargo.lock
+# Dart and Flutter (pub)
+pubspec.yaml
+pubspec.lock
+pubspec_overrides.yaml
+# Node (regression backend, server SDK, WASM binding): npm, yarn, pnpm, bun
+package.json
+package-lock.json
+npm-shrinkwrap.json
+yarn.lock
+pnpm-lock.yaml
+bun.lock
+bun.lockb
+# Flutter iOS builds: CocoaPods and Swift Package Manager
+Podfile
+Podfile.lock
+*.podspec
+Package.swift
+Package.resolved
+# Flutter Android builds: Gradle
+build.gradle
+build.gradle.kts
+settings.gradle
+settings.gradle.kts
+gradle.lockfile
+gradle-wrapper.properties
+*.versions.toml
+
+# Every licence file, at any depth (owner answer E0.1-8, D-022). LICENSE*
+# also covers LICENSE.md, LICENSE-APACHE and a REUSE LICENSES/ directory.
+LICENSE*
+
+# Planning and decision records (owner answer E0.1-8).
+/docs/implementation-plan.md
+/docs/owner-queue.md
+/docs/adr
+
+# "CI and release config" is protected too (CLAUDE.md). CI config under
+# .github/ is covered above; E0.2 adds any CI or release config path outside
+# .github/ when it picks the CI system.
+#
+# Notes for E0.2 (red-team review of E0.1, 2026-12-09):
+# - N1: match without regard to case (owner answer E0.1-8, see MATCHING RULE
+#   above). On a case-insensitive file system (macOS, Windows by default) a
+#   file committed as CARGO.TOML is read as Cargo.toml, so a case-sensitive
+#   check would let it through unreviewed. Test with mixed-case paths.
+# - N2: list changed paths with `git diff --name-only --no-renames`. With
+#   rename detection (-M, git's default) a file moved out of a protected path
+#   shows only its new, unprotected path, so the move escapes the check.
+# - N3: this file once said "gitignore / CODEOWNERS syntax". Those are two
+#   different matchers. E0.2 must name the one its check uses; the E0.1
+#   reviews tested with git's own matcher (git check-ignore --no-index).
+# - Symlinks (red team 2, B1): any added or changed symlink (mode 120000) is
+#   protected or rejected. Otherwise a protected file that is a symlink
+#   (Cargo.toml, LICENSE, rust-toolchain.toml) hands every later edit to its
+#   unprotected target.
+# - Non-ASCII paths are rejected (red team 2, N2): a look-alike such as
+#   LICЕNSE with a Cyrillic Е escapes every pattern.
+# - The commit check is skipped by --no-verify, rebase, cherry-pick,
+#   commit-tree and GitHub squash-merge, which writes the message from the
+#   PR title (red team 2, N4). CI must check the commits that land on main,
+#   or the squash title.
+# - The case rule is only a comment here, so a case-sensitive checker would
+#   miss every case variant (red team 2, N7). Test mixed-case paths.
+# - The SPDX header check must compare each header with the directory's
+#   licence (AGPL-3.0-only under services/, Apache-2.0 elsewhere), not only
+#   check that a header exists (red team 2, S4).
