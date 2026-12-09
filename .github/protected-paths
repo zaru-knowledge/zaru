@@ -142,7 +142,10 @@
 #     `..` normalised); or it resolves to no file of that tree and ends
 #     with / and the path (a URL, fail closed); or its last two parts equal
 #     the path's last two parts (research/x.md: a tool may resolve from
-#     another folder; fail closed). Folder and glob references
+#     another folder; fail closed); or, for a research note, its last
+#     part is the note's file name (names are unique in the one folder; a
+#     tool may search for it). The file counts as read both as written
+#     and with the escapes undone. Folder and glob references
 #     (docs/research/, docs/research/*.md) and chains through Markdown
 #     files that are not pointer files are not followed. A pointer file
 #     that holds a safe file's stem without such a reference is shown as a

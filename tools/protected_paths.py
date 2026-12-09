@@ -419,7 +419,8 @@ M10_EXEMPT = (LIST_PATH, "tools/protected_paths.py", "tools/test_protected_paths
 M10_TOKEN = re.compile(rb"[A-Za-z0-9._/-]+")
 # Escaped separators read as "/" before tokenising (automated security
 # review of fix 1): JSON/TOML/YAML "\/", "\u002f", "\x2f", URL "%2f",
-# and a backslash used as a Windows separator.
+# and a backslash used as a Windows separator. The file is read both as
+# written and unescaped, and either reading counts (fail closed).
 M10_SEPARATORS = re.compile(rb"\\u002f|\\x2f|%2f|\\/|\\+", re.IGNORECASE)
 
 
@@ -440,7 +441,7 @@ def is_pointer_file(path: bytes, mode: str) -> bool:
     return bool(m8_reason(folded)) or not folded.endswith(".md") or mode != MODE_REGULAR
 
 
-def _token_names(token: str, ref_dir: list[str], target: str, existing: set[str]) -> bool:
+def _token_names(token: str, ref_dir: list[str], target: str, existing: set[str], bare: bool = False) -> bool:
     """M10: does one path-like run of characters name `target` (folded)?
 
     It does if, as written or with `.md` added, it resolves to the target
@@ -448,6 +449,9 @@ def _token_names(token: str, ref_dir: list[str], target: str, existing: set[str]
     to no file of the tree (a URL, a path from another root) names the
     target also when it ends with "/" and the target (fail closed), and
     any run whose last two parts are the target's last two parts does.
+    With `bare` (research notes, whose names are unique in their one
+    folder), a run whose last part is the target's file name does too: a
+    tool may find it on a search path (fail closed).
     """
     t = token.rstrip(".")
     if not t:
@@ -472,6 +476,8 @@ def _token_names(token: str, ref_dir: list[str], target: str, existing: set[str]
         tparts = target.split("/")
         vparts = [x for x in v.split("/") if x not in ("", ".")]
         if len(tparts) >= 2 and len(vparts) >= 2 and vparts[-2:] == tparts[-2:]:
+            return True
+        if bare and vparts and vparts[-1] == tparts[-1]:
             return True
     return False
 
@@ -513,14 +519,16 @@ def pointer_scan(git: Git, trees: list[str], safe: list[str]) -> tuple[dict[str,
                 continue
             ref_text = show(ref)
             ref_dir = ref.decode("latin-1").lower().split("/")[:-1]
-            data = _unescape(git.blob(oid))
+            raw = git.blob(oid)
+            data = raw + b"\n" + _unescape(raw)  # both readings: a "\n" after a path is no separator
             low = data.lower()
-            tokens = [m.group(0).decode("ascii").lower() for m in M10_TOKEN.finditer(data)]
+            tokens = {m.group(0).decode("ascii").lower() for m in M10_TOKEN.finditer(data)}
             for p in safe:
                 target = p.lower()
                 if stems[p].encode() not in low:
                     continue
-                if any(_token_names(t, ref_dir, target, existing) for t in tokens):
+                bare = bool(M9_REGEX.fullmatch(target))
+                if any(_token_names(t, ref_dir, target, existing, bare) for t in tokens):
                     lst = named.setdefault(p, [])
                     if ref_text not in lst:
                         lst.append(ref_text)

@@ -453,7 +453,8 @@ class Pointers(Case):
 
     def test_escaped_separators_protect(self):  # automated security review of fix 1
         for text in (b'{"read": "docs\\/research\\/host-app-trust.md"}', b"docs%2Fresearch%2Fhost-app-trust.md",
-                     b"docs\\research\\host-app-trust.md", b'"docs\\u002fresearch\\u002fhost-app-trust.md"'):
+                     b"docs\\research\\host-app-trust.md", b'"docs\\u002fresearch\\u002fhost-app-trust.md"',
+                     b'"docs/research/host-app-trust.md\\n"', b"printf 'docs/research/host-app-trust\\n'"):
             with self.subTest(text=text):
                 r = self.edit_note({b"tools/x.json": (R, text + b"\n")})
                 self.assertProtected(r, NOTE, "M10")
@@ -481,8 +482,16 @@ class Pointers(Case):
         r = self.change({b".cursorrules": (R, b"docs/research/host-app-trust.md\n"), NOTE: (R, b"e\n")})
         self.assertProtected(r, NOTE, "M10")
 
-    def test_loose_mention_warns(self):
+    def test_bare_note_name_protects(self):  # a tool may search a path for it
         r = self.edit_note({b"tools/x.toml": (R, b"include = 'host-app-trust.md'\n")})
+        self.assertProtected(r, NOTE, "M10")
+
+    def test_tab_escape_before_path_protects(self):
+        r = self.edit_note({b"tools/x.toml": (R, b'x = "\\tdocs/research/host-app-trust.md"\n')})
+        self.assertProtected(r, NOTE, "M10")
+
+    def test_loose_mention_warns(self):
+        r = self.edit_note({b"tools/x.toml": (R, b"topic = 'host-app-trust'\n")})
         self.assertEqual(r["grade"], "light")
         self.assertTrue(any("tools/x.toml" in w for w in r["warnings"]), r["warnings"])
 
