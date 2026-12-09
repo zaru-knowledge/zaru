@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Review gate (E0.2): grades every pull request "light" or "protected" by
+# .github/protected-paths (rules M1 to M9), labels it, and writes which review
+# gates apply into the run summary. Reports only: on the free plan GitHub
+# enforces nothing; agents hold the merge policy (owner answer HAG-17,
+# CLAUDE.md "Merge policy").
+#
+# Trust: this runs on pull_request_target, so the workflow file, the checker
+# (tools/protected_paths.py) and the safe list all come from the BASE branch;
+# a pull request cannot grade itself by editing any of them. The pull
+# request's commits are fetched as git data only and never run: no build, no
+# script, no hook from the pull request executes here. The token can write
+# labels and nothing else that matters.
+#
+# A pull request opened before this file is on main gets no run from here;
+# policy.yml prints an informational self-grade instead.
+#
+# Fail closed: no checker on the base, a checker error, or an unreadable or
+# unparsable safe list labels the pull request "protected" and fails the run.
+#
+# Every action is pinned by full commit hash; the tag is a comment.
+
+name: review-gate
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  grade:
+    name: review gate (light or protected)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write # labels live on the issue side of a pull request
+    env:
+      EVENT: ${{ github.event_name }}
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: check out the base branch (trusted code)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.before }}
+          path: trusted
+          persist-credentials: false
+
+      - name: fetch the change as git data (never run)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.event.after }}
+          path: change
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: .github/protected-paths
+          sparse-checkout-cone-mode: false
+
+      - name: grade
+        id: grade
+        run: |
+          set -u
+          checker=trusted/tools/protected_paths.py
+          if [ ! -f "$checker" ]; then
+            echo "grade=protected" >> "$GITHUB_OUTPUT"
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+            echo "## Protected-path check: **protected** (no checker on the base branch; fail closed)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 "$checker" --repo change --base "$BASE" --head "$HEAD" \
+            --json "$RUNNER_TEMP/grade.json" --summary "$GITHUB_STEP_SUMMARY"
+          rc=$?
+          if [ "$rc" -eq 0 ]; then
+            grade=$(python3 -c 'import json,sys; g=json.load(open(sys.argv[1]))["grade"]; assert g in ("light","protected"); print(g)' "$RUNNER_TEMP/grade.json") || grade=protected
+            echo "grade=$grade" >> "$GITHUB_OUTPUT"
+            echo "failed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "grade=protected" >> "$GITHUB_OUTPUT"
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+            echo "## Protected-path check: **protected** (checker error; fail closed)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: label the pull request
+        if: github.event_name == 'pull_request_target'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          GRADE: ${{ steps.grade.outputs.grade }}
+        run: |
+          set -eu
+          case "$GRADE" in light) other=protected ;; *) GRADE=protected; other=light ;; esac
+          gh label create light --repo "$REPO" --color 0e8a16 \
+            --description "Light review: every path is on the safe list (.github/protected-paths)" 2>/dev/null || true
+          gh label create protected --repo "$REPO" --color b60205 \
+            --description "Heavy review: red-team check and second review (.github/protected-paths)" 2>/dev/null || true
+          gh pr edit "$PR" --repo "$REPO" --add-label "$GRADE"
+          gh pr edit "$PR" --repo "$REPO" --remove-label "$other" 2>/dev/null || true
+          echo "labelled $GRADE"
+
+      - name: fail on a checker error
+        if: steps.grade.outputs.failed == 'true'
+        run: |
+          echo "::error::the protected-path check could not grade this change; it is treated as protected"
+          exit 1

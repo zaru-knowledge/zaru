@@ -14,7 +14,7 @@ Each entry needs:
 
 ## Open
 
-Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38, E0.6-39 and PLAN-3 to PLAN-8 are open. E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
+Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38, E0.6-39 and PLAN-3 to PLAN-8 are open. E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`. E0.2-1 and E0.2-2 come from task E0.2 (CI, branch `e0.2-ci`) and are open.
 
 **Most urgent:** E0.6-26 blocks E0.1 and E0.2 (the protected-path list and the required checks) as well as E0.9.
 
@@ -330,6 +330,31 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 - **Rows touched (agent list):** none reworded. Bears on [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) and proposed D-036 (fix report 2).
 - **Blocks:** the floor E0.9 sets for every developer-selectable option; E1.5 (algorithm registry), E9.4 (console choices) and the research candidates `BackendTrust` and `KeyCustody`.
 - **Recommendation:** option 1. One floor everywhere; the strict-channel research recommends the same (no trust on first use).
+- **Answer:** _open_
+
+### E0.2-1 — CI tools, versions and dependency policy: approve the choices made for E0.2?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (choosing tools and adding dependencies, CLAUDE.md "Always ask"). From task E0.2 (CI), branch `e0.2-ci`; details in [reviews/e0.2-ci/1-change.md](reviews/e0.2-ci/1-change.md).
+- **Question:** CI needs tools the docs do not name. The branch uses, all free and run on Linux except the manual iOS build: GitHub's own actions `actions/checkout`, `actions/cache` and `actions/upload-artifact` (no third-party actions), each pinned by full commit hash; Rust `1.95.0`; `cargo-deny` `0.22.3` for advisories, licences, duplicate crates and sources (it reads the same RustSec database as `cargo-audit`, so `cargo-audit` is not added); `cargo-cyclonedx` `0.5.10` for the SBOM (CycloneDX 1.6 JSON); Flutter `3.50.0` from its git repo, commit checked; Python 3 standard library for the checkers. It also sets three policies: (1) `core/deny.toml` allows only the `Apache-2.0` licence in dependencies and bans duplicate versions, git and non-crates.io sources, so the first dependency fails CI until you choose which licences to allow; (2) Flutter packages must commit `pubspec.lock` (`flutter pub get --enforce-lockfile`) and pass `dart format`; (3) "source file" for the SPDX header rule means a file with a code extension (`.rs`, `.dart`, `.sh`, `.py`, `.kt`, `.swift` and others listed in `tools/spdx_headers.py`) or one starting with `#!`. Approve these, or say what to change?
+- **Blocks:** merging E0.2. Work on the branch can continue.
+- **Options:**
+  - Approve as on the branch. Pro: CI runs now with the fewest tools. Con: the licence list must be widened (another question) before the first dependency (E1.1).
+  - Approve, and also run `cargo-audit`. Pro: a second advisory tool. Con: one more tool to pin and install, same database, more minutes.
+  - Change named items. Pro: your choice. Con: another pass on the branch.
+- **Recommendation:** approve as on the branch, and settle the licence allow-list together with E1.1's library choice, when the first dependency is known.
+- **Answer:** _open_
+
+### E0.2-2 — Should a research note named by an agent instruction file or a tool config become protected?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off in the merge policy). From the residual in [reviews/e0.1-protect-by-default/6-check.md](reviews/e0.1-protect-by-default/6-check.md), check 2.
+- **Question:** Rules M1 to M9 in `.github/protected-paths` make a research note with a lowercase hyphenated name (`docs/research/host-app-trust.md`) light review. If a protected file later points a tool at that note (a nested `CLAUDE.md` with `@docs/research/host-app-trust.md`, or a tool config naming it), edits to the note still get the light review, yet the tool reads them as instructions. The E0.2 checker now reports this as a warning in the run summary, without changing the grade, because M1 to M9 do not make it a rule. Should it become a rule (M10: a research note named by an agent instruction file or by any non-Markdown file is protected)?
+- **Blocks:** nothing now; no file in the repo points at a research note today.
+- **Options:**
+  - Add rule M10. Pro: closes the gap by rule, not by reviewers noticing a warning. Con: one more rule; a change to `.github/protected-paths` (protected, heavy review).
+  - Keep the warning only. Pro: no rule change. Con: relies on the reviewer reading the warning.
+- **Recommendation:** add rule M10. Adding the pointer is already a heavy-review change, so M10 adds little work and makes the protection automatic.
 - **Answer:** _open_
 
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names

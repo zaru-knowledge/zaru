@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# cargo-deny policy for the core workspace (E0.2). CI runs
+# `cargo deny --locked check` on every Rust change and weekly.
+#
+# Strict on purpose: the core has no dependencies yet. Adding a dependency
+# needs the owner (CLAUDE.md "Always ask"); whoever adds the first one also
+# asks the owner which licences to allow (owner question E0.2-1 in
+# docs/owner-queue.md). Until then only the project's own licence passes,
+# so any new dependency fails this check (fail closed).
+
+[graph]
+all-features = true
+
+[advisories]
+# RustSec advisory database. Vulnerable, unsound and unmaintained crates
+# fail by default; yanked versions fail too.
+yanked = "deny"
+ignore = []
+
+[licenses]
+allow = ["Apache-2.0"]
+confidence-threshold = 0.93
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

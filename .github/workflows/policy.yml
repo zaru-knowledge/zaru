@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Policy checks (E0.2), Linux, on every pull request and every push to main:
+#
+# - Commit messages: every commit that would land on main, plus the pull
+#   request title (GitHub squash-merge writes the commit message from it),
+#   through tools/git-hooks/commit-msg as it is on the BASE branch, so a
+#   change cannot loosen the check it is graded by (red team 2, N4).
+# - SPDX headers: tools/spdx_headers.py (red team 2, S4).
+# - Tests of the tools: the protected-path checker, the SPDX check and the
+#   commit-msg hook.
+# - Protected-path grade, informational: the change's own checker grading
+#   the change. The grade that counts comes from review-gate.yml, which runs
+#   the base branch's checker; this step exists so a change to the checker
+#   (or the first one, before review-gate.yml is on main) shows a grade.
+#
+# Untrusted text (titles, commit messages, paths) reaches the shell only
+# through environment variables or files, never through ${{ }} in a script.
+# Every action is pinned by full commit hash; the tag is a comment.
+
+name: policy
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: policy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: policy (commits, SPDX, tool tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: commit messages and pull request title
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -eu
+          if [ "$EVENT" = pull_request ]; then
+            base=$PR_BASE; head=$PR_HEAD
+          else
+            base=$PUSH_BEFORE; head=$PUSH_AFTER
+          fi
+          hook="$RUNNER_TEMP/commit-msg"
+          zero=$(printf '%0*d' "${#head}" 0)
+          if [ "$base" = "$zero" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "::error::base commit $base not available; cannot choose the trusted hook (fail closed)"
+            exit 1
+          fi
+          git show "$base:tools/git-hooks/commit-msg" > "$hook" || {
+            echo "::error::tools/git-hooks/commit-msg missing on the base (fail closed)"; exit 1; }
+          fail=0
+          msg="$RUNNER_TEMP/msg"
+          for c in $(git rev-list "$(git merge-base "$base" "$head")..$head"); do
+            git log -1 --format=%B "$c" > "$msg"
+            if sh "$hook" "$msg"; then echo "ok   $c"; else echo "FAIL $c"; fail=1; fi
+          done
+          if [ "$EVENT" = pull_request ]; then
+            printf '%s\n' "$PR_TITLE" > "$msg"
+            if sh "$hook" "$msg"; then echo "ok   pull request title"; else
+              echo "FAIL pull request title (squash-merge uses it as the commit message)"; fail=1; fi
+          fi
+          exit "$fail"
+
+      - name: SPDX headers
+        run: python3 tools/spdx_headers.py
+
+      - name: tests of the tools
+        run: |
+          set -eu
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+          sh tools/test-commit-msg.sh
+          python3 tools/test_spdx_headers.py
+          python3 tools/test_protected_paths.py
+
+      - name: protected-path grade (informational, self-graded)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "Informational only: this is the change's own checker. The grade that"
+          echo "counts is the 'review-gate' run, which uses the base branch's checker."
+          python3 tools/protected_paths.py --base "$PR_BASE" --head "$PR_HEAD" \
+            --summary "$GITHUB_STEP_SUMMARY"

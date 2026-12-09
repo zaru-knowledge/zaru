@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Tests for tools/protected_paths.py (E0.2).
+
+Run: python3 tools/test_protected_paths.py
+
+Each test builds a throwaway git repo with plumbing (no checkout), so names
+a file system cannot hold (newlines, case variants, non-ASCII), symlinks,
+executables and submodules are all exact. The safe list under test is the
+real .github/protected-paths of this checkout. The cases are the ones the
+file's "Notes for E0.2" list, plus the residual from
+docs/reviews/e0.1-protect-by-default/6-check.md.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+import protected_paths as pp  # noqa: E402
+
+with open(os.path.join(ROOT, ".github", "protected-paths"), "rb") as _f:
+    REAL_LIST = _f.read()
+
+R = "100644"
+X = "100755"
+L = "120000"
+S = "160000"
+
+NOTE = b"docs/research/host-app-trust.md"
+
+
+class Repo:
+    def __init__(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = self.tmp.name
+        self.git("init", "-q", "-b", "main")
+        self.env = dict(
+            os.environ,
+            GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
+            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid",
+        )
+
+    def git(self, *args, input=None, env=None):
+        p = subprocess.run(["git", "-C", self.dir, *args], input=input,
+                           capture_output=True, env=env)
+        if p.returncode:
+            raise RuntimeError(p.stderr.decode())
+        return p.stdout
+
+    def blob(self, data: bytes) -> str:
+        return self.git("hash-object", "-w", "--stdin", input=data).decode().strip()
+
+    def commit(self, entries: dict, parents=(), msg="test: x") -> str:
+        """entries: path (bytes) -> (mode, content bytes). For a submodule
+        the content is ignored and a made-up object id is used."""
+        index = os.path.join(self.dir, ".git", "test-index")
+        if os.path.exists(index):
+            os.remove(index)
+        env = dict(self.env, GIT_INDEX_FILE=index)
+        lines = b""
+        for path, (mode, content) in entries.items():
+            oid = self.blob(b"submodule" + path) if mode == S else self.blob(content)
+            lines += mode.encode() + b" " + oid.encode() + b"\t" + path + b"\0"
+        self.git("update-index", "-z", "--index-info", input=lines, env=env)
+        tree = self.git("write-tree", env=env).decode().strip()
+        args = ["commit-tree", tree, "-m", msg]
+        for p in parents:
+            args += ["-p", p]
+        return self.git(*args, env=env).decode().strip()
+
+    def close(self):
+        self.tmp.cleanup()
+
+
+def base_entries(list_bytes=REAL_LIST):
+    return {
+        b".github/protected-paths": (R, list_bytes),
+        b"README.md": (R, b"# readme\n"),
+        b"core/README.md": (R, b"# core\n"),
+        b"core/zaru/src/lib.rs": (R, b"// SPDX-License-Identifier: Apache-2.0\n"),
+        NOTE: (R, b"note\n"),
+        b"docs/research/pq-signatures.md": (R, b"note\n"),
+        b"docs/decisions.md": (R, b"decisions\n"),
+    }
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.repo = Repo()
+
+    def tearDown(self):
+        self.repo.close()
+
+    def grade(self, head_entries, base=None, list_rev=None):
+        base_e = base if base is not None else base_entries()
+        b = self.repo.commit(base_e)
+        h = self.repo.commit(head_entries, parents=[b])
+        self.base = b
+        return pp.check(self.repo.dir, b, h, list_rev)
+
+    def change(self, add=None, drop=(), base=None):
+        e = dict(base if base is not None else base_entries())
+        for p in drop:
+            e.pop(p)
+        e.update(add or {})
+        return self.grade(e, base=base)
+
+    def path(self, result, path: bytes):
+        shown = pp.show(path)
+        for p in result["paths"]:
+            if p["path"] == shown:
+                return p
+        self.fail(f"{shown!r} not among {[p['path'] for p in result['paths']]}")
+
+    def assertProtected(self, result, path: bytes, rule: str | None = None):
+        p = self.path(result, path)
+        self.assertFalse(p["safe"], p)
+        self.assertEqual(result["grade"], "protected")
+        if rule:
+            self.assertTrue(any(r.startswith(rule) for r in p["reasons"]), p)
+
+    def assertSafe(self, result, path: bytes):
+        p = self.path(result, path)
+        self.assertTrue(p["safe"], p)
+
+
+class SafeList(Case):
+    def test_readme_edit_is_light(self):
+        r = self.change({b"README.md": (R, b"changed\n")})
+        self.assertEqual(r["grade"], "light")
+        self.assertIn("one independent agent review", r["review_gates"])
+        self.assertNotIn("red-team check (E13)", r["review_gates"])
+
+    def test_protected_gates(self):
+        r = self.change({b"core/zaru/src/lib.rs": (R, b"x\n")})
+        self.assertEqual(r["grade"], "protected")
+        self.assertIn("red-team check (E13)", r["review_gates"])
+        self.assertIn("second independent review", r["review_gates"])
+
+    def test_safe_research_notes(self):
+        r = self.change({b"docs/research/pq-signatures.md": (R, b"y\n"), NOTE: (R, b"y\n")})
+        self.assertEqual(r["grade"], "light")
+
+    def test_mixed_case_safe(self):
+        for p in (b"ReadMe.MD", b"CORE/README.MD", b"Docs/Research/pq-signatures.md",
+                  b"SDK/Flutter/readme.md"):
+            with self.subTest(p=p):
+                self.repo.close()
+                self.repo = Repo()
+                r = self.change({p: (R, b"x\n")})
+                self.assertSafe(r, p)
+
+    def test_mixed_case_protected(self):
+        for p in (b"Docs/Decisions.md", b"CARGO.LOCK", b"Core/Zaru/Src/Lib.rs", b"License"):
+            with self.subTest(p=p):
+                self.repo.close()
+                self.repo = Repo()
+                r = self.change({p: (R, b"x\n")})
+                self.assertProtected(r, p, "not on the safe list")
+
+    def test_directory_named_readme(self):
+        r = self.change({b"README.md/Cargo.toml": (R, b"[package]\n")}, drop=[b"README.md"])
+        self.assertProtected(r, b"README.md/Cargo.toml", "not on the safe list")
+
+    def test_one_level_only(self):
+        r = self.change({b"docs/research/sub/a-b.md": (R, b"x\n")})
+        self.assertProtected(r, b"docs/research/sub/a-b.md", "not on the safe list")
+
+    def test_regression_app_code_protected(self):
+        for p in (b"apps/regression/lib/main.dart", b"apps/regression/test/a_test.dart"):
+            with self.subTest(p=p):
+                self.repo.close()
+                self.repo = Repo()
+                r = self.change({p: (R, b"x\n")})
+                self.assertProtected(r, p, "not on the safe list")
+
+    def test_one_protected_path_protects_all(self):
+        r = self.change({b"README.md": (R, b"z\n"), b"docs/decisions.md": (R, b"z\n")})
+        self.assertSafe(r, b"README.md")
+        self.assertEqual(r["grade"], "protected")
+
+    def test_list_read_from_base_not_change(self):
+        new_list = REAL_LIST + b"\n/core/zaru/src/lib.rs\n"
+        r = self.change({b".github/protected-paths": (R, new_list),
+                         b"core/zaru/src/lib.rs": (R, b"x\n")})
+        self.assertProtected(r, b"core/zaru/src/lib.rs", "not on the safe list")
+        self.assertProtected(r, b".github/protected-paths", "M8(b)")
+
+    def test_empty_change_is_protected(self):
+        r = self.grade(base_entries())
+        self.assertEqual(r["grade"], "protected")
+
+    def test_empty_list_protects_everything(self):
+        empty = b"# nothing here\n\n"
+        r = self.change({b"README.md": (R, b"x\n")},
+                        base={**base_entries(), b".github/protected-paths": (R, empty)})
+        self.assertProtected(r, b"README.md", "not on the safe list")
+
+    def test_missing_list_fails(self):
+        base = base_entries()
+        base.pop(b".github/protected-paths")
+        with self.assertRaises(pp.CheckError):
+            self.change({b"README.md": (R, b"x\n")}, base=base)
+
+    def test_unparsable_list_fails(self):
+        for bad in (b"docs/x.md\n", b"/docs/\n", b"!/README.md\n", b"/docs/?.md\n",
+                    b"/docs/**x.md\n", b"/docs/[ab].md\n", b"/caf\xc3\xa9.md\n", b"/a//b.md\n"):
+            with self.subTest(bad=bad):
+                self.repo.close()
+                self.repo = Repo()
+                base = {**base_entries(), b".github/protected-paths": (R, bad)}
+                with self.assertRaises(pp.CheckError):
+                    self.change({b"README.md": (R, b"x\n")}, base=base)
+
+    def test_cli_error_exit_2(self):
+        self.assertEqual(pp.main(["--repo", self.repo.dir, "--base", "nope", "--head", "nope"]), 2)
+
+    def test_cli_ok_exit_0(self):
+        b = self.repo.commit(base_entries())
+        h = self.repo.commit({**base_entries(), b"README.md": (R, b"q\n")}, parents=[b])
+        self.assertEqual(pp.main(["--repo", self.repo.dir, "--base", b, "--head", h]), 0)
+
+
+class Modes(Case):
+    def test_symlink_at_safe_path(self):
+        r = self.change({b"README.md": (L, b"core/zaru/src/lib.rs")})
+        self.assertProtected(r, b"README.md", "M4")
+
+    def test_executable_md(self):
+        r = self.change({b"docs/research/a-b.md": (X, b"#!/bin/sh\n")})
+        self.assertProtected(r, b"docs/research/a-b.md", "M4")
+
+    def test_mode_change_only(self):
+        r = self.change({NOTE: (X, b"note\n")})
+        self.assertProtected(r, NOTE, "M4")
+
+    def test_submodule(self):
+        r = self.change({b"docs/research/sub-mod.md": (S, b"")})
+        self.assertProtected(r, b"docs/research/sub-mod.md", "M4")
+
+
+class Symlinks(Case):
+    def with_links(self, links: dict, edit=NOTE):
+        base = base_entries()
+        base.update({k: (L, v) for k, v in links.items()})
+        head = dict(base)
+        head[edit] = (R, b"edited\n")
+        return self.grade(head, base=base)
+
+    def test_protected_symlink_with_safe_target(self):
+        r = self.with_links({b"core/link.md": b"../docs/research/host-app-trust.md"})
+        self.assertProtected(r, NOTE, "M5")
+
+    def test_target_with_dotdot(self):
+        base = base_entries()
+        base[b"docs/x/keep.md"] = (R, b"k\n")
+        base[b"docs/x/link"] = (L, b"../research/./host-app-trust.md")
+        head = dict(base)
+        head[NOTE] = (R, b"edited\n")
+        r = self.grade(head, base=base)
+        self.assertProtected(r, NOTE, "M5")
+
+    def test_chain(self):
+        r = self.with_links({b"core/a": b"b", b"core/b": b"../docs/research/host-app-trust.md"})
+        self.assertProtected(r, NOTE, "M5")
+
+    def test_link_to_folder_above(self):
+        r = self.with_links({b"core/d": b"../docs/research"})
+        self.assertProtected(r, NOTE, "M5")
+
+    def test_chain_through_symlinked_folder(self):
+        r = self.with_links({b"core/d": b"../docs", b"core/e": b"d/research/host-app-trust.md"})
+        self.assertProtected(r, NOTE, "M5")
+
+    def test_case_variant_target(self):
+        r = self.with_links({b"core/link": b"../DOCS/Research/HOST-APP-TRUST.md"})
+        self.assertProtected(r, NOTE, "M5")
+
+    def test_absolute_target_protects_whole_change(self):
+        r = self.with_links({b"core/abs": b"/etc/passwd"}, edit=b"README.md")
+        self.assertProtected(r, b"README.md", "M5")
+        self.assertTrue(r["poison"])
+
+    def test_looping_target_protects_whole_change(self):
+        r = self.with_links({b"core/l1": b"l2", b"core/l2": b"l1"}, edit=b"README.md")
+        self.assertProtected(r, b"README.md", "M5")
+        self.assertTrue(any("loops" in p for p in r["poison"]))
+
+    def test_leaving_repo_protects_whole_change(self):
+        r = self.with_links({b"core/out": b"../../x"}, edit=b"README.md")
+        self.assertProtected(r, b"README.md", "M5")
+
+    def test_dangling_target_protects_whole_change(self):
+        r = self.with_links({b"core/gone": b"nothing-here"}, edit=b"README.md")
+        self.assertProtected(r, b"README.md", "M5")
+
+    def test_link_to_root_protects_whole_change(self):
+        r = self.with_links({b"core/root": b".."}, edit=b"README.md")
+        self.assertProtected(r, b"README.md", "M5")
+
+    def test_unrelated_link_keeps_light(self):
+        r = self.with_links({b"core/lnk": b"zaru/src/lib.rs"}, edit=b"README.md")
+        self.assertEqual(r["grade"], "light")
+
+    def test_link_added_in_the_change(self):
+        r = self.change({b"core/new": (L, b"../README.md"), b"README.md": (R, b"x\n")})
+        self.assertProtected(r, b"README.md", "M5")
+
+
+class Names(Case):
+    def test_non_ascii(self):
+        for p in ("docs/research/café-notes.md".encode(), "LICЕNSE".encode(),
+                  "README​.md".encode()):
+            with self.subTest(p=p):
+                self.repo.close()
+                self.repo = Repo()
+                r = self.change({p: (R, b"x\n")})
+                self.assertProtected(r, p, "M6")
+
+    def test_control_bytes(self):
+        for p in (b"README.md\n", b"docs/research/a\nb.md", b"docs/research/a-b.md\x7f",
+                  b"docs/research/a\tb-c.md"):
+            with self.subTest(p=p):
+                self.repo.close()
+                self.repo = Repo()
+                r = self.change({p: (R, b"x\n")})
+                self.assertProtected(r, p, "M6")
+
+    def test_rename_from_core_into_research(self):
+        r = self.change({b"docs/research/lib-rs.md": (R, b"// SPDX-License-Identifier: Apache-2.0\n")},
+                        drop=[b"core/zaru/src/lib.rs"])
+        self.assertProtected(r, b"core/zaru/src/lib.rs", "not on the safe list")
+        self.assertSafe(r, b"docs/research/lib-rs.md")
+
+    def test_m8_agent_instruction_files(self):
+        names = [
+            b"docs/research/CLAUDE.md", b"docs/research/claude.MD", b"docs/research/AGENTS.md",
+            b"docs/research/Gemini.md", b"docs/research/.cursorrules",
+            b"docs/research/.claude/a.md", b"docs/research/.Cursor/rules.md",
+            b".claude/README.md", b"docs/research/CLAUDE.local.md",
+            b"docs/research/AGENTS.override.md", b"docs/research/agents.md",
+            b"docs/research/Gemini.MD", b"docs/research/copilot-instructions.md",
+            b"docs/research/claude-notes.md", b"docs/research/agents-survey.md",
+        ]
+        for p in names:
+            with self.subTest(p=p):
+                self.repo.close()
+                self.repo = Repo()
+                r = self.change({p: (R, b"x\n")})
+                self.assertProtected(r, p, "M8")
+
+    def test_m9_research_names(self):
+        for p, rules in (
+            (b"docs/research/QWEN.md", ("M8", "M9")), (b"docs/research/qwen.md", ("M8", "M9")),
+            (b"docs/research/crush.md", ("M8", "M9")), (b"docs/research/Grok.md", ("M8", "M9")),
+            (b"docs/research/WARP.md", ("M8", "M9")), (b"docs/research/notes.md", ("M9",)),
+            (b"docs/research/Pq-Signatures.md", ("M9",)), (b"docs/research/a--b.md", ("M9",)),
+            (b"docs/research/-a-b.md", ("M9",)), (b"docs/research/a-b-.md", ("M9",)),
+            (b"docs/research/a-b.MD", ("M9",)),
+        ):
+            with self.subTest(p=p):
+                self.repo.close()
+                self.repo = Repo()
+                r = self.change({p: (R, b"x\n")})
+                for rule in rules:
+                    self.assertProtected(r, p, rule)
+
+    def test_m9_safe_names(self):
+        r = self.change({b"docs/research/pq-signatures.md": (R, b"n\n"), NOTE: (R, b"n\n"),
+                         b"docs/research/e2-2-notes.md": (R, b"n\n")})
+        self.assertEqual(r["grade"], "light")
+
+
+class Range(Case):
+    def test_added_then_removed_inside_range(self):
+        b = self.repo.commit(base_entries())
+        c1 = self.repo.commit({**base_entries(), b"core/x.rs": (R, b"x\n")}, parents=[b])
+        c2 = self.repo.commit({**base_entries(), b"README.md": (R, b"y\n")}, parents=[c1])
+        r = pp.check(self.repo.dir, b, c2)
+        self.assertProtected(r, b"core/x.rs", "not on the safe list")
+
+    def test_symlink_in_intermediate_commit(self):
+        b = self.repo.commit(base_entries())
+        c1 = self.repo.commit({**base_entries(), b"core/l": (L, b"../README.md")}, parents=[b])
+        c2 = self.repo.commit({**base_entries(), b"README.md": (R, b"y\n")}, parents=[c1])
+        r = pp.check(self.repo.dir, b, c2)
+        self.assertEqual(r["grade"], "protected")
+
+    def test_base_moved_on(self):
+        b = self.repo.commit(base_entries())
+        main2 = self.repo.commit({**base_entries(), b"core/y.rs": (R, b"y\n")}, parents=[b])
+        h = self.repo.commit({**base_entries(), b"README.md": (R, b"z\n")}, parents=[b])
+        r = pp.check(self.repo.dir, main2, h)
+        self.assertEqual(r["grade"], "light")  # main's own change is not the PR's
+
+
+class Residual(Case):
+    """6-check.md residual: a protected file that points a tool at a
+    hyphenated research note. M1-M9 grade an edit to that note light; the
+    checker warns (owner question E0.2-2 asks whether to make it a rule)."""
+
+    def test_agent_file_import_warns(self):
+        base = {**base_entries(), b"CLAUDE.md": (R, b"@docs/research/host-app-trust.md\n")}
+        r = self.change({NOTE: (R, b"edited\n")}, base=base)
+        self.assertEqual(r["grade"], "light")
+        self.assertTrue(any("CLAUDE.md" in w for w in r["warnings"]), r["warnings"])
+
+    def test_tool_config_warns(self):
+        base = {**base_entries(), b"tools/x.toml": (R, b"include = 'host-app-trust.md'\n")}
+        r = self.change({NOTE: (R, b"edited\n")}, base=base)
+        self.assertTrue(any("tools/x.toml" in w for w in r["warnings"]), r["warnings"])
+
+    def test_doc_link_does_not_warn(self):
+        base = {**base_entries(), b"docs/architecture.md": (R, b"see research/host-app-trust.md\n")}
+        r = self.change({NOTE: (R, b"edited\n")}, base=base)
+        self.assertEqual(r["warnings"], [])
+
+
+class Parser(unittest.TestCase):
+    def test_real_list_parses(self):
+        pats = [p for p, _ in pp.parse_safe_list(REAL_LIST.decode("utf-8"))]
+        self.assertIn("/docs/research/*.md", pats)
+        self.assertEqual(len(pats), 10)
+
+    def test_double_star(self):
+        rx = pp.glob_to_regex("a/**/b.md")
+        for ok in ("a/b.md", "a/x/b.md", "a/x/y/b.md"):
+            self.assertTrue(rx.fullmatch(ok), ok)
+        for no in ("a/b.mdx", "xa/b.md", "a/b.md\n"):
+            self.assertFalse(rx.fullmatch(no), no)
+
+    def test_star_stays_in_one_folder(self):
+        rx = pp.glob_to_regex("docs/research/*.md")
+        self.assertFalse(rx.fullmatch("docs/research/a/b.md"))
+        self.assertFalse(rx.fullmatch("docs/research/a.md\n"))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

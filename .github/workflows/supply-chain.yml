@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Supply chain (E0.2): an SBOM for the Rust core and a reproducibility check
+# stub. Linux only, free tier (owner answer HAG-17).
+#
+# - SBOM: CycloneDX JSON from cargo-cyclonedx, kept as a build artifact for
+#   14 days. Flutter packages get an SBOM once they exist and a tool is
+#   chosen (docs/reviews/e0.2-ci/1-change.md, "Still open").
+# - Reproducibility (stub): builds the core twice on the same runner, from
+#   two different checkout paths and target folders, and compares the
+#   SHA-256 of every output. It proves only that the build does not depend
+#   on paths or leftovers. The real check (independent builders, published
+#   hashes, the signed release log) is E10.5.
+# - Signed artifacts: deferred to the release tasks (E10.5, E12.x). No
+#   signing key exists, and CI never creates or stores one (H13 key
+#   ceremony; CLAUDE.md stop condition 4). Nothing here is released.
+#
+# Every action is pinned by full commit hash; the tag is a comment.
+
+name: supply-chain
+
+on:
+  pull_request:
+    paths:
+      - "**/*.rs"
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - "**/rust-toolchain*"
+      - "**/.cargo/**"
+      - "core/**"
+      - ".github/workflows/supply-chain.yml"
+  push:
+    branches: [main]
+  schedule:
+    - cron: "37 4 * * 1" # weekly
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supply-chain-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: "1.95.0"
+  CARGO_CYCLONEDX_VERSION: "0.5.10"
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  core:
+    name: sbom and reproducibility (core)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: src-a
+
+      - name: install the pinned toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+
+      - name: cache cargo-cyclonedx
+        id: tool-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo-tools
+          key: cargo-cyclonedx-${{ runner.os }}-${{ env.CARGO_CYCLONEDX_VERSION }}-${{ env.RUST_TOOLCHAIN }}
+
+      - name: install cargo-cyclonedx (from crates.io, --locked)
+        if: steps.tool-cache.outputs.cache-hit != 'true'
+        run: cargo install --locked --root ~/.cargo-tools "cargo-cyclonedx@$CARGO_CYCLONEDX_VERSION"
+
+      - name: SBOM (CycloneDX JSON)
+        working-directory: src-a/core
+        run: |
+          cargo metadata --locked --format-version 1 > /dev/null  # lock file must be current
+          ~/.cargo-tools/bin/cargo-cyclonedx cyclonedx --format json --spec-version 1.6
+          mkdir -p "$RUNNER_TEMP/sbom"
+          git ls-files -z --others --exclude-standard -- '*.cdx.json' \
+            | xargs -0 -I{} cp --parents {} "$RUNNER_TEMP/sbom/"
+          find "$RUNNER_TEMP/sbom" -name '*.cdx.json' | grep -q . \
+            || { echo "::error::no SBOM written"; exit 1; }
+          find "$RUNNER_TEMP/sbom" -name '*.cdx.json' -print
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-core
+          path: ${{ runner.temp }}/sbom
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: reproducibility check (stub; full check is E10.5)
+        run: |
+          set -eu
+          cp -a src-a "$RUNNER_TEMP/src-b"
+          build() { # source dir, target dir
+            src=$(cd "$1" && pwd -P)  # the path rustc sees, so the remap matches
+            ( cd "$src/core" && \
+              RUSTFLAGS="--remap-path-prefix=$src=/zaru --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup" \
+              cargo build --locked --release --workspace --target-dir "$2" )
+          }
+          build "$GITHUB_WORKSPACE/src-a" "$RUNNER_TEMP/target-a"
+          build "$RUNNER_TEMP/src-b" "$RUNNER_TEMP/target-b"
+          sums() { ( cd "$1/release" && find . -maxdepth 1 -type f \
+                     \( -name '*.rlib' -o -name '*.so' -o -name '*.a' -o -perm -u+x \) \
+                     -print0 | sort -z | xargs -0 sha256sum ); }
+          sums "$RUNNER_TEMP/target-a" > a.sha256
+          sums "$RUNNER_TEMP/target-b" > b.sha256
+          cat a.sha256
+          test -s a.sha256 || { echo "::error::no build outputs found to compare"; exit 1; }
+          if diff -u a.sha256 b.sha256; then
+            echo "reproducible: the two builds match"
+          else
+            echo "::error::the two builds differ"
+            exit 1
+          fi

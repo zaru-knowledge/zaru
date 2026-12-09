@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Rust CI (E0.2): fmt, clippy, test, cargo-deny, all with --locked, for every
+# Cargo workspace in the repo (core/ today; services/ and circuits/ when they
+# hold Rust). Linux only (owner answer HAG-17, "Free for now": no spend).
+# Reports only: agents hold the merge policy (CLAUDE.md "Merge policy").
+#
+# Every action is pinned by full commit hash; the tag is a comment.
+
+name: rust
+
+on:
+  pull_request:
+    paths:
+      - "**/*.rs"
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - "**/deny.toml"
+      - "**/rust-toolchain*"
+      - "**/.cargo/**"
+      - "core/**"
+      - "services/**"
+      - "circuits/**"
+      - ".github/workflows/rust.yml"
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1" # weekly: new RustSec advisories
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: "1.95.0"
+  CARGO_DENY_VERSION: "0.22.3"
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  workspaces:
+    name: find workspaces
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      dirs: ${{ steps.find.outputs.dirs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: find
+        name: list Cargo workspace roots
+        shell: python3 {0}
+        run: |
+          import json, os, subprocess, tomllib
+          files = subprocess.run(["git", "ls-files", "-z", "--", "*Cargo.toml"],
+                                 capture_output=True, check=True).stdout.split(b"\0")
+          dirs = sorted({os.path.dirname(f.decode()) or "." for f in files if f},
+                        key=lambda d: (d.count("/"), d))
+          roots = []
+          for d in dirs:
+              with open(os.path.join(d, "Cargo.toml"), "rb") as fh:
+                  is_ws = "workspace" in tomllib.load(fh)
+              inside = any(r == "." or d.startswith(r + "/") for r in roots)
+              if not inside:
+                  roots.append(d)  # a workspace root, or a crate outside every workspace
+              elif is_ws:
+                  roots.append(d)  # a nested workspace is built on its own
+          print("workspaces:", roots)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("dirs=" + json.dumps(roots) + "\n")
+
+  rust:
+    name: rust (${{ matrix.dir }})
+    needs: workspaces
+    if: needs.workspaces.outputs.dirs != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.workspaces.outputs.dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: install the pinned toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
+            --component rustfmt,clippy --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version && cargo --version
+
+      - name: cache cargo registry and target
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ${{ matrix.dir }}/target
+          key: rust-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ matrix.dir }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.dir)) }}
+          restore-keys: |
+            rust-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ matrix.dir }}-
+
+      - name: cache cargo-deny
+        id: deny-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo-tools
+          key: cargo-deny-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}-${{ env.RUST_TOOLCHAIN }}
+
+      - name: install cargo-deny (from crates.io, --locked)
+        if: steps.deny-cache.outputs.cache-hit != 'true'
+        run: cargo install --locked --root ~/.cargo-tools "cargo-deny@$CARGO_DENY_VERSION"
+
+      - name: cargo fmt
+        run: cargo fmt --all --check
+
+      - name: cargo clippy
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+
+      - name: cargo test
+        run: cargo test --locked --workspace --all-features
+
+      - name: cargo deny (advisories, licences, bans, sources)
+        env:
+          DIR: ${{ matrix.dir }}
+        run: |
+          test -f deny.toml || { echo "::error::no deny.toml in $DIR (fail closed)"; exit 1; }
+          ~/.cargo-tools/bin/cargo-deny --locked check
