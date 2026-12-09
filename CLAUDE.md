@@ -32,7 +32,7 @@ Zaru is an open-source platform for anonymous, zero-knowledge sign-in and privat
 ## Merge policy
 
 - **Non-protected paths** (UI, docs, examples, tooling, infra modules): auto-merge when CI, the regression app and one independent agent review pass.
-- **Protected paths** (`core/`, `circuits/`, `services/identity`, `services/vault`, `services/pir`, `sdk/**/keys`, `docs/spec/`, CI and release config, `CLAUDE.md`, `docs/decisions.md`) also need:
+- **Protected paths** (`core/`, `circuits/`, `services/identity`, `services/vault`, `services/pir`, `sdk/**/*key*`, `docs/spec/`, CI and release config, all of `.github/`, `CLAUDE.md`, `docs/decisions.md`, `docs/implementation-plan.md`, `docs/owner-queue.md`, `docs/adr/`, every `LICENSE*` file, and at any depth build and toolchain config (`.cargo/`, `rust-toolchain*`, `.gitattributes`, `.gitignore`), package-manager config (`.npmrc`, `.yarnrc.yml`, `.yarnrc`, `bunfig.toml`, `gradle.properties`) and manifests and lock files; `.github/protected-paths` is the full list, matched without regard to case) also need:
   - the red-team check (E13);
   - a second independent review.
 - **★ high-risk tasks** (marked in the plan) additionally need:
