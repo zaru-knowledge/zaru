@@ -1,0 +1,9 @@
+# Zaru core: Rust workspace (E0.1). Crates are added by later tasks (E0.8, E1.x).
+[workspace]
+resolver = "3"
+members = ["zaru"]
+
+[workspace.package]
+edition = "2024"
+license = "Apache-2.0"
+publish = false

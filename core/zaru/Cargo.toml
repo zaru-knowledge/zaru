@@ -1,0 +1,9 @@
+[package]
+name = "zaru"
+version = "0.0.0"
+description = "Zaru core library (scaffold only; no functionality yet)."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
