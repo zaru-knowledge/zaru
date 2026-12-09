@@ -31,7 +31,8 @@ What is checked (the file's "Notes for E0.2"):
     checked points at it or at a folder above it), M8 (agent instruction
     names), M3 + M1/M2 (case-folded whole-path full match against the safe
     list), M9 (research note names, case-sensitive), then M10 (no agent
-    instruction file or non-Markdown file in any tree checked names it).
+    instruction file, file under a dot folder or non-Markdown file in any
+    tree checked names it, as one run or as separate runs joined in code).
   - Trees checked for M5 and M10: every new tree of the range and the base
     tip, which lands with the change. A grade holds only against the base
     it was computed for: re-grade when the base moves.
@@ -429,8 +430,13 @@ def _unescape(data: bytes) -> bytes:
 
 
 def is_pointer_file(path: bytes, mode: str) -> bool:
-    """M10: an agent instruction file (M8), or any file that is not a
-    regular Markdown file (configs, manifests, code, scripts, workflows)."""
+    """M10: an agent instruction file (M8), any file under a folder whose
+    name starts with "." (check 1 of fix 1, B1: agent tools keep their rules
+    in their own dot folders, such as .clinerules/, .kiro/steering/,
+    .roo/rules/, .amazonq/rules/, .continue/rules/ and .junie/, and new
+    tools add new ones; fail closed instead of listing them), or any file
+    that is not a regular Markdown file (configs, manifests, code, scripts,
+    workflows)."""
     if mode not in (MODE_REGULAR, "100755"):
         return False  # symlinks are M5; folders and submodules hold no text
     folded = path.decode("latin-1").lower()
@@ -438,6 +444,8 @@ def is_pointer_file(path: bytes, mode: str) -> bool:
         return False
     if not is_printable_ascii(path):
         return True  # fail closed
+    if any(part.startswith(".") for part in folded.split("/")[:-1]):
+        return True
     return bool(m8_reason(folded)) or not folded.endswith(".md") or mode != MODE_REGULAR
 
 
@@ -482,6 +490,44 @@ def _token_names(token: str, ref_dir: list[str], target: str, existing: set[str]
     return False
 
 
+# How close the runs of a path built in code must sit to count as naming it
+# (S1). Farther apart, they only warn.
+M10_JOIN_WINDOW = 80
+
+
+def _bare_part(t: str) -> str:
+    """A run as a bare path part: leading "./" and "/", trailing "/" and
+    "." removed (`"core/"`, `./core`, `"README.md".`)."""
+    while t.startswith("./"):
+        t = t[2:]
+    return t.strip("/").rstrip(".").rstrip("/")
+
+
+def _joined_names(runs: dict[str, list[int]], target: str) -> str | None:
+    """M10 (check 1 of fix 1, S1): does a pointer build `target` (folded,
+    with a folder) from separate runs, as `Path("core") / "README.md"` or
+    os.path.join("sdk", "flutter", "README.md") do? `runs` maps each run,
+    as a bare part, to where it starts. The file name must be a whole run,
+    and the folder a whole run or each of its parts one. "near" when each
+    folder part sits within M10_JOIN_WINDOW bytes of one file-name run
+    (graded: names it); "far" when they all occur but not that close
+    (a warning); None otherwise."""
+    tparts = target.split("/")
+    if len(tparts) < 2 or tparts[-1] not in runs:
+        return None
+    folder = "/".join(tparts[:-1])
+    groups = [[folder]] + ([tparts[:-1]] if len(tparts) > 2 else [])
+    found = None
+    for group in groups:
+        if not all(x in runs for x in group):
+            continue
+        found = "far"
+        for at in runs[tparts[-1]]:
+            if all(any(abs(q - at) <= M10_JOIN_WINDOW for q in runs[x]) for x in group):
+                return "near"
+    return found
+
+
 def pointer_scan(git: Git, trees: list[str], safe: list[str]) -> tuple[dict[str, list[str]], list[str]]:
     """M10 over every tree checked. Returns (safe path -> pointer files that
     name it, warnings). A warning is a pointer file that holds the file's
@@ -522,17 +568,26 @@ def pointer_scan(git: Git, trees: list[str], safe: list[str]) -> tuple[dict[str,
             raw = git.blob(oid)
             data = raw + b"\n" + _unescape(raw)  # both readings: a "\n" after a path is no separator
             low = data.lower()
-            tokens = {m.group(0).decode("ascii").lower() for m in M10_TOKEN.finditer(data)}
+            tokens = set()
+            runs: dict[str, list[int]] = {}
+            # Positions per reading: the second starts far past the first,
+            # so the end of one never sits "near" the start of the other.
+            for shift, reading in ((0, raw), (len(raw) + 2 * M10_JOIN_WINDOW + 1, _unescape(raw))):
+                for m in M10_TOKEN.finditer(reading):
+                    t = m.group(0).decode("ascii").lower()
+                    tokens.add(t)
+                    runs.setdefault(_bare_part(t), []).append(shift + m.start())
             for p in safe:
                 target = p.lower()
                 if stems[p].encode() not in low:
                     continue
                 bare = bool(M9_REGEX.fullmatch(target))
-                if any(_token_names(t, ref_dir, target, existing, bare) for t in tokens):
+                joined = _joined_names(runs, target)
+                if joined == "near" or any(_token_names(t, ref_dir, target, existing, bare) for t in tokens):
                     lst = named.setdefault(p, [])
                     if ref_text not in lst:
                         lst.append(ref_text)
-                elif keys[p].encode() in low:
+                elif joined or keys[p].encode() in low:
                     loose.setdefault(p, set()).add(ref_text)
     warnings = []
     for p in sorted(loose):
@@ -540,8 +595,8 @@ def pointer_scan(git: Git, trees: list[str], safe: list[str]) -> tuple[dict[str,
             if p in named:
                 continue
             warnings.append(
-                f"{p!r} is mentioned by {ref!r} (an agent instruction file or a non-Markdown "
-                "file) without a path that resolves to it: a tool may still read it; review "
+                f"{p!r} is mentioned by {ref!r} (an agent instruction file, a file in a dot "
+                "folder or a non-Markdown file) without a path that resolves to it: a tool may still read it; review "
                 "the change as protected if it does"
             )
     return named, warnings
@@ -620,7 +675,7 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
     named, warnings = pointer_scan(git, trees, [r["path"] for r in results if r["safe"]])
     for r in results:
         for ref in named.get(r["path"], []):
-            r["reasons"].append(f"M10: named by {ref!r} (an agent instruction file or a non-Markdown file)")
+            r["reasons"].append(f"M10: named by {ref!r} (an agent instruction file, a file in a dot folder or a non-Markdown file)")
             r["safe"] = False
 
     if not results:

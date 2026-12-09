@@ -510,6 +510,49 @@ class Pointers(Case):
         self.assertProtected(r, b"README.md", "M10")
 
 
+    # Check 1 of fix 1, B1: any file under a dot folder is a pointer file.
+    def test_dot_folder_rules_protect(self):
+        for ref in (b".clinerules/rules.md", b".kiro/steering/x.md", b".roo/rules/x.md",
+                    b".amazonq/rules/x.md", b".continue/rules/x.md", b".junie/guidelines.md",
+                    b".newagent/rules/x.md", b"core/.newagent/x.md"):
+            with self.subTest(ref=ref):
+                r = self.edit_note({ref: (R, b"read docs/research/host-app-trust.md\n")})
+                self.assertProtected(r, NOTE, "M10")
+
+    def test_dot_folder_readme_protects(self):
+        r = self.edit_note({b".kiro/steering/x.md": (R, b"see core/README.md\n")}, edit=b"core/README.md")
+        self.assertProtected(r, b"core/README.md", "M10")
+
+    def test_dot_file_markdown_outside_dot_folder_is_no_pointer(self):
+        # A dotted file name is M8's business (M8(c)); only folders count here.
+        r = self.edit_note({b"docs/.notes.md": (R, b"docs/research/host-app-trust.md\n")})
+        self.assertEqual(r["grade"], "light")
+
+    # Check 1 of fix 1, S1: a path built from separate runs in code.
+    def test_joined_path_parts_protect(self):
+        for text in (b'p = Path("core") / "README.md"\n', b'p = os.path.join("core", "README.md")\n',
+                     b'p = Path("./core/") / "README.md"\n'):
+            with self.subTest(text=text):
+                r = self.edit_note({b"tools/x.py": (R, text)}, edit=b"core/README.md")
+                self.assertProtected(r, b"core/README.md", "M10")
+
+    def test_joined_deep_path_parts_protect(self):
+        for text in (b'os.path.join("sdk", "flutter", "README.md")\n', b'Path("sdk/flutter") / "README.md"\n'):
+            with self.subTest(text=text):
+                r = self.edit_note({b"tools/x.py": (R, text)}, edit=b"sdk/flutter/README.md")
+                self.assertProtected(r, b"sdk/flutter/README.md", "M10")
+
+    def test_joined_path_parts_far_apart_warn(self):
+        text = b'd = "core"\n' + b"#" * 200 + b'\nn = "README.md"\n'
+        r = self.edit_note({b"tools/x.py": (R, text)}, edit=b"core/README.md")
+        self.assertEqual(r["grade"], "light")
+        self.assertTrue(any("tools/x.py" in w for w in r["warnings"]), r["warnings"])
+
+    def test_joined_path_other_folder_keeps_light(self):
+        r = self.edit_note({b"tools/x.py": (R, b'Path("circuits") / "README.md"\n')}, edit=b"core/README.md")
+        self.assertEqual(r["grade"], "light")
+
+
 class Parser(unittest.TestCase):
     def test_real_list_parses(self):
         pats = [p for p, _ in pp.parse_safe_list(REAL_LIST.decode("utf-8"))]
