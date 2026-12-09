@@ -15,10 +15,10 @@ It records what the docs say. It decides nothing. Where the docs leave a gap, co
 | Form | Means |
 |---|---|
 | D-004 | A row of `docs/decisions.md` |
-| [A:25] | Line 25 of `docs/architecture.md` at commit `e5d9844` |
+| [A:25] | Line 25 of `docs/architecture.md` at commit `edb7400` |
 | E2.4, H9, OP-3 | A task, owner task or open problem in `docs/implementation-plan.md` and `docs/architecture.md` |
 | [C: Merge policy] | A section of `CLAUDE.md` |
-| [PR:93] | Line 93 of `docs/product.md` at commit `e5d9844`. Product context only; it ranks below the architecture |
+| [PR:93] | Line 93 of `docs/product.md` at commit `edb7400`. Product context only; it ranks below the architecture |
 | F-08 | A finding in section 9 |
 
 **Terms.**
@@ -512,4 +512,4 @@ Each finding is a gap, a contradiction between docs, or a threat with no stated 
 - It does not resolve OP-1 to OP-7. E0.9 does, by ADR [A:182].
 - It does not pick libraries (E1.1), a proving stack (E2.1) or a PIR scheme (E11.1).
 - It is not the developer-facing threat model on the docs site (E9.5).
-- It does not set its own update rule. Until the owner answers E0.6-18, treat it as a record of the docs at commit `e5d9844`.
+- It does not set its own update rule. Until the owner answers E0.6-18, treat it as a record of the docs at commit `edb7400`.

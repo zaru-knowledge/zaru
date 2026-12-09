@@ -14,7 +14,7 @@ Each entry needs:
 
 ## Open
 
-Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `e5d9844`.
+Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
 
 **Most urgent:** E0.6-4 and E0.6-5 change the SDK's API, which E8.1 freezes at M0. E0.6-1 decides which libraries E1.1 may pin.
 
