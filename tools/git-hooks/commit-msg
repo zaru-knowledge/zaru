@@ -4,14 +4,22 @@
 # Conventional-commit check (E0.1; owner answer E0.1-2, 2026-12-09).
 #
 # Usage: commit-msg <file holding the commit message>
-#   Local hook:  git config core.hooksPath tools/git-hooks
+#   Local hook:  copy this file into the clone's hooks directory (README.md)
 #   CI (E0.2):   run it once per commit message.
 #
-# The first line that is not empty and not a # comment must read
+# The first line that is not blank must read
 #   type(scope)!: description
 # where type is one of the allowed types below, (scope) is optional and
-# free-form (no parentheses inside), and ! marks a breaking change. A
-# "BREAKING CHANGE:" footer also marks one; it needs no check here.
+# free-form (no parentheses inside), ! marks a breaking change, and the
+# description starts with a printable ASCII character other than a space.
+# A "BREAKING CHANGE:" footer also marks a breaking change; it needs no
+# check here.
+#
+# Comment lines are NOT skipped: git keeps them in the stored message under
+# --cleanup=verbatim, --cleanup=scissors, or when core.commentChar is not #,
+# and the hook cannot see which mode applies. So a message whose first
+# non-blank line is a comment is rejected (red team 2, S3). Git's scissors
+# line ends the message.
 
 set -eu
 
@@ -22,16 +30,16 @@ if [ "$#" -ne 1 ] || [ ! -r "$1" ]; then
   exit 2
 fi
 
-# First line that is not blank and not a comment; stop at git's scissors line.
+# First line that is not blank; stop at git's scissors line.
 header=$(awk '
   /^# -+ >8 -+$/ { exit }
-  /^#/ { next }
   /^[[:space:]]*$/ { next }
   { print; exit }
 ' "$1")
 
+# LC_ALL=C: [!-~] is the printable ASCII range without the space.
 if printf '%s\n' "$header" |
-  grep -Eq "^($types)(\([^()]+\))?!?: [^[:space:]].*\$"; then
+  LC_ALL=C grep -Eq "^($types)(\([^()]+\))?!?: [!-~].*\$"; then
   exit 0
 fi
 
@@ -42,5 +50,7 @@ Expected: type(scope)!: description
   type:  $(printf '%s' "$types" | sed 's/|/, /g')
   scope: optional, free-form, in parentheses
   !:     optional, marks a breaking change (or use a "BREAKING CHANGE:" footer)
+  description: starts with a printable ASCII character, not a space
+  The first non-blank line is checked even if it is a comment.
 MSG
 exit 1

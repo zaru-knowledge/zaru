@@ -28,7 +28,8 @@ check 0 'fix(sdk/flutter keys): free-form scope'
 check 0 'feat!: drop old API'
 check 0 'feat(api)!: drop old API'
 check 0 'feat: x\n\nBody.\n\nBREAKING CHANGE: old API gone'
-check 0 '# comment from git\n\ndocs: after comments and blanks'
+check 0 '\n\n  \ndocs: after blank lines'
+check 0 'feat: x\n# trailing comment from git'
 check 0 'chore: tab\tinside is fine'
 
 # Rejected
@@ -52,6 +53,17 @@ check 1 'Merge branch '"'"'x'"'"' into main'
 check 1 'fixup! feat: thing'
 check 1 'Revert "feat: thing"'
 check 1 '# ------------------------ >8 ------------------------\nfeat: below scissors'
+# A leading comment line is the stored subject under --cleanup=verbatim or
+# another core.commentChar (red team 2, S3).
+check 1 '# comment from git\n\ndocs: after comments and blanks'
+check 1 '#wip not conventional\n\nfeat: x'
+check 1 '#nope\n\nfix: y'
+check 1 '#123 hotfix\nfeat: x'
+check 1 ';comment\nfeat: x'
+# Invisible or non-ASCII first character of the description (red team 2, N3).
+check 1 'feat: \0342\0200\0213'
+check 1 'feat: \0342\0200\0213x'
+check 1 'feat: \0303\0251t\0303\0251'
 
 # Usage errors
 sh "$hook" 2>/dev/null; [ $? -eq 2 ] || { echo "FAIL: no argument"; fail=1; }
