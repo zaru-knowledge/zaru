@@ -14,6 +14,20 @@ Each entry needs:
 
 ## Open
 
+### E0.1-11 · Who owns the licence files and the planning records in CODEOWNERS?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1 (clarification: security property)
+- **Question:** `.github/protected-paths` protects `LICENSE*` (every licence file, at any depth), `docs/implementation-plan.md`, `docs/owner-queue.md` and `docs/adr/` (owner answer E0.1-8). Your answers to E0.1-1 and E0.1-6 give you the binding docs, `CODEOWNERS` and `.github/protected-paths`, and the Engineering team the code paths, `docs/spec/` and the rest of `.github/`. These four are neither code, spec nor CI: the licence files carry the terms set by D-022 and E0.1-3/E0.1-4; the plan holds every task's acceptance criteria; the owner queue and the ADRs record your answers. Who should `.github/CODEOWNERS` name for each?
+- **Blocks:** owner lines for those four patterns in `.github/CODEOWNERS`. Until answered they have no owner line, so GitHub requests no code-owner review for them; they are still protected paths and get the heavy review.
+- **Options:**
+  - A. You own all four. Pro: licence terms and the record of your answers change only with your review. Con: you review every plan edit, and the owner queue changes with nearly every task.
+  - B. The team owns all four. Pro: no review load for you. Con: a team member could change licence terms, or misrecord one of your answers, without you.
+  - C. You own `LICENSE*`, `docs/owner-queue.md` and `docs/adr/`; the team owns `docs/implementation-plan.md`. Pro: licence terms and the record of your answers stay yours; routine plan upkeep is not held up. Con: a task's acceptance criteria can change without you (with the heavy review).
+- **Recommendation:** C. Licence terms and recorded owner answers are your decisions, like the binding docs; the plan changes often and the heavy review already covers it.
+
+## Answered
+
 ### E0.1-10 · Protect Yarn 1's `.yarnrc` and Bun's `bunfig.toml` too?
 
 - **Date:** 2026-12-09
@@ -25,8 +39,7 @@ Each entry needs:
   - B. Add `.yarnrc` only. Pro: matches the `.yarnrc*` wording of E0.1-9 option A. Con: Bun's registry setting stays under the light review.
   - C. Add neither. Pro: no change. Con: a registry swap through either file gets only the light review.
 - **Recommendation:** A. Same reasoning as E0.1-9: the manifest list already names Yarn and Bun, so their registry config files carry the same risk as `.npmrc`.
-
-## Answered
+- **Answer (2026-12-09, owner's words):** "Yes, add both". Agent reading: this is option A above. Done in `.github/protected-paths`: `.yarnrc` and `bunfig.toml` added at any depth, next to `.npmrc`; the same two patterns are team lines in `.github/CODEOWNERS`.
 
 ### E0.1-9 · Protect build config files below the repo root, and package-manager config files?
 
@@ -86,7 +99,15 @@ Each entry needs:
   - B. A team, for example `@zaru-knowledge/maintainers`, with you as its only member for now. Pro: membership changes without editing CODEOWNERS (a protected file). Con: needs a team created in the org (your action).
   - C. A for `CLAUDE.md`, `docs/decisions.md` and CODEOWNERS itself; B for code paths. Pro: binding docs stay yours alone. Con: two lists to keep.
 - **Recommendation:** C. Binding documents need you by D-028; code paths will need several reviewers once the merge policy runs.
-- **Answer (2026-12-09, partly open):** C. The owner (`@tnghieu`) owns `CLAUDE.md`, `docs/decisions.md` and `.github/CODEOWNERS`; these owner lines are in `.github/CODEOWNERS`. An org team owns the code paths. **Still pending:** the team's name. Until it is given, the code paths have no owner line and are marked WAITING in `.github/CODEOWNERS`. Which group owns `docs/spec/`, `.github/protected-paths` and the rest of `.github/` was asked in E0.1-6: the owner owns `.github/protected-paths`; the team owns `docs/spec/` and the rest of `.github/`, WAITING on the same team name.
+- **Answer 1 (2026-12-09, owner's words):** "You for binding docs, a team for code". Agent reading: this is option C above. The owner (`@tnghieu`) owns `CLAUDE.md`, `docs/decisions.md` and `.github/CODEOWNERS`; an org team owns the code paths. Which group owns `docs/spec/`, `.github/protected-paths` and the rest of `.github/` was asked in E0.1-6: the owner owns `.github/protected-paths`; the team owns `docs/spec/` and the rest of `.github/`.
+- **Second ask (2026-12-09):** the team's name, with options "I created `maintainers`", "A different name" (reply with the exact team name) and "Use `@tnghieu` for code too, for now".
+- **Answer 2 (2026-12-09, owner's words):** chosen "A different name", with the note:
+
+  > A different name
+  >
+  > Note: Engineering is the team name I have created on GitHub for this project.
+
+  Agent reading: the team is Engineering; GitHub's team handle is the lowercased slug, `@zaru-knowledge/engineering`. Handle to be confirmed at first push; the team needs write access to the repo. Done in `.github/CODEOWNERS`: the WAITING lines are switched on with that handle, `/sdk/**/keys` became `/sdk/**/*key*` to match `.github/protected-paths`, and every other protected pattern that is code, spec or CI got a team line. The owner lines stay last, so under last-match-wins `CLAUDE.md`, `docs/decisions.md`, `.github/CODEOWNERS` and `.github/protected-paths` still resolve to `@tnghieu`. The owner of `LICENSE*`, `docs/implementation-plan.md`, `docs/owner-queue.md` and `docs/adr/` is not settled by these answers; asked in E0.1-11.
 
 ### E0.1-2 · Conventional-commit enforcement: tool and rules
 
