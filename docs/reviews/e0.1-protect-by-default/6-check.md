@@ -1,0 +1,20 @@
+# Check 6: second review and red-team check of fix passes 2 to 5 (E0.1-12, E0.1-14) — PASS
+
+Combined independent second review and red-team check of branch `agent/worker-zaru-flip-check2` at `a55744d`, fix diff `ffdfa94..a55744d`. Reviewer: worker-zaru-flip-check5 (temp), 2026-12-09. The change itself was not edited. Owner words read by script from the hive `tasks.json`: HAG-59, HAG-66, HAG-71. Earlier passes (`2-review.md`, `2-redteam.md`, `4-check.md`) cleared everything else; check 4's B1 and S1 concerned regression-app Dart, now off the safe list.
+
+## Verdict
+
+**PASS. No blocker, no should-fix.** Checks 3 and 4 failed only on agent instruction file names (`CLAUDE.local.md`, `AGENTS.override.md`, `QWEN.md`). Rule M9 (a research note is safe only if its name, as committed, fully matches `^[a-z0-9]+(-[a-z0-9]+)+\.md$`) closes that class, on case-sensitive and case-insensitive file systems.
+
+## Checks
+
+1. **Safe list.** `.github/protected-paths` lists exactly `/docs/research/*.md` and the nine READMEs (`/README.md`, `apps/regression`, `circuits`, `core`, `infra`, `redteam`, `sdk/flutter`, `sdk/server`, `services`); all nine exist as mode 100644. The reading of "Trim it" (regression app code removed, research notes kept) is labelled "agent reading (god)" in `.github/protected-paths` and in `docs/owner-queue.md` E0.1-14. PASS.
+2. **Attacks on the new list.**
+   - *Agent instruction files (M8, M9).* Tested by script against M8's prefixes and M9's regex: `QWEN.md`, `qwen.md`, `CLAUDE.local.md`, `AGENTS.override.md`, `AGENT.md`, `agent.md`, `airules.md`, `CONVENTIONS.md`, `conventions.md`, `guidelines.md`, `best_practices.md`, `copilot-instructions.md`, `x.instructions.md`, `.goosehints`, `.rules`, `a-b.MD`, `a--b.md`, `-a-b.md`, `a-b-.md`, `a-b.md` plus newline: all protected. Agent instruction file names that tools load by default are single words, dotted, underscored or inside a dot-folder (one level only rules out folders); none is lowercase-and-hyphenated outside an M8 prefix. Names that still pass (`ai-rules.md`, `project-rules.md`, `agent-notes.md`, `llms-full.md`) are not names any known tool loads from `docs/research/` by default.
+   - *Case-insensitive file systems.* A name passing M9 is all lowercase and holds a hyphen, so it cannot alias a single-word agent file (`QWEN.md`, `qwen.md`) on checkout. A folder-case variant (`Docs/Research/a-b.md`) folds to a research note of the same name, so a collision only merges research notes. Non-ASCII look-alikes and APFS-ignorable code points are refused by M6.
+   - *Symlinks, executables, submodules (M4, M5), README.md as a directory (M1), renames (M7), control bytes (M6).* Unchanged from check 4, which cleared them. PASS.
+   - *A research note read by a build, test or tool.* `git grep` over `.github`, `tools`, YAML, TOML, JSON, shell, Python, Dart and `Makefile` finds no reference to `docs/` or a `*.md` glob. The only mentions of `docs/research/` are links in docs, ADRs and the owner queue; no `CLAUDE.md` or `AGENTS.md` imports one (`@docs/...`). The four notes on the branch all pass M9.
+   - *Residual, not a finding:* a later protected file (a tool config, a nested `CLAUDE.md` with an `@` import) could point a tool at a hyphenated research note, after which edits to that note get the light review. Adding such a pointer is itself a protected change under heavy review, which should then protect the note. Worth a checker test in E0.2.
+3. **CLAUDE.md.** Differs from `main` only at lines 34-35. The HAG-66 sentence "A protected path always gets the heavy review, whatever this line says." is kept word for word. PASS.
+4. **Owner queue and CODEOWNERS.** Script check: both questions of HAG-71 (with the update paragraph), all six option labels and details, and both answers ("Trim it", "The Engineering team") appear character for character in E0.1-14. `.github/CODEOWNERS`: the `*  @zaru-knowledge/engineering` line is first; the owner (`@tnghieu`) lines are last. PASS.
+5. **Merge.** `6592658` (`main`) is an ancestor of `a55744d`; `git merge-tree` is clean. `e0.1-protect-by-default` (`2ec0e70`) is an ancestor of `a55744d`. PASS.
