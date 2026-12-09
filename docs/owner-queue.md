@@ -127,6 +127,7 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 
   The answer is free text and names no option. Agent reading (in ADR-0072): it sets two tests, the strongest security and room for the developer to decide; E0.9 and the consultants propose a table of lengths with a floor, and the D-005 wording comes to the owner with it. Part (b) is settled as a direction.
 
+- **Docs sync 1 on (c):** the proposed batch in `decisions.md` words D-003 limit (3) as "banned per pseudonym by the app", following HAG-29 ("Bans belong to the app only", ADR-0051), and `architecture.md` now names the app ban. Approving that row would settle (c); until then it stays open.
 - **Still open:** parts (c) and (d). Bearing on (d), since `main` was merged in: `CLAUDE.md`'s Merge policy now names `CLAUDE.md` and `docs/decisions.md` and points to `.github/protected-paths` as the full list, and the owner chose "Flip: protected by default" on E0.1-12 (under "Answered" below). Whether that settles (d), with the plan's list corrected to match, is for the owner to confirm; no answer to (d) is assumed here.
 
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names
