@@ -99,7 +99,7 @@ Why `in_app_sealed` as default: lowest developer cost, works on all three platfo
 ## 6. Questions for the owner (one reply)
 
 1. **Default.** Out of the box, should an app that uses Zaru be able to read its own users' keys and data inside that app, and nothing in other apps? That is the easiest option for developers and works on iPhone, Android and the web. If yes, we write that limit into the binding decisions, and you approve the wording. If no, the default must be stronger, which costs developers more (see 2).
-2. **Stronger options.** Which should the first release offer as choices for apps that need them, such as health or finance apps?
+2. **Stronger options.** Which should the MVP (M3) offer as choices for apps that need them, such as health or finance apps?
    (a) Keys never leave the phone's security chip; the user confirms each unlock with face or fingerprint. Phones only. Not every operation can run in the chip.
    (b) Web only: keys live in a separate Zaru-hosted frame the site cannot read. Zaru would run a web service that sees users' IP addresses, which breaks a current rule.
    (c) A separate Zaru app holds the keys and asks the user before any app uses them. Strongest. Users must install a second app. It reverses your "no new component" answer and needs app-store releases.
