@@ -2142,7 +2142,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
 - **Date:** 2026-12-09
 - **Stop condition:** 1, clarification (scope of a deliverable; CLAUDE.md: never narrow a deliverable without asking). From review 2 of E0.2, B3 ([reviews/e0.2-ci/2-review.md](reviews/e0.2-ci/2-review.md)).
-- **Question (card text):** Your HAG-43 answer (ADR-0065) says E0.2 and E10.5 must state who reproduces a build, how dependencies are controlled and which key signs releases; the plan also lists signed builds for E0.2. E0.2 covers dependencies only (`core/deny.toml`, `cargo-deny`, `cargo-audit`). It signs nothing (no key exists before the H13 key ceremony) and its reproducibility check is a stub on one runner. May signing and the other two statements wait for E10.5 / E12.x, or must E0.2 state them now?
+- **Question (agent summary, not the card text; the exact card text is quoted below):** Your HAG-43 answer (ADR-0065) says E0.2 and E10.5 must state who reproduces a build, how dependencies are controlled and which key signs releases; the plan also lists signed builds for E0.2. E0.2 covers dependencies only (`core/deny.toml`, `cargo-deny`, `cargo-audit`). It signs nothing (no key exists before the H13 key ceremony) and its reproducibility check is a stub on one runner. May signing and the other two statements wait for E10.5 / E12.x, or must E0.2 state them now?
 - **Blocks:** merging E0.2. Work on the branch can continue.
 - **Options:**
   - Defer signing and the two statements to E10.5 / E12.x. Pro: no signing key can exist before H13, and E10.5 builds the real reproducible build and release log. Con: E0.2 merges with two plan items and two ADR-0065 statements left to later tasks.
