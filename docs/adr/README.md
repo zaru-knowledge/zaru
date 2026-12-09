@@ -6,7 +6,7 @@ This log holds recorded owner answers and structural implementation choices (`CL
 
 - **Authority.** This log is last in the order of authority. `decisions.md`, the spec, `architecture.md`, the plan and `product.md` all outrank it. A seeded record restates its source and never changes it. One exception: where a record of an owner answer (Accepted when written) changes what an older binding doc says, the older text does not simply win. Until that doc is edited through the protected-path process, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10). Each restating record lists the answers that change it under "Changed by".
 - **Format.** One file per record, `NNNN-short-slug.md`, with Context, Decision and Consequences. Copy [template.md](template.md). The format is recorded in [ADR-0029](0029-adr-log-format.md).
-- **Next number:** 0079.
+- **Next number:** 0080.
 - **Status.** *Proposed*, *Accepted* or *Superseded by NNNN*. Who sets a status is the owner's rule in [ADR-0039](0039-adr-acceptance-and-threat-model-rank.md), as the owner's card stated it: a record of an owner answer is Accepted when written; a record of implementation mechanics when its pull request merges; a ★ record also needs consultant review. Records that restate `decisions.md` are Accepted, and records that restate `architecture.md` are Proposed until their pull request merges and the consultants have reviewed them: the owner's answer "Keep the split" to entry E0.6-32 ([ADR-0054](0054-status-of-restating-adrs.md)). The orchestrator relayed the first rule as "an owner answer or decision"; "or decision" is the orchestrator's wording, not the owner's (ADR-0039). "Superseded by NNNN" comes from the text of entry E0.6-18, not from the card, and is used as a format ([ADR-0029](0029-adr-log-format.md)). A record changed only in part by a later one keeps its status and names the later record in its status line. Because a record of an owner answer is Accepted as soon as it is written, a recording error would carry Accepted status: every review checks such records word for word against the owner's card.
 - **Before you write one.** If the docs don't settle a question, ask the owner first (D-028). An ADR records the owner's answer, or a structural choice of implementation mechanics. It is never a way to settle a question the docs leave open.
 
@@ -115,6 +115,7 @@ Each records an answer the owner gave to an entry in [owner-queue.md](../owner-q
 | [0076](0076-no-elliptic-curve-signatures-anywhere.md) | No elliptic-curve signatures anywhere in Zaru (changes ADR-0046 in part) | Accepted | PLAN-1 | 2026-12-09 |
 | [0077](0077-zero-knowledge-authorization-early.md) | Zero-knowledge authorization is to be got right early | Accepted | PLAN-2 | 2026-12-09 |
 | [0078](0078-no-web-release-until-signed-bundles.md) | No web release until signed bundles exist; ask the consultants about app delivery | Accepted | HAG-51 (ask 2) | 2026-12-09 |
+| [0079](0079-crypto-library-selection.md) | Cryptographic library selection and pinned versions | Proposed | E1.1 | 2026-12-09 |
 
 ## ADRs the docs already call for
 
