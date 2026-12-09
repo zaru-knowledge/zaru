@@ -14,7 +14,7 @@ Each entry needs:
 
 ## Open
 
-Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38 and PLAN-3 to PLAN-8 are open. E0.6-39 was answered "No" on 2026-12-09 (card HAG-70) and is under "Answered". E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". E1.1-1 to E1.1-10 come from task E1.1 ([ADR-0079](adr/0079-crypto-library-selection.md)); the owner answered all ten on 2026-12-09 (card HAG-74, "Approve all 10"), and they are under "Answered". E1.1-11 records the owner's confirmation, on the same card, of how that answer's note is enforced; it is under "Answered" too. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`. E0.2-1 and E0.2-2 come from task E0.2 (CI, branch `e0.2-ci`); both were answered on 2026-12-09 (card HAG-73) and are under "Answered". E0.2-3 comes from the second review of E0.2 (B3) and is open.
+Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38 and PLAN-3 to PLAN-8 are open. E0.6-39 was answered "No" on 2026-12-09 (card HAG-70) and is under "Answered". E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". E1.1-1 to E1.1-10 come from task E1.1 ([ADR-0079](adr/0079-crypto-library-selection.md)); the owner answered all ten on 2026-12-09 (card HAG-74, "Approve all 10"), and they are under "Answered". E1.1-11 records the owner's confirmation, on the same card, of how that answer's note is enforced; it is under "Answered" too. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`. E0.2-1 and E0.2-2 come from task E0.2 (CI, branch `e0.2-ci`); both were answered on 2026-12-09 (card HAG-73) and are under "Answered". E0.2-3 comes from the second review of E0.2 (B3); it was answered on 2026-12-09 (card HAG-73, third question) and is under "Answered".
 
 **Most urgent:** E0.6-26 blocks E0.1 and E0.2 (the protected-path list and the required checks) as well as E0.9.
 
@@ -317,19 +317,6 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 - **Rows touched (agent list):** none reworded. Bears on [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) and proposed D-036 (fix report 2).
 - **Blocks:** the floor E0.9 sets for every developer-selectable option; E1.5 (algorithm registry), E9.4 (console choices) and the research candidates `BackendTrust` and `KeyCustody`.
 - **Recommendation:** option 1. One floor everywhere; the strict-channel research recommends the same (no trust on first use).
-- **Answer:** _open_
-
-### E0.2-3 — Signed builds and the ADR-0065 statements: may they wait for E10.5, or must E0.2 state them now?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification (scope of a deliverable; CLAUDE.md: never narrow a deliverable without asking). From review 2 of E0.2, B3 ([reviews/e0.2-ci/2-review.md](reviews/e0.2-ci/2-review.md)).
-- **Question (card text):** Your HAG-43 answer (ADR-0065) says E0.2 and E10.5 must state who reproduces a build, how dependencies are controlled and which key signs releases; the plan also lists signed builds for E0.2. E0.2 covers dependencies only (`core/deny.toml`, `cargo-deny`, `cargo-audit`). It signs nothing (no key exists before the H13 key ceremony) and its reproducibility check is a stub on one runner. May signing and the other two statements wait for E10.5 / E12.x, or must E0.2 state them now?
-- **Blocks:** merging E0.2. Work on the branch can continue.
-- **Options:**
-  - Defer signing and the two statements to E10.5 / E12.x. Pro: no signing key can exist before H13, and E10.5 builds the real reproducible build and release log. Con: E0.2 merges with two plan items and two ADR-0065 statements left to later tasks.
-  - E0.2 names them in words now (who reproduces, which key), without signing. Pro: ADR-0065 is met in text for E0.2. Con: names builders and a key before H13 and E10.5 decide them; likely rework.
-  - Hold E0.2 until signing works. Pro: plan row met in full. Con: CI stays a draft until H13 and E10.5.
-- **Recommendation:** defer to E10.5 / E12.x: a signing key cannot exist before the key ceremony, and naming builders now would be a guess.
 - **Answer:** _open_
 
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names
@@ -2151,3 +2138,31 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
 - **Answer (2026-12-09T20:58:46.011Z, owner's words):** "Add the rule". The chosen option as the card showed it: label "Add the rule", detail "A note any agent file or config points at becomes protected automatically."
 - **How it is applied (agent, fix 1 of E0.2):** rule M10 in `.github/protected-paths`, applied by `tools/protected_paths.py`, tests `Pointers` in `tools/test_protected_paths.py`. Agent reading (not owner words): "agent file or config" is read as any agent instruction file (M8) or any file that is not a regular Markdown file, so code such as an `include_str!` doctest counts too; and, following review 2 S4, READMEs on the safe list are covered as well as research notes. Both readings only make more paths protected. On today's tree M10 protects the root `README.md` (named by `tools/git-hooks/commit-msg` and `tools/spdx_headers.py`) and no research note. The owner may narrow them.
+### E0.2-3 — Signed builds and the ADR-0065 statements: may they wait for E10.5, or must E0.2 state them now?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (scope of a deliverable; CLAUDE.md: never narrow a deliverable without asking). From review 2 of E0.2, B3 ([reviews/e0.2-ci/2-review.md](reviews/e0.2-ci/2-review.md)).
+- **Question (card text):** Your HAG-43 answer (ADR-0065) says E0.2 and E10.5 must state who reproduces a build, how dependencies are controlled and which key signs releases; the plan also lists signed builds for E0.2. E0.2 covers dependencies only (`core/deny.toml`, `cargo-deny`, `cargo-audit`). It signs nothing (no key exists before the H13 key ceremony) and its reproducibility check is a stub on one runner. May signing and the other two statements wait for E10.5 / E12.x, or must E0.2 state them now?
+- **Blocks:** merging E0.2. Work on the branch can continue.
+- **Options:**
+  - Defer signing and the two statements to E10.5 / E12.x. Pro: no signing key can exist before H13, and E10.5 builds the real reproducible build and release log. Con: E0.2 merges with two plan items and two ADR-0065 statements left to later tasks.
+  - E0.2 names them in words now (who reproduces, which key), without signing. Pro: ADR-0065 is met in text for E0.2. Con: names builders and a key before H13 and E10.5 decide them; likely rework.
+  - Hold E0.2 until signing works. Pro: plan row met in full. Con: CI stays a draft until H13 and E10.5.
+- **Recommendation:** defer to E10.5 / E12.x: a signing key cannot exist before the key ceremony, and naming builders now would be a guess.
+- **Card:** hive card HAG-73, "Zaru E0.2-1/-2: approve the CI tools, and one more protection rule", third question, asked 2026-12-09T21:50:25.033Z. The question and options below are copied from the card word for word.
+- **Question, as the card asked it:**
+
+  > **E0.2-3: when should Zaru sign its releases and state how builds are checked?** Your HAG-43 answer asks E0.2 (build checks) to say who rebuilds a release to verify it, how dependencies are controlled, and which key signs releases.
+  >
+  > E0.2 now controls dependencies (cargo-deny, cargo-audit). It cannot sign: no signing key exists before the key ceremony (H13).
+
+- **Options, as the card showed them** (the card recommended the first):
+
+  > **Defer signing and rebuild checks to E10.5/E12**: No key can exist yet; E0.2 merges now\
+  > **E0.2 describes them in words now, no signing**: Small doc addition; signing still later\
+  > **Hold E0.2 until signing works**: Blocks the build checks for weeks
+
+- **Answer (2026-12-09T21:51:25.740Z, owner's words):** "Defer signing and rebuild checks to E10.5/E12". The chosen option (option 0) as the card showed it: label "Defer signing and rebuild checks to E10.5/E12", detail "No key can exist yet; E0.2 merges now".
+- **How it is applied (agent, fix 3 of E0.2):** E0.2 adds no signing and no statement of who rebuilds a release or which key signs it; both wait for E10.5 / E12. E0.2 keeps its dependency controls (`cargo-deny`, `cargo-audit`). This entry no longer blocks merging E0.2.
+
+
