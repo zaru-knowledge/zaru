@@ -1,0 +1,9 @@
+# Stand-in review records
+
+This folder holds the review reports for branches merged under the stand-in gates of owner decision HAG-7 (2026-12-09), one subfolder per branch, copied word for word from the reviewing agents. Until CI, the regression app and the red-team harness exist, agents' stand-in checks replace those gates, and every merge listed below must be re-checked once the real gates exist.
+
+## Merges to re-check once the real gates exist
+
+| Branch | Merge commit | Date | Paths touched | Reviews | Verdict |
+|---|---|---|---|---|---|
+| `owner-pack-week1` | `42b4fc1` | 2026-12-09 | `docs/owner-queue.md`, `docs/owner/` (H1, H2, H4, H5, H6) | [1 review](owner-pack-week1/1-review-FAIL.md) FAIL; [2 re-review](owner-pack-week1/2-re-review-FAIL-narrow.md) FAIL (narrow); [3 check](owner-pack-week1/3-check-PASS.md) PASS | PASS on `6073ef0` |
