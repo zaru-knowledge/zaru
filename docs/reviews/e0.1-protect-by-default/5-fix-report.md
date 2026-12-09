@@ -10,13 +10,13 @@ Applies the owner's answers on hive card HAG-71 (owner queue E0.1-14). Branch `e
 
 ## Final safe list
 
-`/docs/research/*.md` and nine READMEs by exact path: `/README.md`, `/apps/regression/README.md`, `/circuits/README.md`, `/core/README.md`, `/infra/README.md`, `/redteam/README.md`, `/sdk/flutter/README.md`, `/sdk/server/README.md`, `/services/README.md` (`.github/protected-paths:83-95`).
+`/docs/research/*.md` and nine READMEs by exact path: `/README.md`, `/apps/regression/README.md`, `/circuits/README.md`, `/core/README.md`, `/infra/README.md`, `/redteam/README.md`, `/sdk/flutter/README.md`, `/sdk/server/README.md`, `/services/README.md` (`.github/protected-paths:83-96`).
 
 ## Changes
 
 | File | Change |
 |---|---|
-| `.github/protected-paths` | STATUS records answer (a) and the agent reading (`:20-29`). The three regression-app Dart patterns and their comment block are gone; the README block is now item 2. The "never on the safe list" header now says every code path, the regression app's included (`:30-38`). |
+| `.github/protected-paths` | STATUS records answer (a) and the agent reading (`:20-27`). The three regression-app Dart patterns and their comment block are gone; the README block is now item 2. The "never on the safe list" header now says every code path, the regression app's included (`:32-38`). |
 | `CLAUDE.md:34` | The gloss names exactly the remaining list: "today the research notes `docs/research/*.md` and nine READMEs named one by one"; "even inside these folders" became "even on that list", since no folder pattern holds code now. The owner's HAG-66 sentence is unchanged, word for word. Nothing else in `CLAUDE.md` changed. |
 | `docs/owner-queue.md` | E0.1-14 moved to Answered, above E0.1-12. Both answers are quoted. The card's later paragraph ("Update after two attack checks") and the reworded option 3, both in place when the owner answered, are copied word for word, and the earlier wording is kept and marked as earlier. E0.1-12's Applied line now names the final list and the default owner. |
 | `.github/CODEOWNERS` | First rule line `* @zaru-knowledge/engineering` confirmed (line 37); no rule changed. The comment that said (b) was still open now quotes the answer. |
