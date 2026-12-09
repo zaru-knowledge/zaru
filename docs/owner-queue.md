@@ -14,7 +14,7 @@ Each entry needs:
 
 ## Open
 
-Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38, E0.6-39 and PLAN-3 to PLAN-8 are open. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
+Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38, E0.6-39 and PLAN-3 to PLAN-8 are open. E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and is open. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`.
 
 **Most urgent:** E0.6-26 blocks E0.1 and E0.2 (the protected-path list and the required checks) as well as E0.9.
 
@@ -330,6 +330,30 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 - **Rows touched (agent list):** none reworded. Bears on [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) and proposed D-036 (fix report 2).
 - **Blocks:** the floor E0.9 sets for every developer-selectable option; E1.5 (algorithm registry), E9.4 (console choices) and the research candidates `BackendTrust` and `KeyCustody`.
 - **Recommendation:** option 1. One floor everywhere; the strict-channel research recommends the same (no trust on first use).
+- **Answer:** _open_
+
+### E0.1-14 · Approve the exact light-review (safe) list
+
+- **Date:** 2026-12-09 (from applying E0.1-12, hive card HAG-59)
+- **Stop condition:** 1 (clarification: security property). Your answer to E0.1-12 named the kinds of path that stay light review; it did not name the paths.
+- **Question:** (a) May these paths, and only these, get the light review? Every other path is protected. (b) Who should be the default code owner for every path not named in `.github/CODEOWNERS`?
+- **The proposed safe list, in full** (branch `e0.1-protect-by-default`, `.github/protected-paths`):
+  1. Docs prose that is not a binding or record doc: `/docs/research/*.md` (the four research notes, one folder level only).
+  2. The regression app's own source: `/apps/regression/lib/**/*.dart`, `/apps/regression/test/**/*.dart`, `/apps/regression/integration_test/**/*.dart` (Dart files only).
+  3. READMEs, one by one: `/README.md`, `/apps/regression/README.md`, `/circuits/README.md`, `/core/README.md`, `/infra/README.md`, `/redteam/README.md`, `/sdk/flutter/README.md`, `/sdk/server/README.md`, `/services/README.md`.
+- **Matching rules that come with it** (a path that fails any one is protected): the whole path must match, and a pattern never makes a directory's contents safe; matched without regard to case; regular non-executable files only, so any symlink, executable or submodule is protected; a file that a symlink points at is protected; any non-ASCII path is protected; renames are listed as delete plus add.
+- **Left protected on purpose:** every binding and record doc (`CLAUDE.md` at any depth, `docs/decisions.md`, `docs/implementation-plan.md`, `docs/architecture.md`, `docs/product.md`, `docs/threat-model.md`, `docs/adr/`, `docs/owner-queue.md`, `docs/owner/`, `docs/reviews/`, `docs/spec/`, `docs/archive/`), all of `.github/`, every build, toolchain and package-manager config, manifest, lock file and licence file, `tools/` (hooks and scripts), agent and editor config, the regression app's platform folders, manifests and build files, a regression-app backend (no layout yet), the READMEs inside `docs/adr/` and `docs/reviews/`, and any README added later until it is listed.
+- **Blocks:** merging branch `e0.1-protect-by-default`, and so the end of E0.1. E0.2 builds the check from this list.
+- **Options for (a):**
+  - A. Approve the list as proposed. Pro: narrow; every new file is protected until someone lists it, so the class of gaps stays closed. Con: adding a README or a new research folder needs a protected edit to this list.
+  - B. Approve it, but make READMEs safe by name at any depth (`README.md` anywhere, except inside the folders above). Pro: new READMEs need no list edit. Con: a README inside a code folder (for example `core/` or `sdk/`) can tell agents how to treat that code and would get the light review.
+  - C. Approve it without some items (say which: for example drop `docs/research/`, whose notes feed your decisions, or the regression app tests, which are the D-025 gate and could be weakened under light review). Pro: even less light review. Con: more heavy reviews.
+  - D. Name other paths. Pro: your list. Con: waits for you.
+- **Options for (b):**
+  - A. The Engineering team (as on the branch). Pro: matches E0.1-1, where code goes to the team; your lines for binding docs, licences, the queue and the ADRs stay last and win. Con: `docs/architecture.md`, `docs/product.md`, `docs/threat-model.md`, `docs/owner/` and `docs/reviews/` get the team, not you.
+  - B. You. Pro: nothing changes without your review unless the team is named. Con: you are asked to review nearly every change.
+  - C. The team, plus your own line for some of the docs in A's con (say which). Pro: the docs ranked high in `CLAUDE.md` stay yours. Con: more owner reviews.
+- **Recommendation:** (a) A: it follows your E0.1-12 words, keeps new files protected and closes the class of gaps. Look hardest at the regression app tests in C. (b) A: it follows E0.1-1, and the heavy review covers those docs anyway.
 - **Answer:** _open_
 
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names
@@ -1585,7 +1609,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   - **Docs and services:** `docs/architecture.md`, `services/common`, `services/log`.
 
   A list of dangerous files will keep having gaps. The alternative is to protect everything and list only what is safe. Either way, agents make the matching edit to `CLAUDE.md` under second review and red team, as its own merge policy requires for a protected path; say so if you want to make that edit yourself.
-- **Blocks:** the remaining protected-path gaps of the E0.1 reviews (second review S3; red team 2 S1, S2, the S4 list, N2, N6). E0.1 is not done until this is answered and applied in its own change.
+- **Blocks:** the remaining protected-path gaps of the E0.1 reviews (second review S3; red team 2 S1, S2, the S4 list, N2, N6). E0.1 is not done until this is applied in its own change.
 - **Options (as the card shows them):**
   - A. "Flip: protected by default": "Every change gets the second review and red team, except a short light-review list: docs prose that is not a binding or record doc, the regression app own source, and READMEs. Closes the whole class of gaps. More review work per change."
   - B. "Keep the list; add all five groups": "Closes every gap found so far. The next round may find more."
@@ -1594,6 +1618,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 - **Recommendation:** A (the card's recommended option). Each round has found a new class of file; only a default closes the class.
 - **Answer (2026-12-09, owner's words):** "Flip: protected by default". The chosen option as the card showed it: label "Flip: protected by default", detail "Every change gets the second review and red team, except a short light-review list: docs prose that is not a binding or record doc, the regression app own source, and READMEs. Closes the whole class of gaps. More review work per change."
 - **Agent reading:** this is option A above. Not applied on branch `e0.1-monorepo`: the flip is applied in its own follow-up change after this branch merges. That sequencing was decided by god (the hive orchestrator), not by the owner: this branch only makes `main` stricter than it is today, and the flip has to define the exact light-review list, a protected edit to `CLAUDE.md` that needs its own red team. Until that change merges, `.github/protected-paths` is unchanged and the gaps listed above stay open.
+- **Applied:** on branch `e0.1-protect-by-default` (from `main` at `6592658`): `.github/protected-paths` now holds the light-review (safe) list and every other path is protected; `CLAUDE.md`'s Merge policy bullets say so; `.github/CODEOWNERS` has a default owner line. The exact safe list waits for the owner's approval in E0.1-14. Change note: [reviews/e0.1-protect-by-default/1-change.md](reviews/e0.1-protect-by-default/1-change.md).
 
 ### E0.1-13 · `CLAUDE.md`'s non-protected bullet now overlaps the protected list
 
