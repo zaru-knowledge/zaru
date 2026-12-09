@@ -8,7 +8,7 @@
 ## New first-hand evidence for this fix
 
 A scratch Cargo project outside the repo pinned exactly the crates and feature lines now in the selection table (`default-features = false` throughout, `classic-mceliece-rust` with `mceliece6688128` and `zeroize`). It was resolved with `cargo tree` and `cargo metadata` for `aarch64-apple-ios`, `aarch64-linux-android`, `armv7-linux-androideabi`, `x86_64-linux-android`, `wasm32-unknown-unknown` and `x86_64-unknown-linux-gnu`. Nothing was built. Results:
-- 51 crates in the normal graph on aarch64 and x86_64 (49 on armv7 and wasm32), 5 of them build-time only (`zeroize_derive` and its macro crates); `Cargo.lock` 114 entries.
+- 51 crates in the normal graph on aarch64 and x86_64 (49 on armv7 and wasm32), 5 of them build-time only (`zeroize_derive` and its macro crates); `Cargo.lock` 114 entries. *Correction (2026-12-09, check 3 N3 and `4-version-audit.md`): with the wrapper's `getrandom` the normal graph is 52; with the build dependency `version_check 0.9.5` the shipped graph is 53 (51 on armv7 and wasm32), 6 of them build-time only.*
 - 7 duplicate pairs. Red team counted 8 with default features; `getrandom` 0.2/0.4 disappears once library RNG features are off. No `getrandom` in any target graph with these features.
 - Licences: MIT OR Apache-2.0, Apache-2.0 (libcrux), MIT (`classic-mceliece-rust`, `generic-array`), `(MIT OR Apache-2.0) AND Unicode-3.0` (`unicode-ident`).
 - 8 `build.rs` files with these features (red team found 9; the ninth was `getrandom 0.4`, which comes back when the wrapper adds it).
