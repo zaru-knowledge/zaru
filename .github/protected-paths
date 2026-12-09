@@ -17,8 +17,14 @@
 # the regression app own source, and READMEs. Closes the whole class of
 # gaps. More review work per change."
 #
-# STATUS: the list below is PROPOSED, path by path, in owner-queue entry
-# E0.1-14. It is not final until the owner approves it there. The protected
+# STATUS: the list below follows owner answer E0.1-14 (a) (hive card
+# HAG-71), 2026-12-09, owner's words: "Trim it". The chosen option's
+# detail, as the card showed it: "Remove the regression app code (and/or
+# research notes); say which in your answer. Recommended: remove the
+# regression app code." The owner did not say which; agent reading (god):
+# the owner picked the recommended trim, so the regression app's Dart code
+# left the list and the research notes stay. The owner may say otherwise.
+# The protected
 # patterns this file held before (E0.1-1 to E0.1-11) are no longer needed:
 # every one of those paths is protected by default now. See
 # docs/reviews/e0.1-protect-by-default/1-change.md.
@@ -28,13 +34,11 @@
 # docs/product.md, docs/threat-model.md, docs/adr, docs/owner-queue.md,
 # docs/owner, docs/reviews, docs/spec, docs/archive), all of .github/, any
 # build, toolchain or package-manager config, manifests and lock files,
-# licence files, hooks and scripts (tools/), agent and editor config,
-# test-runner config and build-time Dart code even inside the regression
-# app's source (rule M8), and every code path outside the regression app's
-# own source.
+# licence files, hooks and scripts (tools/), agent and editor config, and
+# every code path, the regression app's own source included (E0.1-14 (a)).
 #
 # ---------------------------------------------------------------------------
-# MATCHING RULES (part of the proposal in E0.1-14). The checker (E0.2) must
+# MATCHING RULES (part of the list approved in E0.1-14). The checker (E0.2) must
 # apply all of them; a path that fails any one is PROTECTED.
 #
 # M1. Whole path, file only. A pattern is compared with the whole path of a
@@ -70,40 +74,15 @@
 #     `git diff -z --name-only --no-renames`, so a file moved out of a
 #     protected path shows its old path too (red-team review of E0.1, N2),
 #     and split on NUL bytes, never on newlines (flip red team, S4).
-# M8. Test-runner config and build-time code are protected wherever they
-#     sit, even when a safe pattern matches (flip red team, B1 and S1).
-#     M2 forbids ! negation, so this is a rule, not a pattern. A path is
-#     protected if any of these holds:
-#     a. its file name is `flutter_test_config.dart` (flutter test loads it
-#        from the test's folder up to the package root and can skip every
-#        test);
-#     b. any folder in it is named `hook`, `tool`, `bin` or `test_driver`;
-#     c. its file name is `build.yaml`, or it is a .dart file that a
-#        `build.yaml` anywhere in the new tree names (for example a builder
-#        `package:regression/builder.dart`);
-#     d. it sits below a folder, other than the repo root and
-#        apps/regression/, that holds its own pubspec.yaml in the old or
-#        the new tree (a nested package).
-#     Folder and file names here are compared without regard to case (M3).
 # ---------------------------------------------------------------------------
 
-# SAFE LIST (light review). Proposed in owner-queue E0.1-14.
+# SAFE LIST (light review). Owner-queue E0.1-14 (a): "Trim it".
 
 # 1. Docs prose that is not a binding or record doc: the research notes.
 #    One level only: a new folder under docs/research is protected.
 /docs/research/*.md
 
-# 2. The regression app's own source (D-025): Dart source and tests only.
-#    Its manifests, lock files, licence, build config (build.yaml,
-#    analysis_options.yaml), build hooks (hook/), tools and the platform
-#    folders (android/, ios/, web/, macos/, linux/, windows/) stay
-#    protected. A regression-app backend has no layout yet; it stays
-#    protected until one is proposed for this list.
-/apps/regression/lib/**/*.dart
-/apps/regression/test/**/*.dart
-/apps/regression/integration_test/**/*.dart
-
-# 3. READMEs, path by path: the ones in the repo today. A new README is
+# 2. READMEs, path by path: the ones in the repo today. A new README is
 #    protected until it is added here. READMEs inside record or rule folders
 #    (docs/adr, docs/reviews, docs/spec, docs/owner, .github) are never safe.
 /README.md
@@ -120,7 +99,7 @@
 # Notes for E0.2 (CI): how CI decides protected or safe.
 #
 # - Algorithm: take the paths from M7 for the commits that land on main (not
-#   only the PR head). For each path apply M6, M4, M5, M8, then M3 and
+#   only the PR head). For each path apply M6, M4, M5, then M3 and
 #   M1/M2 against the safe list above. Compare each pattern with the whole
 #   path using a full match (Python re.fullmatch, or \A...\Z), never `$`,
 #   which also matches before a final newline (flip red team, S4). The
@@ -138,26 +117,15 @@
 # - Tests for the checker: mixed-case safe and protected paths (red team 2,
 #   N7); a directory named README.md holding Cargo.toml; a symlink at a safe
 #   path; a protected symlink whose target is a safe file; an executable
-#   .dart file; a submodule; a non-ASCII path; a rename from core/ into
-#   apps/regression/lib/; apps/regression/lib/build.yaml (not .dart, so
-#   protected); a nested CLAUDE.md under apps/regression/lib/;
-#   apps/regression/test/flutter_test_config.dart,
-#   apps/regression/integration_test/flutter_test_config.dart and
-#   apps/regression/test/sub/flutter_test_config.dart (all protected, M8a);
-#   apps/regression/lib/fixture_pkg/hook/build.dart and
-#   apps/regression/test/fixtures/pkg/tool/gen.dart (protected, M8b);
-#   apps/regression/lib/x/bin/main.dart and
-#   apps/regression/integration_test/test_driver/app.dart (protected, M8b);
-#   a .dart file under apps/regression/lib/ named as a builder by a
-#   build.yaml (protected, M8c); apps/regression/test/fixtures/pkg/a.dart
-#   with apps/regression/test/fixtures/pkg/pubspec.yaml beside it
-#   (protected, M8d); README.md followed by a newline and
-#   apps/regression/lib/a<newline>b.dart (protected, M6); a symlink whose
+#   .md file; a submodule; a non-ASCII path; a rename from core/ into
+#   docs/research/; docs/research/sub/a.md (protected: one level only);
+#   apps/regression/lib/main.dart and apps/regression/test/a_test.dart
+#   (protected: the regression app's code is off the list, E0.1-14 (a));
+#   README.md followed by a newline
+#   and docs/research/a<newline>b.md (protected, M6); a symlink whose
 #   target uses .., one that chains through a second symlink, an absolute
 #   target and a looping target (M5, the last two protect the whole
 #   change).
-# - CI jobs that run safe-path code (regression app tests) must hold no
-#   release or deploy secrets: light review must not reach a secret.
 # - The commit check is skipped by --no-verify, rebase, cherry-pick,
 #   commit-tree and GitHub squash-merge, which writes the message from the
 #   PR title (red team 2, N4). CI must check the commits that land on main,

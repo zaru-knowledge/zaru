@@ -12,9 +12,9 @@
 # Default owner (owner answer E0.1-12, protected by default, hive card
 # HAG-59): every path in the repo has an owner. The first line below gives
 # everything to the team; the lines after it narrow that, and the owner
-# lines stay last so they win. Which group the default should be is asked in
-# owner-queue E0.1-14 (b); until answered, the team holds it, as it holds
-# every other path that is not a binding doc or record.
+# lines stay last so they win. The default is the team: owner answer
+# E0.1-14 (b) (hive card HAG-71), 2026-12-09, owner's words: "The
+# Engineering team".
 #
 # The pattern lines below the default come from the old protected list and
 # are kept as they were (they now repeat the default for the team, and say
