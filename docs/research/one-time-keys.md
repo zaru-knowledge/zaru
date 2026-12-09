@@ -4,7 +4,9 @@
 
 The owner's note on HAG-65, word for word:
 
-> ZCash does an operation where keys are thrown away and re-issued on certain operations, we could do the same for Zaru and its end users.
+> Note: I believe ZCash does an operation where keys are thrown away and re-issued on certain operations, we could do the same for Zaru and its end users.
+
+(The note was added to the owner's chosen option on HAG-65, "Fresh key per session + vault + optional in-person secret".)
 
 This note says exactly which Zcash keys are single-use and why, maps each to what Zaru already has, and lists where the same idea would add protection that Zaru does not yet design. Zcash is a design reference, not a rule ([ADR-0069]): every candidate below must stand on the binding docs and on approved primitives only (SHAKE256, ML-KEM-1024 with Classic McEliece, SLH-DSA, ML-DSA, AES-256-GCM-SIV, Argon2id). Zcash's own constructions are elliptic-curve based and cannot be copied (D-004, [ADR-0046]); only the structure carries over.
 
@@ -43,7 +45,7 @@ Read first-hand in the protocol specification's TeX source (`zcash/zips`, branch
 | Zcash idea | Zaru's equivalent | Status |
 |---|---|---|
 | Z-c fresh ephemeral key per encryption | Fresh ephemeral D-007 exchange per strict-channel session, re-keyed in long sessions, renewals always both families [SC §B.5, D.2 Q2]; fresh ephemeral hybrid key per pairing [ADR-0036], plus a 256-bit QR secret so a recording alone is useless [ADR-0057]; OHTTP's KEM per request (D-014) | Designed; E0.9 specifies |
-| Z-b one-time derivative of a long-term key, shown instead of the key | The sign-in proof reveals `R`, `P`, `N`, `app_id`, challenge, never `s_d` or `k_id` [ADR-0034]. STARKs need no re-randomised signature key: the proof itself authorises, so Z-b's reason (hardware wallets that cannot prove) does not arise | Designed |
+| Z-b one-time derivative of a long-term key, shown instead of the key | The sign-in proof reveals `R`, `P`, `N`, `app_id`, challenge, never `s_d` or `k_id` [ADR-0034]. STARKs need no separate signature key: the proof itself authorises, so there is no long-term validating key on show to re-randomise. Why Zcash keeps proof and signature apart (for example so a device that cannot make proofs can still sign) was not read for this note and is **UNVERIFIED** | Designed |
 | Z-e nullifier: one-time tag, retire on use | Sign-in nullifier `N`, being reshaped toward Zcash's structure so the verifier cannot force a repeat [ADR-0045]; per-epoch write-slot nullifiers [ADR-0035] (E2.4); per-record delete preimage, which "links only that record" [A:130] | Designed; E0.9 and E2.4 |
 | Z-d unlinkable addresses per counterparty | Per-app pseudonym `P` [A:81]; since [ADR-0047] a separate account (separate `k_id`) per app install, so apps cannot link a user even by comparing keys. Stronger than Z-d | Decided |
 | Fresh unlinkable storage locations | Records at `SHAKE256("addr" ‖ k_coll ‖ seq)` [A:128], read by PIR (D-013) | Designed |
@@ -60,6 +62,8 @@ So, of the owner's starting list, the per-session two-family key exchange, renew
 - **total in linkage:** the holder can compute every address of the account, so even records it cannot fetch are attributed;
 - **permanent:** the threat model lists "keep access after the owner notices" (T-5) and "use keys already extracted" (T-6) with only "`k_data` rotates after a compromise" as the answer, and OP-3 leaves that undefined ([`docs/threat-model.md`] T-5, T-6, OP-3).
 
+Since [ADR-0047] each app install has its own `k_id`, `k_data` and recovery kit, so all of this, and every candidate below, applies per app account: a leak of one app's `k_data` opens that app's records only, and a re-key or a kit reprint is per app.
+
 A per-record key that is *derived* from `k_data` is not a one-time key in Zcash's sense: it can be re-derived at any time from the root. That is the place where "throw away and re-issue" adds real protection.
 
 ## 4. Candidate places
@@ -68,8 +72,8 @@ Each candidate: what it is, the threat it closes, its cost, and what it touches 
 
 ### C1. Destroyable per-record keys (forward protection for deleted records)
 
-- **What.** Each record gets a fresh random 256-bit key at write time, not one derived from `k_data`. The record key is stored only wrapped (AES-256-GCM-SIV) under a key the client can later erase. Two shapes: (a) a **key-wrapping record** per collection that the client rewrites without the destroyed key; (b) a **puncturable key tree**: a hash tree of keys built from SHAKE256 (a GGM-style tree, symmetric only), where deleting one leaf replaces its ancestors with their other children, so the leaf key can never be recomputed. Shape (b) is a known construction in the forward-secure storage literature; its exact name and best variant are **UNVERIFIED** here and are for the consultants.
-- **Threat closed.** A record deleted at the "key destruction" level of [ADR-0071] stays unreadable even if the attacker kept the ciphertext (a malicious or subpoenaed server, a backup, an OHTTP recording) and later gets `k_data` or the device. Today a deleted record whose ciphertext survives is readable by anyone who later gets `k_data`; the card behind [ADR-0071] said so ("a future key leak opens deleted records").
+- **What.** Each record gets a fresh random 256-bit key at write time, not one derived from `k_data`. The record key is stored only wrapped (AES-256-GCM-SIV) under a key the client can later erase. Two shapes: (a) a **key-wrapping record** per collection that the client rewrites without the destroyed key; (b) a **puncturable key tree**: a hash tree of keys built from SHAKE256 (a GGM-style tree, symmetric only), where deleting one leaf replaces its ancestors with their other children, so the leaf key can never be recomputed. Shape (b) is a construction on SHAKE256, not a new primitive, but it must follow a published construction with consultant review, never one invented here (CLAUDE.md: never hand-roll). It is a known construction in the forward-secure storage literature; its exact name and best variant are **UNVERIFIED** here and are for the consultants.
+- **Threat closed.** A record deleted at the "key destruction" level of [ADR-0071] stays unreadable even if the attacker kept the ciphertext (a malicious or subpoenaed server, a backup, an OHTTP recording) and later gets `k_data` or the device. Today a deleted record whose ciphertext survives is readable by anyone who later gets `k_data`; [ADR-0071] records this in the option text for marker-only deletes ("a future key leak opens deleted records").
 - **Cost.** Wrapping metadata per collection (tens of bytes per record, padded into D-013's buckets); each delete rewrites a wrap record or tree path; sync must carry wrap updates in order. [ADR-0071]'s own warning applies: re-writing surviving keys in one burst can link them as one user's, so updates must be spread out and padded.
 - **Conflicts.** *D-015 kit:* a fresh random record key is not on the kit. Either the wrap state lives in the vault encrypted under a `k_data`-derived key (then the kit recovers everything *not* destroyed, which is the goal, and destruction is real only once the wrap entry is erased from every copy the attacker can reach, which the server cannot be trusted to do), or the scheme fails recovery. This is the hard part, and exactly why it is a consultant question. *D-013 append-only:* already in conflict for deletes ([ADR-0071], owner-queue E0.6-26 (a)); C1 adds nothing new there. *[ADR-0035] sync* walks a deterministic address sequence; record keys becoming random does not change addresses, which can stay derived. *[ADR-0056]*: a server that withholds the "destroy" update can only make destruction fail to propagate, not reverse it.
 
@@ -129,13 +133,13 @@ Nothing below is decided. Plain version first, then the technical version for E0
 
 ### Plain version
 
-**Q1. New keys versus the paper kit.** If Zaru makes new data keys after a phone is lost or removed, the paper recovery kit you printed before no longer opens anything written afterwards. What should happen?
+**Q1. New keys versus the paper kit.** If Zaru makes new data keys after a phone is lost or removed, the paper recovery kit you printed before no longer opens anything written afterwards. (Each app on a device has its own account and kit, ADR-0047, so this is per app.) What should happen?
 - **Ask the user to print a new kit after each re-key (recommended).** A thief with old keys reads nothing new. Cost: the app must prompt the user, and an old kit then recovers only older data.
 - **Keep one kit forever; new keys are derived from what is on it.** No reprinting. But anyone holding the old keys can also derive the new ones, so re-keying protects nothing.
 - **Do not add new data keys.** Simplest. A thief who copied the keys once reads that user's data forever.
 
 **Q2. Old data after a re-key.** After new keys are made, should older records be re-locked under them?
-- **Yes, slowly in the background (recommended).** Eventually even old records need the new key. Done slowly so the server cannot tell the records belong together.
+- **Yes, slowly in the background (recommended).** Eventually even old records need the new key. Done slowly so it is harder for the server to tell the records belong together; spreading lowers that risk, it does not remove it.
 - **No; only new records use the new key.** Cheaper. A thief who copied the old keys can still read old records if they get the stored copies.
 
 **Q3. Delete that truly destroys.** For apps that choose "erase everything" deletes (your answer on delete levels, card HAG-49), should Zaru give each record its own key that is destroyed on delete, so a deleted record stays unreadable even if keys leak later?
