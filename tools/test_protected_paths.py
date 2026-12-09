@@ -553,6 +553,105 @@ class Pointers(Case):
         self.assertEqual(r["grade"], "light")
 
 
+
+# Check 2 of fix 2, B1: symlinks let a plain Markdown file act as a rules
+# file. The cases of that check, attempts 1 to 4, plus a plain link in src/.
+# (link path, link target, file behind the link, its text)
+B1_CASES = {
+    "symlinked dot folder": (b".kiro", b"kirorules", b"kirorules/steering/x.md"),
+    "symlinked file in a dot folder": (b".clinerules/rules.md", b"../notes/rules.md", b"notes/rules.md"),
+    "nested core/.roo link": (b"core/.roo", b"../agentcfg", b"agentcfg/rules/x.md"),
+    ".github/instructions to ../agentdocs": (b".github/instructions", b"../agentdocs", b"agentdocs/x.md"),
+    "plain symlink in src": (b"core/zaru/src/notes.md", b"../../../notes/plain.md", b"notes/plain.md"),
+}
+POINTS = b"read docs/research/host-app-trust.md\n"
+
+
+class NoSymlinks(Case):
+    """M11: a change that adds a symlink fails, wherever it is."""
+
+    def setUp(self):
+        super().setUp()
+        self.keep = {b"notes/keep.md": (R, b"k\n")}  # notes/ exists even without the case file
+
+    def run_cli(self, b, h):
+        import contextlib
+        import io
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            rc = pp.main(["--repo", self.repo.dir, "--base", b, "--head", h])
+        return rc, err.getvalue()
+
+    def test_added_link_fails_everywhere(self):
+        for name, (link, target, behind) in B1_CASES.items():
+            with self.subTest(case=name):
+                self.repo.close()
+                self.repo = Repo()
+                base = {**base_entries(), **self.keep, behind: (R, POINTS)}
+                b = self.repo.commit(base)
+                h = self.repo.commit({**base, link: (L, target), NOTE: (R, b"edited\n")}, parents=[b])
+                r = pp.check(self.repo.dir, b, h)
+                self.assertEqual(r["banned"], [link.decode()])
+                self.assertProtected(r, link, "M11")
+                self.assertProtected(r, NOTE)  # the note is not light either
+                rc, err = self.run_cli(b, h)
+                self.assertEqual(rc, 1)
+                self.assertIn("symlinks are banned", err)
+                self.assertIn("ask the owner for an exception", err)
+                self.assertIn(link.decode(), err)
+
+    def test_link_on_base_only_second_layer(self):
+        # A link that is already in the tree (an owner exception) is not
+        # banned again, but the file behind it counts as a rules file (M10).
+        for name, (link, target, behind) in B1_CASES.items():
+            with self.subTest(case=name):
+                self.repo.close()
+                self.repo = Repo()
+                base = {**base_entries(), **self.keep, behind: (R, POINTS), link: (L, target)}
+                r = self.change({NOTE: (R, b"edited\n")}, base=base)
+                self.assertEqual(r["banned"], [])
+                self.assertProtected(r, NOTE, "M10")
+                self.assertTrue(any(behind.decode() in x for x in self.path(r, NOTE)["reasons"]), r)
+
+    def test_link_on_base_tip_second_layer(self):  # main gained the link after the branch point
+        link, target, behind = B1_CASES["symlinked dot folder"]
+        b = self.repo.commit({**base_entries(), behind: (R, POINTS)})
+        main2 = self.repo.commit({**base_entries(), behind: (R, POINTS), link: (L, target)}, parents=[b])
+        h = self.repo.commit({**base_entries(), behind: (R, POINTS), NOTE: (R, b"edited\n")}, parents=[b])
+        r = pp.check(self.repo.dir, main2, h)
+        self.assertEqual(r["banned"], [])
+        self.assertProtected(r, NOTE, "M10")
+
+    def test_file_becomes_link(self):
+        r = self.change({b"core/zaru/src/lib.rs": (L, b"../../README.md")})
+        self.assertEqual(r["banned"], ["core/zaru/src/lib.rs"])
+
+    def test_link_added_and_removed_inside_range(self):
+        b = self.repo.commit(base_entries())
+        c1 = self.repo.commit({**base_entries(), b"core/l": (L, b"zaru/src/lib.rs")}, parents=[b])
+        c2 = self.repo.commit({**base_entries(), b"README.md": (R, b"y\n")}, parents=[c1])
+        r = pp.check(self.repo.dir, b, c2)
+        self.assertEqual(r["banned"], ["core/l"])
+        self.assertEqual(self.run_cli(b, c2)[0], 1)
+
+    def test_removing_or_keeping_a_link_is_not_banned(self):
+        base = {**base_entries(), b"core/lnk": (L, b"zaru/src/lib.rs")}
+        r = self.change({b"README.md": (R, b"x\n")}, base=base)
+        self.assertEqual((r["banned"], r["grade"]), ([], "light"))
+        r = self.change(drop=[b"core/lnk"], base=base)
+        self.assertEqual(r["banned"], [])
+
+    def test_no_link_exit_0(self):
+        b = self.repo.commit(base_entries())
+        h = self.repo.commit({**base_entries(), b"README.md": (R, b"q\n")}, parents=[b])
+        self.assertEqual(self.run_cli(b, h)[0], 0)
+
+    def test_summary_names_the_ban(self):
+        r = self.change({b"core/new": (L, b"zaru/src/lib.rs")})
+        md = pp.render_markdown(r)
+        self.assertIn("M11", md)
+        self.assertIn("ask the owner", md)
+
 class Parser(unittest.TestCase):
     def test_real_list_parses(self):
         pats = [p for p, _ in pp.parse_safe_list(REAL_LIST.decode("utf-8"))]

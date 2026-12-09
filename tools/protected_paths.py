@@ -3,7 +3,7 @@
 """Protected-path checker (E0.2).
 
 Decides whether a change gets the light review or the heavy review, by the
-rules M1 to M10 in .github/protected-paths (E0.1-12, E0.1-14, E0.2-2). Every path is
+rules M1 to M11 in .github/protected-paths (E0.1-12, E0.1-14, E0.2-2). Every path is
 protected unless it passes every rule; one protected path makes the whole
 change protected.
 
@@ -18,8 +18,10 @@ Usage:
               the change itself: a change must not grade itself.
 
 Exit status: 0 when a grade was computed (light or protected; read the
-output), 2 on any error. An error means the change is treated as protected
-and the check fails (fail closed).
+output), 1 when a grade was computed but the change adds a symlink (M11:
+protected, and the check fails until the owner grants an exception), 2 on
+any error. An error means the change is treated as protected and the check
+fails (fail closed).
 
 What is checked (the file's "Notes for E0.2"):
   - Paths: `git diff -z --name-only --no-renames` (M7) for every commit in
@@ -32,7 +34,10 @@ What is checked (the file's "Notes for E0.2"):
     names), M3 + M1/M2 (case-folded whole-path full match against the safe
     list), M9 (research note names, case-sensitive), then M10 (no agent
     instruction file, file under a dot folder or non-Markdown file in any
-    tree checked names it, as one run or as separate runs joined in code).
+    tree checked names it, as one run or as separate runs joined in code;
+    a file a symlink resolves to counts as a tool file too).
+  - Whole change: M11 (no commit in the range adds a symlink, git mode
+    120000, anywhere in the repo).
   - Trees checked for M5 and M10: every new tree of the range and the base
     tip, which lands with the change. A grade holds only against the base
     it was computed for: re-grade when the base moves.
@@ -69,6 +74,14 @@ MODE_SYMLINK = "120000"
 MODE_TREE = "040000"
 
 MAX_LINK_STEPS = 64
+
+M11_REASON = "M11: the change adds a symlink (mode 120000); symlinks are banned"
+M11_ERROR = (
+    "this change adds a symlink (git mode 120000), and symlinks are banned in "
+    "this repo (rule M11 in .github/protected-paths). Replace the link with a "
+    "regular file, or ask the owner for an exception (docs/owner-queue.md or an "
+    "owner-needed issue) before merging. Symlinks added: "
+)
 
 REVIEW_GATES = {
     "light": [
@@ -429,6 +442,17 @@ def _unescape(data: bytes) -> bytes:
     return M10_SEPARATORS.sub(b"/", data)
 
 
+def is_link_target(path: bytes, links: LinkTargets | None) -> bool:
+    """M10 second layer (check 2 of fix 2, B1): the path is, or sits under,
+    what a symlink in a tree checked resolves to. A tool reads its rules at
+    the link's path (.kiro/steering/x.md), so the file behind it is a rules
+    file whatever its own name says."""
+    if links is None or not is_printable_ascii(path):
+        return False
+    folded = path.decode("ascii").lower()
+    return any(folded == t or folded.startswith(t + "/") for t in links.targets)
+
+
 def is_pointer_file(path: bytes, mode: str) -> bool:
     """M10: an agent instruction file (M8), any file under a folder whose
     name starts with "." (check 1 of fix 1, B1: agent tools keep their rules
@@ -528,7 +552,8 @@ def _joined_names(runs: dict[str, list[int]], target: str) -> str | None:
     return found
 
 
-def pointer_scan(git: Git, trees: list[str], safe: list[str]) -> tuple[dict[str, list[str]], list[str]]:
+def pointer_scan(git: Git, trees: list[str], safe: list[str],
+                 links: LinkTargets | None = None) -> tuple[dict[str, list[str]], list[str]]:
     """M10 over every tree checked. Returns (safe path -> pointer files that
     name it, warnings). A warning is a pointer file that holds the file's
     name or stem but no reference that resolves to it: shown, not graded."""
@@ -561,7 +586,11 @@ def pointer_scan(git: Git, trees: list[str], safe: list[str]) -> tuple[dict[str,
                 continue
             ref = rec.split(b":", 1)[1] if b":" in rec else rec
             mode, oid = entries.get(ref, (None, None))
-            if mode is None or not is_pointer_file(ref, mode):
+            if mode is None or mode not in (MODE_REGULAR, "100755"):
+                continue
+            if not is_pointer_file(ref, mode) and not (
+                is_link_target(ref, links) and ref.decode("latin-1").lower() not in M10_EXEMPT
+            ):
                 continue
             ref_text = show(ref)
             ref_dir = ref.decode("latin-1").lower().split("/")[:-1]
@@ -672,10 +701,26 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
         results.append({"path": show(path), "safe": not reasons, "reasons": reasons})
 
     # M10 runs last, on the paths every other rule found safe.
-    named, warnings = pointer_scan(git, trees, [r["path"] for r in results if r["safe"]])
+    named, warnings = pointer_scan(git, trees, [r["path"] for r in results if r["safe"]], links)
     for r in results:
         for ref in named.get(r["path"], []):
-            r["reasons"].append(f"M10: named by {ref!r} (an agent instruction file, a file in a dot folder or a non-Markdown file)")
+            r["reasons"].append(f"M10: named by {ref!r} (an agent instruction file, a file in a dot folder, a non-Markdown file or a symlink target)")
+            r["safe"] = False
+
+    # M11: no commit in the range adds a symlink, anywhere (check 2 of fix 2,
+    # B1). An added link is a new path with mode 120000 or a path whose mode
+    # becomes 120000, in any diff of the range.
+    banned: list[str] = []
+    for path in sorted(seen):
+        for old, new in seen[path]:
+            new_e = git.tree(new).get(path)
+            old_e = git.tree(old).get(path)
+            if new_e is not None and new_e[0] == MODE_SYMLINK and (old_e is None or old_e[0] != MODE_SYMLINK):
+                banned.append(show(path))
+                break
+    for r in results:
+        if r["path"] in banned:
+            r["reasons"].append(M11_REASON)
             r["safe"] = False
 
     if not results:
@@ -694,6 +739,7 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
         "list_rev": list_c,
         "safe_patterns": [orig for orig, _ in patterns],
         "poison": links.poison,
+        "banned": banned,
         "paths": results,
         "warnings": warnings,
         "review_gates": REVIEW_GATES[grade],
@@ -711,6 +757,8 @@ def render_text(r: dict) -> str:
     lines.append(f"  range: {r['merge_base'][:16]}..{r['head'][:16]}; safe list from {r['list_rev'][:16]}")
     for p in r["poison"]:
         lines.append(f"  poison: {p}")
+    for p in r["banned"]:
+        lines.append(f"  banned symlink (M11): {p}")
     for p in r["paths"]:
         mark = "safe     " if p["safe"] else "protected"
         lines.append(f"  - {mark} {p['path']}")
@@ -732,6 +780,9 @@ def render_markdown(r: dict) -> str:
     out += ["", "**Review gates that apply:**", ""]
     out += [f"- {g}" for g in r["review_gates"]]
     out.append(f"- {r['star_gates']}")
+    if r["banned"]:
+        out += ["", "**Symlinks added, which M11 bans (the check fails; ask the owner for an exception):**", ""]
+        out += [f"- {md_code(p)}" for p in r["banned"]]
     if r["poison"]:
         out += ["", "**Symlinks that protect the whole change (M5):**", ""]
         out += [f"- {md_code(p)}" for p in r["poison"]]
@@ -740,7 +791,7 @@ def render_markdown(r: dict) -> str:
         out += [f"- {md_code(w)}" for w in r["warnings"]]
     out += ["", "| path | grade | reasons |", "|---|---|---|"]
     for p in r["paths"]:
-        reasons = "; ".join(p["reasons"]).replace("|", "\\|") or "passes M1-M10"
+        reasons = "; ".join(p["reasons"]).replace("|", "\\|") or "passes M1-M11"
         out.append(f"| {md_code(p['path'])} | {'safe' if p['safe'] else 'protected'} | {md_code(reasons)} |")
     return "\n".join(out) + "\n"
 
@@ -766,6 +817,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.summary:
         with open(args.summary, "a", encoding="utf-8") as f:
             f.write(render_markdown(result))
+    if result["banned"]:
+        print("protected-path check FAILED (M11): " + M11_ERROR + ", ".join(result["banned"]), file=sys.stderr)
+        return 1
     return 0
 
 

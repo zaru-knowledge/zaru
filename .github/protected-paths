@@ -38,7 +38,8 @@
 # every code path, the regression app's own source included (E0.1-14 (a)).
 #
 # ---------------------------------------------------------------------------
-# MATCHING RULES (part of the list approved in E0.1-14; M10 from E0.2-2). The
+# MATCHING RULES (part of the list approved in E0.1-14; M10 from E0.2-2;
+# M11 an agent decision, see M11). The
 # checker (E0.2) must apply all of them; a path that fails any one is
 # PROTECTED.
 #
@@ -161,6 +162,23 @@
 #     files that are not pointer files are not followed. A pointer file
 #     that holds a safe file's stem without such a reference is shown as a
 #     warning and does not change the grade.
+#     Second layer behind M11 (check 2 of fix 2, B1): a file that a
+#     symlink in a tree checked resolves to (by M5's resolution), or that
+#     sits under a folder a symlink resolves to, is a pointer file too,
+#     whatever its name: a tool reads its rules through the link's path.
+# M11. No symlinks (check 2 of fix 2, B1; an agent decision, recorded in
+#     docs/reviews/e0.2-ci/7-fix-report.md, that the owner may reverse).
+#     A change that adds a symlink (git mode 120000) anywhere in the repo,
+#     in any commit that lands on main, fails the check: a new path with
+#     mode 120000, or an existing path whose mode becomes 120000. A link
+#     makes a file read under a name its own path does not show, which
+#     every rule above judges by. The checker marks the path protected,
+#     lists it under "banned" and exits 1; the policy workflow has a job
+#     that fails on the same condition. An exception needs the owner's
+#     explicit answer (ask through docs/owner-queue.md or an owner-needed
+#     issue); it is then recorded here. M4, M5 and M10's second layer stay
+#     in force for links already in a tree (the base tip, or an approved
+#     exception).
 # ---------------------------------------------------------------------------
 
 # SAFE LIST (light review). Owner-queue E0.1-14 (a): "Trim it".
@@ -190,7 +208,7 @@
 # - Algorithm: take the paths from M7 for the commits that land on main (not
 #   only the PR head). For each path apply M6, M4, M5, M8, then M3
 #   and M1/M2 against the safe list above, then M9 for a path that matched
-#   /docs/research/*.md (on the name as committed, not folded), then M10. Compare each pattern with the whole
+#   /docs/research/*.md (on the name as committed, not folded), then M10, and M11 for the whole change. Compare each pattern with the whole
 #   path using a full match (Python re.fullmatch, or \A...\Z), never `$`,
 #   which also matches before a final newline (flip red team, S4). The
 #   change is light review only if EVERY path passes; one protected path

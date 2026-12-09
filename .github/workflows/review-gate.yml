@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Review gate (E0.2): grades every pull request "light" or "protected" by
-# .github/protected-paths (rules M1 to M10), labels it, and writes which review
+# .github/protected-paths (rules M1 to M11), labels it, and writes which review
 # gates apply into the run summary. Reports only: on the free plan GitHub
 # enforces nothing; agents hold the merge policy (owner answer HAG-17,
 # CLAUDE.md "Merge policy").
@@ -31,6 +31,9 @@
 # A head commit whose message holds a skip instruction ([skip ci] and the
 # like) skips every pull_request workflow, so their checks never go red;
 # this gate still runs (pull_request_target) and fails then (red team 2, S2).
+#
+# A change that adds a symlink (rule M11) is graded protected and fails the
+# run: the checker exits 1 for it. Only the owner can grant an exception.
 #
 # Every action is pinned by full commit hash; the tag is a comment.
 
@@ -114,8 +117,11 @@ jobs:
           python3 "$checker" --repo change --base "$BASE" --head "$HEAD" \
             --json "$RUNNER_TEMP/grade.json" --summary "$GITHUB_STEP_SUMMARY"
           rc=$?
-          if [ "$rc" -eq 0 ]; then
+          # 0: graded. 1: graded, but the change adds a symlink (M11), which
+          # is always protected and fails the run below. Anything else: error.
+          if [ "$rc" -eq 0 ] || [ "$rc" -eq 1 ]; then
             grade=$(python3 -c 'import json,sys; g=json.load(open(sys.argv[1]))["grade"]; assert g in ("light","protected"); print(g)' "$RUNNER_TEMP/grade.json") || grade=protected
+            if [ "$rc" -eq 1 ]; then grade=protected; echo "banned=true" >> "$GITHUB_OUTPUT"; else echo "banned=false" >> "$GITHUB_OUTPUT"; fi
             echo "grade=$grade" >> "$GITHUB_OUTPUT"
             echo "failed=false" >> "$GITHUB_OUTPUT"
           else
@@ -135,6 +141,11 @@ jobs:
 
       - name: label the pull request
         # always(): a failed or skipped grade still gets the "protected" label.
+        # The label follows the grade only. A run that fails for another
+        # reason (a skip instruction in the head commit, or a symlink M11
+        # bans) can still leave "light" here while the run is red: the
+        # merge rule reads this workflow's check run, never the label alone
+        # (check 1 of fix 1, nit).
         if: always() && github.event_name == 'pull_request_target'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -158,6 +169,12 @@ jobs:
         if: always() && steps.grade.outputs.failed != 'false'
         run: |
           echo "::error::the protected-path check could not grade this change; it is treated as protected"
+          exit 1
+
+      - name: fail on an added symlink (M11)
+        if: always() && steps.grade.outputs.banned == 'true'
+        run: |
+          echo "::error::this change adds a symlink (git mode 120000), and symlinks are banned in this repo (rule M11 in .github/protected-paths). Replace the link with a regular file, or ask the owner for an exception (docs/owner-queue.md or an owner-needed issue) before merging."
           exit 1
 
       - name: fail on a skip instruction

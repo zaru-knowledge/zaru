@@ -9,6 +9,9 @@
 # - SPDX headers: tools/spdx_headers.py (red team 2, S4).
 # - Tests of the tools: the protected-path checker, the SPDX check and the
 #   commit-msg hook.
+# - No symlinks (rule M11 in .github/protected-paths, check 2 of fix 2, B1):
+#   its own job, plain git, fails if any commit that would land on main adds
+#   a path with git mode 120000. The owner may grant an exception.
 # - Protected-path grade, informational: the change's own checker grading
 #   the change. The grade that counts comes from review-gate.yml, which runs
 #   the base branch's checker; this step exists so a change to the checker
@@ -92,7 +95,7 @@ jobs:
           python3 tools/test_spdx_headers.py
           python3 tools/test_protected_paths.py
 
-      - name: protected-path grade (informational, self-graded)
+      - name: protected-path grade (informational, self-graded; exits 1 if M11 bans a symlink)
         if: github.event_name == 'pull_request'
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -102,3 +105,50 @@ jobs:
           echo "counts is the 'review-gate' run, which uses the base branch's checker."
           python3 tools/protected_paths.py --base "$PR_BASE" --head "$PR_HEAD" \
             --summary "$GITHUB_STEP_SUMMARY"
+
+  no-symlinks:
+    name: no symlinks (M11)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout: "!/*"
+          sparse-checkout-cone-mode: false
+
+      # Every commit in the range against each of its parents (-m; --root for
+      # a first commit), renames off: a line whose new mode is 120000 and whose
+      # old mode is not adds a symlink. Paths are only printed, never run.
+      - name: fail on any added symlink
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -eu
+          if [ "$EVENT" = pull_request ]; then
+            base=$PR_BASE; head=$PR_HEAD
+          else
+            base=$PUSH_BEFORE; head=$PUSH_AFTER
+          fi
+          zero=$(printf '%0*d' "${#head}" 0)
+          if [ "$base" = "$zero" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "::error::base commit $base not available; cannot list the commits to check (fail closed)"
+            exit 1
+          fi
+          out="$RUNNER_TEMP/added-links"
+          : > "$out"
+          for c in $(git rev-list "$(git merge-base "$base" "$head")..$head"); do
+            git diff-tree -r -m --root --no-renames --no-commit-id --raw "$c" |
+              awk -v c="$c" '$2 == "120000" && $1 != ":120000" { sub(/^[^\t]*\t/, ""); print c "  " $0 }' >> "$out"
+          done
+          if [ -s "$out" ]; then
+            cat "$out"
+            echo "::error::this change adds a symlink (git mode 120000), and symlinks are banned in this repo (rule M11 in .github/protected-paths). Replace the link with a regular file, or ask the owner for an exception (docs/owner-queue.md or an owner-needed issue) before merging."
+            exit 1
+          fi
+          echo "no symlink added"
