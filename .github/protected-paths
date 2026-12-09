@@ -1,0 +1,25 @@
+# Zaru protected paths (E0.1), copied from CLAUDE.md "Merge policy".
+#
+# A change to any path below needs, on top of CI, the regression app and one
+# independent review: the red-team check (E13) and a second independent
+# review. Tasks marked ★ in the plan also need 3 red-team agents and
+# consultant sign-off. Source of truth: CLAUDE.md. Keep both in step.
+#
+# Format: one pattern per line, gitignore / CODEOWNERS syntax, paths from the
+# repo root. Lines starting with # are comments. CI enforcement is E0.2.
+
+/core/
+/circuits/
+/services/identity/
+/services/vault/
+/services/pir/
+/sdk/**/keys/
+/docs/spec/
+/CLAUDE.md
+/docs/decisions.md
+
+# "CI and release config" is protected too. Its paths exist only once E0.2
+# picks the CI system; E0.2 adds them here.
+#
+# Whether .github/CODEOWNERS and this file are themselves protected is open:
+# owner queue E0.1-5.

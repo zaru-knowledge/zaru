@@ -1,0 +1,18 @@
+# Zaru CODEOWNERS (E0.1).
+#
+# Owner lines are pending: the owner's GitHub handle is not yet known
+# (owner queue E0.1-1). Until then this file assigns no owners.
+#
+# Once answered, each protected path from .github/protected-paths gets an
+# owner line here, in the same order:
+#
+#   /core/
+#   /circuits/
+#   /services/identity/
+#   /services/vault/
+#   /services/pir/
+#   /sdk/**/keys/
+#   /docs/spec/
+#   /CLAUDE.md
+#   /docs/decisions.md
+#   (CI and release config paths, added by E0.2)
