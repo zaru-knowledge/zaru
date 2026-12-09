@@ -33,11 +33,13 @@ Protected paths are listed in [.github/protected-paths](.github/protected-paths)
 
 ## Commits
 
-Commits follow conventional commits (owner answer E0.1-2). Turn on the local check once per clone:
+Commits follow conventional commits (owner answer E0.1-2). Turn on the local check once per clone by copying the hook into your local hooks directory:
 
 ```sh
-git config core.hooksPath tools/git-hooks
+cp tools/git-hooks/commit-msg "$(git rev-parse --git-path hooks)/" && chmod +x "$(git rev-parse --git-path hooks)/commit-msg"
 ```
+
+Do not point `core.hooksPath` at the tracked `tools/git-hooks/`: any branch could then add hooks there that run on your machine as soon as you check it out. Copy again after the hook changes.
 
 Allowed types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `build`, `perf`, `revert`. The scope is optional and free-form; `!` or a `BREAKING CHANGE:` footer marks a breaking change. Tests: `sh tools/test-commit-msg.sh`. E0.2 runs the same check in CI.
 
