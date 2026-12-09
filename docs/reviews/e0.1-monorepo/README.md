@@ -9,5 +9,7 @@ The `body` of each reviewing agent's report, word for word, except that absolute
 | [3-red-team-1-FAIL.md](3-red-team-1-FAIL.md) | red team 1 | `7842b55` | FAIL |
 | [4-second-review-FAIL.md](4-second-review-FAIL.md) | second review | `ddd40ac` | FAIL |
 | [5-red-team-2-FAIL.md](5-red-team-2-FAIL.md) | red team 2 | `ddd40ac` | FAIL |
+| [6-owner-answer-E0.1-13.md](6-owner-answer-E0.1-13.md) | none: change note from the agent that applied E0.1-13 | after `2962ecb` | not a review |
+| [7-check-3-FAIL-record-fix.md](7-check-3-FAIL-record-fix.md) | check 3, then the fix note | `ddd40ac..1fad2e5` | FAIL (on the record only) |
 
-The fixes for reports 4 and 5 are the commits after `ddd40ac`. They have not been reviewed yet.
+Note 6 and the fix part of note 7 are agents' notes, not reviews. Check 3 reviewed the fixes for reports 4 and 5 and the E0.1-13 change (`ddd40ac..1fad2e5`) and failed them on the record only: E0.1-12 was recorded as unanswered. The fix for that is the commit after `1fad2e5`. It has not been reviewed yet.

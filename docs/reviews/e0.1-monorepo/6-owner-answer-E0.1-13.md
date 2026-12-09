@@ -13,4 +13,4 @@ Red team 2 (report 5, B3) and owner-queue entry E0.1-13 found that the light-rev
 
 **Still open**
 
-E0.1-12 (protected by default, or keep adding to the list) is unanswered and may rewrite both bullets. This change edits `CLAUDE.md` and `docs/owner-queue.md`, both protected paths, so it needs the second review and the red-team check before merge. It has not been reviewed yet.
+E0.1-12 (protected by default, or keep adding to the list) was answered on 2026-12-09, before this change was made ("Flip: protected by default", hive card HAG-59); this note first called it unanswered, and note 7 corrects that. The flip is not applied on this branch; its own follow-up change may rewrite both bullets. This change edits `CLAUDE.md` and `docs/owner-queue.md`, both protected paths, so it needs the second review and the red-team check before merge. It has not been reviewed yet.

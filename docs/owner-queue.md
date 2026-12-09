@@ -99,6 +99,8 @@ Each entry needs:
   - An existing entity. Pro: no setup. Con: unknown fit.
 - **Recommendation:** ask counsel to advise on entity and jurisdiction as part of H6, before the trademark filing.
 
+## Answered
+
 ### E0.1-12 · Protected by default, or keep adding to the list?
 
 - **Date:** 2026-12-09 (hive card HAG-59, raised by red team 2)
@@ -118,9 +120,8 @@ Each entry needs:
   - C. "Keep the list; add only what runs code or steers agents": "Agent and editor config, CI scripts, build files and licence names. Leaves `docs/architecture.md` and the other services under light review."
   - D. "Leave the list as it is": "No more review load. The gaps found stay open until CI (E0.2) or a later round."
 - **Recommendation:** A (the card's recommended option). Each round has found a new class of file; only a default closes the class.
-- **Answer:** none yet (2026-12-09). Not implemented on branch `e0.1-monorepo`: when answered, it gets its own change.
-
-## Answered
+- **Answer (2026-12-09, owner's words):** "Flip: protected by default". The chosen option as the card showed it: label "Flip: protected by default", detail "Every change gets the second review and red team, except a short light-review list: docs prose that is not a binding or record doc, the regression app own source, and READMEs. Closes the whole class of gaps. More review work per change."
+- **Agent reading:** this is option A above. Not applied on branch `e0.1-monorepo`: the flip is applied in its own follow-up change after this branch merges. That sequencing was decided by god (the hive orchestrator), not by the owner: this branch only makes `main` stricter than it is today, and the flip has to define the exact light-review list, a protected edit to `CLAUDE.md` that needs its own red team. Until that change merges, `.github/protected-paths` is unchanged and the gaps listed above stay open.
 
 ### E0.1-13 · `CLAUDE.md`'s non-protected bullet now overlaps the protected list
 
@@ -135,7 +136,7 @@ Each entry needs:
   - D. You make the edit yourself. Pro: your wording. Con: waits for you.
 - **Recommendation:** C if you choose E0.1-12's flip, otherwise A. The flip rewrites this bullet anyway; without it, A removes the overlap in one line.
 - **Answer (2026-12-09, owner's words):** "Add one sentence now". The chosen option as the card showed it: label "Add one sentence now", detail (in a code span, because it holds its own quotation marks) `"A protected path always gets the heavy review, whatever this line says." It goes into the next change on the branch.`
-- **Agent reading:** this is option B above, with the card's wording of the sentence, not the wording option B shows here. Done in `CLAUDE.md`: the sentence "A protected path always gets the heavy review, whatever this line says." is added at the end of the **Non-protected paths** bullet of the Merge policy; nothing else in that file changed. E0.1-12 is still open and may rewrite both bullets.
+- **Agent reading:** this is option B above, with the card's wording of the sentence, not the wording option B shows here. Done in `CLAUDE.md`: the sentence "A protected path always gets the heavy review, whatever this line says." is added at the end of the **Non-protected paths** bullet of the Merge policy; nothing else in that file changed. E0.1-12 has since been answered ("Flip: protected by default") and is not applied on this branch; its own follow-up change may rewrite both bullets.
 
 ### E0.1-11 · Who owns the licence files and the planning records in CODEOWNERS?
 
