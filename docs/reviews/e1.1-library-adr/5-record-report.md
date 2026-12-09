@@ -35,7 +35,7 @@ Line numbers are in the files as committed on this branch.
 | E1.1-7 answered | 14 | Context names the approved allow-list. |
 | **Pins:** libcrux 0.0.13 from 2026-12-23 at E1.2 | 45, 84 | Selection table row and ML-KEM heading: pinned only on or after 2026-12-23, after re-running the check; 0.0.12 is not an agent's fallback (no key wiping). |
 | **Pins:** getrandom | 52, 70, 80 | `=0.4.3`; 0.4.4 allowed from 2026-12-21. |
-| **Pins:** compliant transitive versions | 54 | New "Transitive lock targets": `ctutils 0.4.8`, `hybrid-array 0.4.15`, `rand 0.10.4`, `block-buffer 0.12.2` (security exception). |
+| **Pins:** compliant transitive versions | 54 | New "Transitive lock targets": `ctutils 0.4.8`, `hybrid-array 0.4.15`, `rand 0.10.4`, `block-buffer 0.12.2` (security exception). Pre-fix wording; the correction is in "Agent readings to check", item 3, and the owner's one-off yes on HAG-74. |
 | Transitive table updated | 62, 64, 65, 67, 68, 70 | Header; libcrux row `rand 0.10.4` and sibling note; `version_check` under `generic-array`; `hybrid-array 0.4.15`, `ctutils 0.4.8` (×2); `getrandom 0.4.3`. |
 | **53 crates, not 51** | 60 | Graph paragraph: 53 = 52 normal (51 + `getrandom`) + `version_check`; 51 on armv7/wasm32; 6 build-time; 47 in the app (45). |
 | Duplicates | 74 | `rand` 0.8.8/0.10.4; the 7 pairs approved by name (E1.1-8). |
@@ -52,7 +52,7 @@ Line numbers are in the files as committed on this branch.
 | GitHub advisory scan in CI | 262 | Rules bullet. |
 | E1.1-3 answered | 264 | NEON gate: "owner approved E1.1-3 A". |
 | **E1.1-5:** cite #957, no new report | 265, 380 | Wrapper wiping bullet cites RustCrypto/password-hashes #957; "How it is applied" says why no report is drafted and that commenting is the owner's call (H11). |
-| **E1.1-9:** whole lock file; GitHub advisories count | 267 | Release-age rule: every `Cargo.lock` entry, lock-only ones included; a RustSec or GitHub advisory counts as a security fix; CI compares publish dates. |
+| **E1.1-9:** whole lock file; GitHub advisories count | 267 | Release-age rule: every `Cargo.lock` entry, lock-only ones included; a RustSec or GitHub advisory counts as a security fix; CI compares publish dates. Pre-fix wording; the correction is in "Agent readings to check", item 3. |
 | E1.1-6 answered | 273 | `aes 0.9.4`, floor 1.89. |
 | Owner questions intro | 291 | Now answered; points to "Owner answer"; names the two later corrections to question text. |
 | **Nit N2:** "Unicode table library" | 76, 326 | Licences paragraph and question E1.1-7 text. The card did not show this phrase. |
