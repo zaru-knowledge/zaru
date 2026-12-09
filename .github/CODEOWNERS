@@ -1,30 +1,80 @@
-# Zaru CODEOWNERS (E0.1). Owner answer E0.1-1, 2026-12-09.
+# Zaru CODEOWNERS (E0.1). Owner answers E0.1-1 and E0.1-6, 2026-12-09.
 #
-# The owner owns the binding docs, this file and .github/protected-paths
-# (owner answers E0.1-1 and E0.1-6). An org team owns the code paths,
-# /docs/spec/ and the rest of /.github/, but its name is not given yet, so
-# those paths carry no owner line: they are WAITING (owner queue E0.1-1,
-# still partly open).
+# The owner (@tnghieu) owns the binding docs, this file and
+# .github/protected-paths. The org team Engineering owns the code paths,
+# /docs/spec/ and the rest of /.github/ (owner answers E0.1-1 and E0.1-6).
+#
+# Team handle: the owner named the team "Engineering"; GitHub's handle is the
+# lowercased slug, @zaru-knowledge/engineering. Handle to be confirmed at
+# first push; the team needs write access to the repo (owner queue E0.1-1).
+#
+# This file covers the same paths as .github/protected-paths, pattern for
+# pattern, except the paths whose owner is not settled yet (owner queue
+# E0.1-11): LICENSE*, /docs/implementation-plan.md, /docs/owner-queue.md and
+# /docs/adr/. Those carry no owner line until the owner answers.
+#
+# Unlike .github/protected-paths, GitHub matches CODEOWNERS patterns with
+# regard to case, so a file named CARGO.LOCK gets no owner from the Cargo.lock
+# line here. The case-insensitive protected-path check (E0.2) catches it.
 #
 # GitHub applies the last matching line, so the owner lines stay last: the
-# team's /.github/ line, once enabled, must stay above the owner lines for
+# team's /.github/ line must stay above the owner lines for
 # /.github/CODEOWNERS and /.github/protected-paths.
 
-# WAITING: code paths, owned by an org team whose name is pending (E0.1-1).
-# /core/
-# /circuits/
-# /services/identity
-# /services/vault
-# /services/pir
-# /sdk/**/keys
-# (CI and release config paths outside .github/, added by E0.2)
+# Code paths (owner answer E0.1-1): the team.
+/core/                          @zaru-knowledge/engineering
+/circuits/                      @zaru-knowledge/engineering
+/services/identity              @zaru-knowledge/engineering
+/services/vault                 @zaru-knowledge/engineering
+/services/pir                   @zaru-knowledge/engineering
+/sdk/**/*key*                   @zaru-knowledge/engineering
 
-# WAITING: owned by the same org team, name pending (E0.1-1, E0.1-6).
-# /docs/spec/
-# /.github/
+# Build and toolchain config at any depth (code paths, owner answer E0.1-1).
+.cargo/                         @zaru-knowledge/engineering
+rust-toolchain*                 @zaru-knowledge/engineering
+.gitattributes                  @zaru-knowledge/engineering
+.gitignore                      @zaru-knowledge/engineering
 
-# Binding docs, this file and the protected-path list: the owner.
-/CLAUDE.md                  @tnghieu
-/docs/decisions.md          @tnghieu
-/.github/CODEOWNERS         @tnghieu
-/.github/protected-paths    @tnghieu
+# Package-manager config at any depth (code paths, owner answer E0.1-1).
+.npmrc                          @zaru-knowledge/engineering
+.yarnrc.yml                     @zaru-knowledge/engineering
+.yarnrc                         @zaru-knowledge/engineering
+bunfig.toml                     @zaru-knowledge/engineering
+gradle.properties               @zaru-knowledge/engineering
+
+# Manifests and lock files at any depth (code paths, owner answer E0.1-1).
+Cargo.toml                      @zaru-knowledge/engineering
+Cargo.lock                      @zaru-knowledge/engineering
+pubspec.yaml                    @zaru-knowledge/engineering
+pubspec.lock                    @zaru-knowledge/engineering
+pubspec_overrides.yaml          @zaru-knowledge/engineering
+package.json                    @zaru-knowledge/engineering
+package-lock.json               @zaru-knowledge/engineering
+npm-shrinkwrap.json             @zaru-knowledge/engineering
+yarn.lock                       @zaru-knowledge/engineering
+pnpm-lock.yaml                  @zaru-knowledge/engineering
+bun.lock                        @zaru-knowledge/engineering
+bun.lockb                       @zaru-knowledge/engineering
+Podfile                         @zaru-knowledge/engineering
+Podfile.lock                    @zaru-knowledge/engineering
+*.podspec                       @zaru-knowledge/engineering
+Package.swift                   @zaru-knowledge/engineering
+Package.resolved                @zaru-knowledge/engineering
+build.gradle                    @zaru-knowledge/engineering
+build.gradle.kts                @zaru-knowledge/engineering
+settings.gradle                 @zaru-knowledge/engineering
+settings.gradle.kts             @zaru-knowledge/engineering
+gradle.lockfile                 @zaru-knowledge/engineering
+gradle-wrapper.properties       @zaru-knowledge/engineering
+*.versions.toml                 @zaru-knowledge/engineering
+
+# The spec and all of .github/ (owner answer E0.1-6): the team.
+/docs/spec/                     @zaru-knowledge/engineering
+/.github/                       @zaru-knowledge/engineering
+
+# Binding docs, this file and the protected-path list: the owner
+# (owner answers E0.1-1 and E0.1-6). Keep these lines last.
+/CLAUDE.md                      @tnghieu
+/docs/decisions.md              @tnghieu
+/.github/CODEOWNERS             @tnghieu
+/.github/protected-paths        @tnghieu
