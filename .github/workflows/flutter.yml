@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Flutter CI (E0.2): format, analyze and test every Flutter/Dart package
+# (sdk/flutter, apps/regression and any other pubspec.yaml), then build the
+# apps for Android and Web on Linux. iOS builds on macOS only when started by
+# hand (workflow_dispatch, input "ios"). That is an agent choice, not part of
+# owner answer HAG-17 ("Free for now" chose free plans, not runners): macOS
+# minutes cost about 10x. It was stated in E0.2-1 ("Linux except a manual
+# iPhone build"), which the owner approved, but never asked on its own.
+# Downside: an iOS break goes unseen until someone runs the build by hand.
+#
+# Web is built and tested, never released or deployed (ADR-0078: no web
+# release until signed bundles exist). No build output is uploaded.
+#
+# Today no pubspec.yaml exists yet (sdk/flutter and apps/regression hold only
+# a README), so the jobs report "no Flutter packages" and stop; they start
+# working as soon as E1.7a / E10.x add the packages.
+#
+# Flutter is fetched from its git repo at a pinned tag and the commit is
+# checked against FLUTTER_COMMIT. Every action is pinned by full commit hash.
+
+name: flutter
+
+on:
+  pull_request:
+    paths:
+      - "sdk/flutter/**"
+      - "apps/**"
+      - "**/pubspec.yaml"
+      - "**/pubspec.lock"
+      - "**/pubspec_overrides.yaml"
+      - "**/*.dart"
+      - ".github/workflows/flutter.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: "Also build for iOS on macOS (costs about 10x the minutes)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.50.0"
+  FLUTTER_COMMIT: "ab2912035e160d9cad6306df307576da6128ebdb"
+
+jobs:
+  linux:
+    name: flutter (analyze, test, Android, Web)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: find
+        name: find Flutter packages
+        shell: python3 {0}
+        run: &find |
+          import json, os, subprocess
+          out = subprocess.run(["git", "ls-files", "-z", "--", "*pubspec.yaml"],
+                               capture_output=True, check=True).stdout.split(b"\0")
+          pkgs = sorted({os.path.dirname(p.decode()) or "." for p in out if p})
+          def having(sub):
+              return [p for p in pkgs if os.path.isdir(os.path.join(p, sub))]
+          found = {"packages": pkgs, "android": having("android"),
+                   "web": having("web"), "ios": having("ios")}
+          print(json.dumps(found, indent=2))
+          if not pkgs:
+              print("no Flutter packages in the repo yet: nothing to build")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("any=" + ("true" if pkgs else "false") + "\n")
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "flutter-packages.json"), "w") as f:
+              json.dump(found, f)
+
+      - name: cache Flutter SDK and pub
+        if: steps.find.outputs.any == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/flutter
+            ~/.pub-cache
+          key: flutter-${{ runner.os }}-${{ env.FLUTTER_COMMIT }}-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: |
+            flutter-${{ runner.os }}-${{ env.FLUTTER_COMMIT }}-
+
+      - name: install the pinned Flutter
+        if: steps.find.outputs.any == 'true'
+        run: &install |
+          set -eu
+          dir="$RUNNER_TEMP/flutter"
+          if [ ! -d "$dir/.git" ]; then
+            git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" \
+              https://github.com/flutter/flutter.git "$dir"
+          fi
+          got=$(git -C "$dir" rev-parse HEAD)
+          if [ "$got" != "$FLUTTER_COMMIT" ]; then
+            echo "::error::Flutter $FLUTTER_VERSION is at $got, expected $FLUTTER_COMMIT"
+            exit 1
+          fi
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          "$dir/bin/flutter" --disable-analytics
+          "$dir/bin/flutter" --version
+
+      - name: format, analyze, test
+        if: steps.find.outputs.any == 'true'
+        shell: python3 {0}
+        run: |
+          import json, os, subprocess, sys
+          found = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "flutter-packages.json")))
+          def run(cmd, cwd):
+              print(f"::group::{cwd!a}: {' '.join(cmd)}", flush=True)
+              rc = subprocess.run(cmd, cwd=cwd).returncode
+              print("::endgroup::", flush=True)
+              if rc:
+                  print(f"::error::{' '.join(cmd)} failed in {cwd!a}")
+                  sys.exit(rc)
+          for p in found["packages"]:
+              run(["flutter", "pub", "get", "--enforce-lockfile"], p)
+              run(["dart", "format", "--output=none", "--set-exit-if-changed", "."], p)
+              run(["flutter", "analyze"], p)
+              if os.path.isdir(os.path.join(p, "test")):
+                  run(["flutter", "test"], p)
+          for p in found["android"]:
+              run(["flutter", "build", "apk", "--debug"], p)
+          for p in found["web"]:
+              run(["flutter", "build", "web"], p)  # built and tested, not released (ADR-0078)
+
+  ios:
+    name: flutter (iOS build, manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.ios
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: find
+        name: find Flutter packages
+        shell: python3 {0}
+        run: *find
+
+      - name: install the pinned Flutter
+        if: steps.find.outputs.any == 'true'
+        run: *install
+
+      - name: build for iOS (no code signing)
+        if: steps.find.outputs.any == 'true'
+        shell: python3 {0}
+        run: |
+          import json, os, subprocess, sys
+          found = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "flutter-packages.json")))
+          if not found["ios"]:
+              print("no package with an ios/ folder: nothing to build")
+          for p in found["ios"]:
+              for cmd in (["flutter", "pub", "get", "--enforce-lockfile"],
+                          ["flutter", "build", "ios", "--debug", "--no-codesign"]):
+                  if subprocess.run(cmd, cwd=p).returncode:
+                      print(f"::error::{' '.join(cmd)} failed in {p!a}")
+                      sys.exit(1)

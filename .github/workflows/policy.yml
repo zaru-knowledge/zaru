@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Policy checks (E0.2), Linux, on every pull request and every push to main:
+#
+# - Commit messages: every commit that would land on main, plus the pull
+#   request title (GitHub squash-merge writes the commit message from it),
+#   through tools/git-hooks/commit-msg as it is on the BASE branch, so a
+#   change cannot loosen the check it is graded by (red team 2, N4).
+# - SPDX headers: tools/spdx_headers.py (red team 2, S4).
+# - Tests of the tools: the protected-path checker, the SPDX check and the
+#   commit-msg hook.
+# - Allowed tree entries (rule M11 in .github/protected-paths; check 2 of
+#   fix 2, B1, widened to an allow-list by check 3 of fix 3, B1): its own
+#   job, plain git, fails if any commit that would land on main writes an
+#   entry whose git mode is not 100644 or 100755 (a symlink 120000, a
+#   submodule 160000, anything else), or writes a .gitmodules or
+#   .gitattributes file in any folder. The owner may grant an exception.
+# - Protected-path grade, informational: the change's own checker grading
+#   the change. The grade that counts comes from review-gate.yml, which runs
+#   the base branch's checker; this step exists so a change to the checker
+#   (or the first one, before review-gate.yml is on main) shows a grade.
+#
+# Untrusted text (titles, commit messages, paths) reaches the shell only
+# through environment variables or files, never through ${{ }} in a script.
+# Every action is pinned by full commit hash; the tag is a comment.
+
+name: policy
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: policy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: policy (commits, SPDX, tool tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: commit messages and pull request title
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -eu
+          if [ "$EVENT" = pull_request ]; then
+            base=$PR_BASE; head=$PR_HEAD
+          else
+            base=$PUSH_BEFORE; head=$PUSH_AFTER
+          fi
+          hook="$RUNNER_TEMP/commit-msg"
+          zero=$(printf '%0*d' "${#head}" 0)
+          if [ "$base" = "$zero" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "::error::base commit $base not available; cannot choose the trusted hook (fail closed)"
+            exit 1
+          fi
+          git show "$base:tools/git-hooks/commit-msg" > "$hook" || {
+            echo "::error::tools/git-hooks/commit-msg missing on the base (fail closed)"; exit 1; }
+          fail=0
+          msg="$RUNNER_TEMP/msg"
+          for c in $(git rev-list "$(git merge-base "$base" "$head")..$head"); do
+            git log -1 --format=%B "$c" > "$msg"
+            if sh "$hook" "$msg"; then echo "ok   $c"; else echo "FAIL $c"; fail=1; fi
+          done
+          if [ "$EVENT" = pull_request ]; then
+            printf '%s\n' "$PR_TITLE" > "$msg"
+            if sh "$hook" "$msg"; then echo "ok   pull request title"; else
+              echo "FAIL pull request title (squash-merge uses it as the commit message)"; fail=1; fi
+          fi
+          exit "$fail"
+
+      - name: SPDX headers
+        run: python3 tools/spdx_headers.py
+
+      - name: tests of the tools
+        run: |
+          set -eu
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+          sh tools/test-commit-msg.sh
+          python3 tools/test_spdx_headers.py
+          python3 tools/test_protected_paths.py
+
+      - name: protected-path grade (informational, self-graded; exits 1 if M11 bans an entry)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "Informational only: this is the change's own checker. The grade that"
+          echo "counts is the 'review-gate' run, which uses the base branch's checker."
+          python3 tools/protected_paths.py --base "$PR_BASE" --head "$PR_HEAD" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+  no-symlinks:
+    name: allowed tree entries (M11)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout: "!/*"
+          sparse-checkout-cone-mode: false
+
+      # Every commit in the range against each of its parents (-m; --root for
+      # a first commit), renames off. A line that does not delete (status D)
+      # fails if its new mode is not 100644 or 100755 (an allow-list: a
+      # symlink, a submodule, a retargeted link, a moved submodule pin, a
+      # mode git adds later), or if the last part of its path, folded to
+      # lower case and with trailing dots and spaces removed (Windows drops
+      # them), is .gitmodules or .gitattributes or a Windows 8.3 short name
+      # of one (gitmod~1, gitatt~1). diff-tree -r lists no
+      # folders (040000) and does not descend into a submodule, so a nested
+      # submodule shows as its own 160000 line. Paths are only printed,
+      # never run. tools/test_protected_paths.py runs this script too.
+      - name: fail on any banned tree entry
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -eu
+          if [ "$EVENT" = pull_request ]; then
+            base=$PR_BASE; head=$PR_HEAD
+          else
+            base=$PUSH_BEFORE; head=$PUSH_AFTER
+          fi
+          zero=$(printf '%0*d' "${#head}" 0)
+          if [ "$base" = "$zero" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "::error::base commit $base not available; cannot list the commits to check (fail closed)"
+            exit 1
+          fi
+          out="$RUNNER_TEMP/banned-entries"
+          : > "$out"
+          for c in $(git rev-list "$(git merge-base "$base" "$head")..$head"); do
+            git diff-tree -r -m --root --no-renames --no-commit-id --raw "$c" |
+              awk -v c="$c" '
+                {
+                  tab = index($0, "\t"); split(substr($0, 1, tab - 1), m, " ")
+                  path = substr($0, tab + 1); name = path
+                  sub(/^"/, "", name); sub(/"$/, "", name); sub(/.*\//, "", name)
+                  name = tolower(name); sub(/[. ]+$/, "", name)
+                }
+                m[5] == "D" { next }
+                m[2] != "100644" && m[2] != "100755" { print c "  mode " m[2] "  " path; next }
+                name == ".gitmodules" || name == ".gitattributes" || name ~ /^(gitmod|gitatt)~[0-9]+$/ {
+                  print c "  file  " path
+                }
+              ' >> "$out"
+          done
+          if [ -s "$out" ]; then
+            cat "$out"
+            echo "::error::this change writes a tree entry that is not a regular file or a folder (a symlink 120000, a submodule 160000 or any other git mode), or writes a .gitmodules or .gitattributes file. Only modes 100644, 100755 and 040000 are allowed; symlinks, submodules, .gitmodules and .gitattributes are banned in this repo (rule M11 in .github/protected-paths). Replace the entry with a regular file, or ask the owner for an exception (docs/owner-queue.md or an owner-needed issue) before merging."
+            exit 1
+          fi
+          echo "no banned tree entry"
