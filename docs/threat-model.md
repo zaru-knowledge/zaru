@@ -1,10 +1,10 @@
 # Zaru — Threat Model
 
-2026-12-08 · Task E0.6 · Seeded from [decisions.md](decisions.md) and [architecture.md](architecture.md).
+2026-12-08 · Task E0.6 · Seeded from [decisions.md](decisions.md) and [architecture.md](architecture.md). Revised 2026-12-09 after independent review and the owner's first answers.
 
 This document says who attacks Zaru, what they are after, where trust changes hands, and, for every guarantee in D-002 and every limit in D-003, which mechanism upholds it and which open problem still threatens it.
 
-It records what the docs say. It decides nothing. Where the docs leave a gap, contradict each other, or name no defence for a threat, that is written down as a **finding** (section 9) and raised in [owner-queue.md](owner-queue.md). No finding is resolved here.
+It records what the docs say. It decides nothing. Where the docs leave a gap, contradict each other, or name no defence for a threat, that is written down as a **finding** (section 9) and raised in [owner-queue.md](owner-queue.md). No finding is resolved here. Where the owner has answered one, section 9 records the answer.
 
 ## 1. How to read this
 
@@ -47,9 +47,9 @@ D-004 defines the attacker every design choice is measured against.
 - P-256 keys in Secure Enclave and StrongBox (D-011).
 - The ES256 signature on compatibility-mode tokens, so those tokens can be forged [A:201].
 
-Because the attacker records all traffic [A:25], a break tomorrow also opens whatever was sent today under a broken scheme.
+The attacker records all traffic [A:25]. It follows that a later break also opens whatever was sent earlier under the broken scheme. That is an inference; no doc states it.
 
-**What this attacker does not break, by definition.** D-004 grants factoring and discrete log. It does not grant an attack on hashes, symmetric ciphers, lattices or codes. Zaru's primitives are chosen from those families:
+**What D-004 does not grant.** D-004 grants fast factoring and discrete log, and unlimited memory. It names no attack on hashes, symmetric ciphers, lattices or codes, and Zaru's primitives are chosen from those families. D-004 also says the attacker "covers quantum computers", and D-009 counts Grover's algorithm against symmetric keys, so generic quantum attacks on those families are inside the model. The docs do not say whether their other security levels are classical or quantum figures (F-20), or what unlimited memory does to Argon2id (F-19).
 
 | Function | Primitive | Rests on | Source |
 |---|---|---|---|
@@ -57,17 +57,17 @@ Because the attacker records all traffic [A:25], a break tomorrow also opens wha
 | Zero-knowledge proofs | STARK with Keccak commitments, at least 128-bit proven soundness | Hashes and Reed–Solomon proximity | D-006, [A:37] |
 | Key exchange | ML-KEM-1024 + Classic McEliece, SHAKE256 combiner | Lattices and codes; both must break | D-007, [A:38] |
 | Long-lived signatures | SLH-DSA-SHAKE-256s | Hash only | D-008, [A:39] |
-| Size-bound signatures (tokens) | ML-DSA-87 | Lattices | D-008, [A:40] |
+| Size-bound signatures (tokens) | ML-DSA-87 | Lattices (an inference: the docs name no family for ML-DSA-87; [A:40] says only that it is number-theory free) | D-008, [A:40] |
 | Symmetric encryption | AES-256-GCM-SIV | Symmetric; 128-bit margin against Grover at 256-bit keys | D-009, [A:41] |
-| Passphrase hardening (kit only) | Argon2id | No number theory | [A:42] |
-| Private reads | LWE-based PIR | Lattices | D-013, [A:43] |
+| Passphrase hardening (kit only) | Argon2id | No number theory. What it is worth against unlimited memory is not stated (F-19) | [A:42] |
+| Private reads | LWE-based PIR | Lattices only (F-24) | D-013, [A:43] |
 | OHTTP encapsulation | HPKE with the hybrid KEM | Lattices and codes | D-014, [A:44] |
 
 A break of lattices or codes is a listed residual risk, not part of D-004 [A:196].
 
 **What is deliberately left classical.** Two pieces, neither load-bearing [A:46]: TLS, kept as hygiene (D-010), and the ES256 signature on compat tokens, labelled "classical security only" (D-012). Protecting compat tokens against this attacker is a stated non-goal [A:19].
 
-**Where the docs do not yet answer this attacker.** Findings F-01 (how absolute the ban is), F-05 (the strict-mode session to the app's backend), F-06 (app stores and package registries), F-07 (web code delivery), F-14 (links to the KMS and between services) and F-16 (account keys sent through the KEM during pairing).
+**Where the docs do not yet answer this attacker.** Findings F-01 (how absolute the ban is), F-05 (the strict-mode session to the app's backend), F-06 (app stores and package registries), F-07 (web code delivery), F-14 (links to the KMS and between services), F-16 (account keys sent through the KEM during pairing), F-19 (unlimited memory against the kit passphrase), F-20 (classical or quantum security levels), F-24 (private reads rest on lattices alone) and F-27 (the build pipeline, dependencies and the release key).
 
 ## 3. Assets
 
@@ -102,16 +102,16 @@ A trust boundary is a place where data passes between parties that do not trust 
 |---|---|---|---|---|
 | TB-1 | Device hardware ↔ the app process | Unsealed account keys | Hardware-bound symmetric sealing; release needs a biometric or PIN, enforced cryptographically | D-011, [A:84], E3.1, E8.8 |
 | TB-2 | The host app ↔ the Zaru core inside it | Not stated | Not stated: the docs draw no line here (F-04) | — |
-| TB-3 | Device ↔ OHTTP relay | Encapsulated requests | HPKE with the hybrid KEM. The relay sees IP, time and size, never content | [A:60], [A:71], [A:172] |
+| TB-3 | Device ↔ OHTTP relay | Encapsulated requests | HPKE with the hybrid KEM. The relay sees IP, time and size, never content | [A:44], [A:61], [A:71], [A:172] |
 | TB-4 | Relay ↔ gateway | Requests without their source address | The relay is a separate organization by M4. Until then it is self-run and labelled "not independent" | D-014, [A:71], E14.2, E14.4 |
 | TB-5 | Gateway ↔ identity, vault, PIR and log services | Proofs, ciphertext, nullifiers | Each component holds its own keys; breaking one decrypts nothing else | [A:15], [A:173] |
 | TB-6 | Services ↔ KMS and the cloud provider | Signing requests | Keys stay in KMS. A whole-cloud compromise yields ciphertext only. Whether the link itself is covered by D-010 is not stated (F-14) | D-020, [A:11], E5.5 |
 | TB-7 | Zaru ↔ log witnesses | Log heads to co-sign | From M4, at least two independent witnesses | [A:165], E4.3, H10 |
 | TB-8 | Device ↔ the app's own backend (strict mode) | Challenge, proof, then the app's session | The proof is verified against a log-consistent root, and `N` stops replay. The channel is the app's own (F-05) | [A:107], [A:109], [A:110] |
-| TB-9 | The app's backend ↔ Zaru | Log roots (strict); tokens and keys (compat) | Roots are checked for log consistency. How the backend fetches them is not stated (F-02, F-14) | [A:67], [A:109], E5.3, E5.4 |
+| TB-9 | The app's backend ↔ Zaru | Log roots (strict); tokens and keys (compat) | Roots are checked for log consistency. How the backend fetches them is not stated (F-02, F-14, F-29) | [A:67], [A:109], E5.3, E5.4 |
 | TB-10 | Existing device ↔ new device (pairing) | `k_id` and `k_data` | A commitment in the QR code, a short authentication string, the hybrid KEM channel, a rendezvous mailbox over OHTTP | [A:143], [A:144], [A:145], [A:148] |
 | TB-11 | The user ↔ the printed kit | `k_id` and `k_data` on paper | Physical custody; an optional Argon2id passphrase | [A:86], D-015 |
-| TB-12 | Build and release ↔ the installed client | SDK, app and web code | Release hashes in the log; reproducible builds; signed web bundles at M4. App stores and registries are not addressed (F-06, F-07) | D-019, E10.5, E12.11, [A:200] |
+| TB-12 | Build and release ↔ the installed client | SDK, app and web code | Release hashes in the log; reproducible builds; signed web bundles at M4. Delivery by app stores, registries and operating systems is a non-goal with a required check, by owner answer (F-06). The web: F-07. The build pipeline, dependencies and the release key are not addressed (F-27) | D-019, E10.5, E12.11, [A:200] |
 | TB-13 | Tenant ↔ tenant | Nothing | One global membership tree; a different pseudonym per app | [A:92], [A:81] |
 
 ## 5. Actors
@@ -127,7 +127,7 @@ Each table lists what the actor can try, the defence the docs state, and what is
 |---|---|---|---|---|
 | S-1 | Read stored data | Records are encrypted on the device. No service, operator or admin holds a key that decrypts them | [A:11], [A:126], D-009 | OP-3, once a key has been stolen |
 | S-2 | Tell which member signed in | The proof reveals only `R`, `P`, `N`, `app_id` and the challenge. One global tree. In strict mode Zaru is not contacted | [A:92], [A:104], [A:112] | Compat mode leaks `P`, app and time by D-003(1). OP-1, OP-2, OP-7. F-02, F-08, F-09, F-10 |
-| S-3 | Show one user a unique root or key | Append-only log with SLH-DSA-signed heads; clients keep the last head, require consistency proofs and refuse unlinked roots; two endpoints until M4, witnesses from M4 | [A:160], [A:161], [A:162], [A:163], [A:165] | No witnesses before M4 (plan, Key risks). F-10, F-17 |
+| S-3 | Show one user a unique root or key | Append-only log with SLH-DSA-signed heads; clients keep the last head, require consistency proofs and refuse unlinked roots; two endpoints until M4, witnesses from M4 | [A:160], [A:161], [A:162], [A:163], [A:165] | No witnesses before M4 (plan, Key risks). F-10, F-17. After M4: F-28 |
 | S-4 | Learn which record was read | PIR: the server learns only that some record in a shard was read | [A:132], D-013 | The shard is visible: OP-4. F-17 |
 | S-5 | Link a write to a user or to another write | Random client-derived addresses; padding to size buckets; an anonymous rate-limit proof with a per-epoch slot nullifier | [A:127], [A:128], [A:129] | OP-5. Write volume per epoch is visible [A:175]. F-03 |
 | S-6 | Learn IP addresses | The OHTTP relay | [A:71], D-014 | The relay is self-run until M4 (section 7) |
@@ -140,6 +140,9 @@ Each table lists what the actor can try, the defence the docs state, and what is
 | S-13 | Withhold, roll back or replay a user's records; refuse an enrollment | None stated | [A:136] | F-15 |
 | S-14 | Use the KMS-held log key to sign a forged head | Consistency checks and witnesses detect split views | [A:177], D-020 | No witnesses before M4. F-14 |
 | S-15 | Break one component and use it against another | Each component holds its own keys | [A:15] | — |
+| S-16 | Show one strict-mode backend its own view of the log | The backend verifies against a log-consistent root | [A:109], E5.3 | A backend is not anonymous. No doc says its fetches are hidden, or that the server SDK runs the client's log checks: F-29 |
+| S-17 | After M4, sign a split view together with the witnesses | At least two independent witnesses co-sign heads | [A:165], D-019, H10 | The defence is organizational. Nothing is stated for witnesses that collude: F-28 |
+| S-18 | Link a user's devices when they re-enroll together after a revocation | None stated | [A:83] | F-23 |
 
 What each component holds, learns and yields when breached is the table at [A:169] to [A:178].
 
@@ -153,7 +156,7 @@ What each component holds, learns and yields when breached is the table at [A:16
 | R-1 | Read request content | HPKE with the hybrid KEM; gateway keys pinned and checked against the log | [A:44], E14.1 | Gateway key lifetime: F-17 |
 | R-2 | Combine with Zaru to join an IP address to a request | The relay is run by an independent organization by M4 | D-014, H9, E14.4 | Until M4 the relay is self-run: "a relay Zaru runs itself gives no non-collusion guarantee" (D-014). After M4 the defence is organizational, not cryptographic |
 | R-3 | Guess the kind of request from its size and timing | Fixed sizes, batching, jitter, cover traffic | E14.3 | E14.3 is an M3 gate. Sizes differ widely before it: ~1 MB keys, 0.2–1 MB proofs [A:51], [A:53]. Residual risk [A:198] |
-| R-4 | Replay a request | Nullifiers on sign-ins and writes | [A:109], [A:129] | — |
+| R-4 | Replay a request | Sign-ins: the verifier stores or checks `N` [A:109], [A:116]. Writes: none stated; the slot nullifier is described as a quota proof, not as replay protection [A:129] | [A:109], [A:116], [A:129] | Replayed writes: F-15 |
 | R-5 | Drop or delay requests | None stated | — | F-15 |
 | R-6 | Learn that a person uses Zaru | None. A stated non-goal | [A:19] | — |
 
@@ -172,6 +175,7 @@ What each component holds, learns and yields when breached is the table at [A:16
 | B-6 | Work with Zaru to learn more about a strict-mode sign-in | In strict mode the identity service learns nothing | [A:174] | F-02 |
 | B-7 | Read the account keys through the app's own client code | None stated | — | F-04 |
 | B-8 | Be breached | Yields that app's data, as today | [A:178] | — |
+| B-9 | As a hostile app or web page, ask a user's device for a proof under another app's `app_id` and challenge | None stated | [A:101], [A:104], [PR:45], [PR:55] | F-22. How much it yields depends on F-04 |
 
 ### 5.4 The network
 
@@ -182,11 +186,11 @@ What each component holds, learns and yields when breached is the table at [A:16
 |---|---|---|---|---|
 | N-1 | Forge a TLS certificate and sit between a client and Zaru | Every request is encrypted and authenticated at the app layer with Zaru keys; server keys are pinned in the SDK and published in the log | D-010, [A:27], E14.1 | — |
 | N-2 | Force a weak suite | Suite IDs and the SLH-DSA-signed policy list | [A:48], E1.5 | — |
-| N-3 | Record now, decrypt later | The hybrid KEM for channels; symmetric keys only for a user's own data | D-007, D-009 | Lattice and code cryptanalysis is a residual risk [A:196]. F-16, F-17 |
+| N-3 | Record now, decrypt later | The hybrid KEM for channels; symmetric keys only for a user's own data | D-007, D-009 | Lattice and code cryptanalysis is a residual risk [A:196]. F-16, F-20, F-24 |
 | N-4 | Watch who talks to the relay, and match traffic by time and size | OHTTP, padding, batching, jitter | [A:198], E14.3 | Residual risk [A:198]. Hiding that Zaru is in use is a non-goal [A:19] |
 | N-5 | Sit between the app and its own backend in strict mode | None stated | [A:110] | F-05 |
 | N-6 | Sit between a service and the KMS, between services, or between a backend and the log | None stated | — | F-14 |
-| N-7 | Tamper with code on its way to a device or a developer | Release hashes in the log; reproducible builds; signed web bundles at M4 | D-019, E10.5, E12.11 | Web is a residual risk [A:200]. F-06, F-07 |
+| N-7 | Tamper with code on its way to a device or a developer | Release hashes in the log; reproducible builds; signed web bundles at M4 | D-019, E10.5, E12.11 | Web is a residual risk [A:200]. F-06, F-07, F-27 |
 | N-8 | Sit in the middle of a pairing | The QR commitment, the short authentication string, the hybrid channel | [A:143], [A:145] | Tested by E13.5 |
 
 ### 5.5 The stolen device
@@ -200,9 +204,9 @@ What each component holds, learns and yields when breached is the table at [A:16
 | T-2 | Skip the unlock prompt by patching the app | The gate is cryptographic: the hardware releases the key only after user authentication. Never a `local_auth` yes/no | D-011, E8.8, [C: Non-negotiables] | — |
 | T-3 | Guess the PIN, or wait for the device to be left open | App PIN, idle lock, a timed hold on risky actions | E3.4, [A:29] | — |
 | T-4 | Use a device that is already unlocked | None. A stated non-goal | [A:19], [A:197] | — |
-| T-5 | Keep access after the owner notices | The owner restores from the kit, derives every earlier device secret and publishes their revocation tags; `s_d` rotates when any device is revoked; `k_data` rotates after a compromise | [A:152], [A:153], [A:154], [A:83], [A:82] | OP-1, OP-3. Revoking from a surviving device is not described: F-17 |
-| T-6 | Use keys already extracted from the device | `k_id` never rotates | [A:81] | OP-3 defines what a thief holding `k_id` can still do. OP-2 must stop that thief enrolling new leaves |
-| T-7 | Steal the printed kit instead | An optional Argon2id passphrase | [A:86] | Without the passphrase the kit is the account. OP-2, OP-3 |
+| T-5 | Keep access after the owner notices | The owner restores from the kit, derives every earlier device secret and publishes their revocation tags; `s_d` rotates when any device is revoked; `k_data` rotates after a compromise | [A:152], [A:153], [A:154], [A:83], [A:82] | OP-1, OP-3. Revoking from a surviving device is not described: F-17. The remaining devices re-enroll together: F-23 |
+| T-6 | Use keys already extracted from the device. `k_id` never rotates, so the thief keeps it [A:81] | None stated | [A:81], [A:188] | OP-3 defines what a thief holding `k_id` can still do. OP-2 must stop that thief enrolling new leaves. Locking the owner out: F-21 |
+| T-7 | Steal the printed kit instead | An optional Argon2id passphrase | [A:86] | Without the passphrase the kit is the account. OP-2, OP-3. What the passphrase is worth against unlimited memory: F-19. Revoking the owner's devices with the kit: F-21 |
 | T-8 | Attack a web client's sealing | WebAuthn PRF wrapping key; web is labelled lower assurance | [A:84], D-016 | F-07 |
 
 ### 5.6 The malicious client
@@ -221,10 +225,22 @@ What each component holds, learns and yields when breached is the table at [A:16
 | C-7 | Enroll an unlimited number of leaves | None stated. OP-2 covers enrollment for an existing account only | [A:92], [A:187] | F-11 |
 | C-8 | Come back after a ban | `P` is stable per app because `k_id` never rotates | [A:81], D-003 | F-08, F-11, F-12 |
 | C-9 | Overwrite or delete another user's record | The store is append-only; addresses derive from a secret collection key; a delete needs that record's preimage | [A:73], [A:128], [A:130] | OP-5 |
-| C-10 | Revoke another user's device | A revocation tag is `SHAKE256("rev" ‖ s_d)` and needs that device's secret | [A:186] | OP-1. Who may publish a tag: F-17 |
-| C-11 | Trick a user into pairing the attacker's device | The commitment and the authentication string stop a man-in-the-middle | [A:143], [A:145] | They do not stop a QR code the user is tricked into scanning: F-17 |
+| C-10 | Revoke another user's device | None stated. A candidate direction under OP-1 is a revocation tag `SHAKE256("rev" ‖ s_d)`, which needs that device's secret [A:186]. It would not stop whoever holds the account keys, because `s_d` is derived from them [A:83], [A:153] | [A:186], [A:83], [A:153] | OP-1, OP-3. Revocation by whoever holds the account keys: F-21. Who may publish a tag: F-17 |
+| C-11 | Trick a user into pairing the attacker's device | The commitment and the authentication string stop a man-in-the-middle | [A:143], [A:145] | They do not stop a QR code the user is tricked into scanning: F-25 |
 | C-12 | Send stub requests to production | Stubs are excluded by a build flag and refused by production servers | E0.7, [C: Non-negotiables] | — |
 | C-13 | As the host app, read the account keys the SDK unseals | None stated | — | F-04 |
+
+### 5.7 The build and release chain
+
+**Capability:** not stated. This section covers whoever controls the CI pipeline, a third-party dependency, or the key that signs releases. The docs name controls but no attacker here (F-27).
+**Must not get:** not stated.
+
+| ID | Attack | Stated defence | Source | Still open |
+|---|---|---|---|---|
+| X-1 | Alter a build in CI so that what ships differs from the source | Signed artifacts, an SBOM and a reproducibility check in CI; reproducible builds; release hashes in the log | E0.2, E10.5, D-019 | No doc says who must reproduce a build before its hash enters the log: F-27 |
+| X-2 | Ship hostile code through a third-party dependency | The crypto libraries are pinned, with versions, licences and constant-time evidence; primitives are wrapped, never hand-rolled; an SBOM | E1.1, [C: Non-negotiables], E0.2 | Nothing is stated for dependencies other than the pinned crypto libraries, or for their updates: F-27 |
+| X-3 | Steal or misuse the key that signs releases | SLH-DSA for releases; signing keys in each cloud's KMS; a key ceremony | D-008, D-020, H13 | Which key signs a release, who may use it and how it is replaced are not stated: F-27. Replacing the log key: F-17 |
+| X-4 | Tamper with code between the release and the device | See N-7 | D-019, E10.5, E12.11 | F-06 (answered: a non-goal with a required check), F-07 |
 
 ## 6. Guarantees and limits: what upholds each, and what still threatens it
 
@@ -257,7 +273,7 @@ D-002 has five clauses (G1 to G5). D-003 has three limits (L1 to L3). For each: 
 
 | Open problem | How it threatens G1 |
 |---|---|
-| OP-1 | Revoking a device may link that device to its account [A:186] |
+| OP-1 | Revoking a device may link that device to its account [A:186]. The remaining devices then re-enroll together (F-23) |
 | OP-2 | Whatever authorizes a new device's enrollment may link the new leaf to the account [A:187]. E13.4 lists "enrollment leaks" |
 | OP-3 | A thief who extracted `k_id` can compute that user's pseudonym in any app [A:81], [A:188] |
 | OP-4 | The Merkle-path tables are served by the same sharded PIR service as the vault (E11.2), so a shard may narrow the set for a sign-in too (F-17) |
@@ -266,7 +282,7 @@ D-002 has five clauses (G1 to G5). D-003 has three limits (L1 to L3). For each: 
 
 **Checked by:** anonymity attacks (E13.4), soundness attacks (E13.3), and the formal model's unlinkability proofs for enrollment and both sign-in modes (E10.1).
 
-**Findings:** F-02, F-04, F-08, F-09, F-10. Before M4, see section 7.
+**Findings:** F-02, F-04, F-08, F-09, F-10, F-22, F-23, F-28, F-29. Before M4, see section 7.
 
 ### 6.3 G2 — The server must not learn what they read
 
@@ -287,7 +303,7 @@ D-002 has five clauses (G1 to G5). D-003 has three limits (L1 to L3). For each: 
 
 **Checked by:** the PIR spike (E11.1) and anonymity attacks on size and timing through OHTTP (E13.4).
 
-**Findings:** F-03, F-13, F-17.
+**Findings:** F-03, F-13, F-17, F-24.
 
 ### 6.4 G3 — The server must not learn what they write
 
@@ -325,7 +341,7 @@ D-002 has five clauses (G1 to G5). D-003 has three limits (L1 to L3). For each: 
 
 | Open problem | How it threatens G4 |
 |---|---|
-| OP-1 | Recovery publishes revocation tags and then enrolls; done together, they may link a user's devices (F-17) |
+| OP-1 | Recovery publishes revocation tags and then enrolls; done together, they may link a user's devices (F-17). So may the joint re-enrollment after any revocation (F-23) |
 | OP-4 | A read reveals its shard [A:189] |
 | OP-5 | Anonymous quotas and deletion without linking a user's records [A:190] |
 | OP-7 | A writer hides only among the members there are [A:192] |
@@ -334,7 +350,7 @@ D-002 has five clauses (G1 to G5). D-003 has three limits (L1 to L3). For each: 
 
 **Checked by:** anonymity attacks (E13.4).
 
-**Findings:** F-03, F-12, F-17.
+**Findings:** F-03, F-12, F-17, F-23.
 
 ### 6.6 G5 — Clients and outsiders can never read data they have no keys for
 
@@ -343,7 +359,7 @@ D-002 has five clauses (G1 to G5). D-003 has three limits (L1 to L3). For each: 
 - Plaintext and long-term secrets exist only on a user's unlocked device [A:7]. No Zaru service holds a key that decrypts user data [A:11].
 - Records are sealed with AES-256-GCM-SIV under keys derived from `k_data` [A:126], D-009. That is why reads need no authorization [A:132].
 - At rest, the account keys are sealed under a hardware-bound symmetric key [A:84], D-011.
-- The account keys leave a device in two ways only: on the printed kit [A:86], and to a second device over the hybrid channel after the QR commitment and the authentication string are checked [A:145]. No server ever handles them [A:148].
+- The docs describe two ways the account keys leave a device: on the printed kit [A:86], and to a second device over the hybrid channel after the QR commitment and the authentication string are checked [A:145]. No server ever handles them [A:148].
 - Each component holds its own keys, so breaking one decrypts nothing else [A:15].
 
 **Still threatened by:**
@@ -357,7 +373,7 @@ D-002 has five clauses (G1 to G5). D-003 has three limits (L1 to L3). For each: 
 
 **Checked by:** primitive attacks (E13.2), protocol attacks on pairing, the kit and stolen devices (E13.5), the formal model's secrecy proofs (E10.1), external audit (E10.2).
 
-**Findings:** F-04, F-06, F-07, F-16.
+**Findings:** F-04, F-06, F-07, F-16, F-19, F-21, F-25, F-27.
 
 ### 6.7 L1 — In compatibility mode the issuer sees the per-app pseudonym, the app and the time
 
@@ -391,6 +407,7 @@ D-002 has five clauses (G1 to G5). D-003 has three limits (L1 to L3). For each: 
 | Threat | Source |
 |---|---|
 | The app's own client code may be able to read the account keys | F-04 |
+| A hostile app or page may ask for a proof under another app's `app_id` | F-22 |
 | Two backends that use the same challenge see the same nullifier for one device | F-09 |
 | Two backends can compare the root `R` in each proof | F-10 |
 | A thief holding `k_id` can compute the user's pseudonym in every app | OP-3 |
@@ -444,6 +461,8 @@ Some defences arrive late by decision. Until they do, the guarantee they uphold 
 
 So between the hosted beta (M2) and public launch (M4), a malicious operator who uses both its own relay and its own log faces only the two-endpoint cross-check and the "not independent" label. Both are stated and accepted in D-014 and D-019.
 
+After M4 the independent relay and the witnesses are organizational defences. What holds if either colludes with Zaru is R-2 for the relay and F-28 for the witnesses.
+
 ## 8. Non-goals and residual risks, as the docs state them
 
 **Non-goals** [A:19]:
@@ -451,6 +470,12 @@ So between the hosted beta (M2) and public launch (M4), a malicious operator who
 - protecting a device that is compromised while unlocked;
 - hiding that Zaru is being used from a network observer;
 - protecting compatibility-mode tokens against the D-004 attacker.
+
+**Added by owner answer on 2026-12-09** ([ADR-0043](adr/0043-client-code-delivery-non-goal.md)); `architecture.md` does not carry it yet:
+
+- the integrity of client code as delivered by app stores, package registries and operating systems. A required check goes with it: the developer's build verifies SDK artifacts against the release log.
+
+**Stated by owner answer on 2026-12-09** ([ADR-0044](adr/0044-web-lower-assurance-stated.md)): on the web, until E12.11, D-002 holds only if the code server and TLS are honest.
 
 **Residual risks** [A:196] to [A:201]:
 
@@ -469,12 +494,14 @@ So between the hosted beta (M2) and public launch (M4), a malicious operator who
 
 Each finding is a gap, a contradiction between docs, or a threat with no stated defence. None is resolved here. Each has an entry in [owner-queue.md](owner-queue.md) with options, their pros and cons, and a recommendation.
 
+Findings F-19 to F-29 were added on 2026-12-09 after independent review. The owner has answered seven findings; see "Owner answers" at the end of this section.
+
 ### Contradictions between docs
 
 | ID | Finding | Trace | Queue |
 |---|---|---|---|
 | F-01 | **How absolute the ban on number theory is.** The architecture bans RSA and elliptic curves "as a sole protection", and D-011 says hardware P-256 keys are "never the only protection". Both read as allowing them as an extra layer. `CLAUDE.md` says "no RSA, no finite-field or elliptic-curve DH/DSA" and names TLS and the compat ES256 token as the only classical pieces allowed. D-007 refuses an X25519 hybrid | [A:46], D-004, D-007, D-011, [C: Non-negotiables] | E0.6-1 |
-| F-02 | **What Zaru learns in strict mode.** D-012 says Zaru "isn't contacted and learns nothing", and property 3 says it "doesn't learn that a sign-in happened at all". But the client makes a PIR fetch of a fresh Merkle path at sign-in, and the backend needs log roots to verify against. Zaru therefore sees an anonymous fetch whose timing follows a sign-in, and requests from the backend | D-012, [A:13], [A:112], [A:109] | E0.6-2 |
+| F-02 | **What Zaru learns in strict mode.** D-012 says Zaru "isn't contacted and learns nothing", and property 3 says it "doesn't learn that a sign-in happened at all". But the client makes a PIR fetch of a fresh Merkle path at sign-in, and the backend needs log roots to verify against. Zaru therefore sees an anonymous fetch whose timing follows a sign-in. It may also see the backend's requests: no doc says they are hidden by OHTTP, and D-014 covers "client traffic" | D-012, D-014, [A:13], [A:112], [A:109] | E0.6-2 |
 | F-03 | **Metering and tenant namespaces.** `product.md` counts monthly active pseudonyms "from nullifier volume", but in strict mode Zaru never sees a nullifier. It also says "ciphertext namespaces are per tenant" and meters storage and private reads per developer. The architecture says the vault learns only write volume per epoch, the PIR service only query load per shard, and that reads need no authorization. A tenant-visible write or read would shrink the anonymity set to one tenant's users | [PR:87], [PR:93], [PR:94], [PR:95], [A:109], [A:132], [A:175], [A:176] | E0.6-3 |
 
 ### Boundaries the docs do not draw
@@ -482,7 +509,7 @@ Each finding is a gap, a contradiction between docs, or a threat with no stated 
 | ID | Finding | Trace | Queue |
 |---|---|---|---|
 | F-04 | **The host app and the scope of an account.** One `k_id` gives a pseudonym per app, and rotating it "changes every app's `sub`", which reads as one account across many apps. The SDK is a package inside each app, so the account keys are unsealed inside that app's process. No doc says whether an account is shared between apps on a device, how, or what the host app's own code may see. If it is shared, any one app could read `k_id` and compute the user's pseudonym in every other app, against [A:178] | [A:81], [A:171], [A:178], plan (Goal) | E0.6-4 |
-| F-05 | **The strict-mode session.** After verifying the proof, "the backend runs its own session from there". That channel is the app's own, and the D-004 attacker can forge its TLS certificate. Nothing in the proof's public values ties it to a channel or a key, so a man-in-the-middle could pass the challenge on, take the proof and present it first. The network attacker "must not get sessions", and `product.md` rates strict mode "Full (D-004)" | [A:104], [A:110], [A:27], D-010, [PR:21] | E0.6-5 |
+| F-05 | **The strict-mode session.** After verifying the proof, "the backend runs its own session from there". That channel is the app's own, and the D-004 attacker can forge its TLS certificate. Nothing in the proof's public values ties it to a channel or a key, so a man-in-the-middle could pass the challenge on, take the proof and present it first. The architecture's threat-model table lists sessions among what the network attacker must not get, and `product.md` rates strict mode "Full (D-004)" | [A:104], [A:110], [A:27], D-010, [PR:21] | E0.6-5 |
 | F-06 | **App stores, package registries and operating systems.** The architecture says two classical pieces remain and neither is load-bearing. Apps reach users through app stores, and SDKs reach developers through package registries. Those rest on classical signatures and TLS, and they decide what code runs on the device. The log carries release hashes, but no doc says who checks them, and this is not among the non-goals | [A:46], [A:19], D-019, E10.5 | E0.6-6 |
 | F-07 | **What "lower assurance" means on the web.** Until signed bundles at M4, web code arrives over TLS, which D-010 says never to trust; whoever controls that delivery controls the keys. Web is an MVP platform. The docs do not say which guarantees are withdrawn on the web. They also name WebAuthn PRF as the web sealing key without saying how it meets D-011 | [A:200], D-016, D-010, [A:84], E12.11 | E0.6-7 |
 
@@ -490,16 +517,16 @@ Each finding is a gap, a contradiction between docs, or a threat with no stated 
 
 | ID | Finding | Trace | Queue |
 |---|---|---|---|
-| F-08 | **Nothing in the proof statement ties `k_id` to the enrolled leaf.** The statement has five relations. The leaf uses `s_d` and `r`; the pseudonym uses `k_id`. The architecture says `s_d` is derived from the account keys, "exact derivation per OP-1", but that derivation is not one of the relations. As written, a member with any valid leaf could prove under any `k_id`: a thief holding a victim's `k_id` could use their own leaf to sign in as the victim, and one device could show an app unlimited pseudonyms | [A:97] to [A:102], [A:83], E2.2 | E0.6-8 |
+| F-08 | **Nothing in the proof statement ties `k_id` to the enrolled leaf.** The statement has five relations. The leaf uses `s_d` and `r`; the pseudonym uses `k_id`. The architecture says `s_d` is derived from the account keys, "exact derivation per OP-1", but that derivation is not one of the relations. OP-2 speaks of enrollment "for an existing pseudonym", so the docs expect a leaf to belong to an account, yet the statement does not show it. As written, a member with any valid leaf could prove under any `k_id`: a thief holding a victim's `k_id` could use their own leaf to sign in as the victim, and one device could show an app unlimited pseudonyms | [A:97] to [A:102], [A:83], [A:187], E2.2 | E0.6-8 |
 | F-09 | **A repeated challenge makes nullifiers linkable.** `N = SHAKE256("nf" ‖ s_d ‖ challenge)`, and the verifier chooses the challenge. The same device and the same challenge give the same `N`. An issuer that repeats a challenge, or two backends that agree on one, can link sessions, and can link one user's pseudonyms across apps because `N` does not include `app_id`. No doc says how a challenge must be formed | [A:102], [A:107], [A:115], [A:178], E13.4 | E0.6-9 |
 | F-10 | **Many logged roots still split the anonymity set.** Clients refuse a root that is not in the log, but the proof reveals which root was used. A server can log many roots and hand different ones to different anonymous requests. Every one passes the consistency check, and each proof's `R` then narrows the member down and links the sign-in to a path fetch. No doc limits how often roots are published or which one a client uses | [A:104], [A:121], [A:163] | E0.6-10 |
-| F-11 | **Nothing bounds new accounts.** Any device can insert a leaf through OHTTP. OP-2 covers enrollment for an existing account only. Rate-limit nullifiers bound what one member does, not how many members there are, so an attacker who enrolls many leaves gets many quotas. The spammer "must not get unbounded writes or sign-ins" | [A:92], [A:30], [A:187], E5.1, E15.6 | E0.6-11 |
+| F-11 | **Nothing bounds new accounts.** Any device can insert a leaf through OHTTP. OP-2 covers enrollment for an existing account only. Rate-limit nullifiers bound what one member does, not how many members there are, so an attacker who enrolls many leaves gets many quotas. The architecture's threat-model table lists unbounded writes or sign-ins as what the spammer must not get | [A:92], [A:30], [A:187], E5.1, E15.6 | E0.6-11 |
 | F-12 | **No mechanism for a ban per pseudonym.** D-003(3) allows it; the architecture describes none. A vault write carries a proof that names no pseudonym, so there is nothing to ban there | D-003, [A:129] | E0.6-12 |
 | F-13 | **Reads are unbounded.** Reads need no authorization, PIR is compute-heavy, and the spammer row names only writes and sign-ins | [A:132], [A:30], [PR:95], E15.6 | E0.6-13 |
-| F-14 | **How far D-010 reaches inside the cloud.** D-010 says every request is encrypted and authenticated at the app layer. The architecture describes that for client traffic only. Signing requests to the KMS, calls between services and to storage, and a backend's fetch of log roots are not covered. If the KMS call rests on TLS, the D-004 attacker on that path could obtain a signature on a forged log head | D-010, D-020, [A:27], [A:109] | E0.6-14 |
-| F-15 | **Integrity, rollback and availability.** D-002 and the five properties cover secrecy and anonymity. A server can withhold a user's newest write, serve an older one, refuse an enrollment or drop requests, and a relay can drop or delay them. The ordering clock is inside the ciphertext, so a client cannot tell a withheld write from one never made. This is neither a guarantee nor a non-goal | D-002, [A:19], [A:136], E10.1 | E0.6-15 |
+| F-14 | **How far D-010 reaches inside the cloud.** D-010 says every request is encrypted and authenticated at the app layer, and `CLAUDE.md` says "Never rely on TLS for confidentiality or authentication (D-010)", with no limit of scope. The architecture describes app-layer protection for client traffic only. D-020 puts signing keys in each cloud's KMS, and no doc says how a call to the KMS is authenticated without TLS, so D-010 and D-020 may conflict in practice. Signing requests to the KMS, calls between services and to storage, and a backend's fetch of log roots are not covered. If the KMS call rests on TLS, the D-004 attacker on that path could obtain a signature on a forged log head | D-010, D-020, [C: Non-negotiables], [A:27], [A:109] | E0.6-14 |
+| F-15 | **Integrity, rollback and availability.** D-002 and the five properties cover secrecy and anonymity. A server can withhold a user's newest write, serve an older one, refuse an enrollment or drop requests, and a relay can drop or delay them. Sync walks a deterministic address sequence and takes the newest write per record, with the ordering clock inside the ciphertext. No doc gives a client a way to tell a withheld write from one never made (an inference from that silence). No doc says a write cannot be replayed either: the slot nullifier is described as a quota proof. This is neither a guarantee nor a non-goal | D-002, [A:19], [A:129], [A:136], E10.1 | E0.6-15 |
 | F-16 | **Account keys cross a KEM during pairing.** D-009 says a user's own data is encrypted "with symmetric keys only, never through a KEM". Pairing sends `k_id` and `k_data` over the hybrid KEM channel. For any account that has paired a device, whoever recorded that exchange and later breaks both KEM families gets `k_data`, and with it every record | D-009, [A:145], [A:25], [A:196] | E0.6-16 |
-| F-17 | **Smaller threats that no open problem names.** Twelve items listed in the queue entry: path-table sharding, shard sequences during sync, fetching a revocation witness privately, linking at recovery, who may publish a revocation tag, revoking from a surviving device, unstated output lengths and McEliece parameter set, a pairing QR code used to deceive, gateway key lifetime, replacing the log key, who runs the two endpoints, and PIR resting on lattices alone | See E0.6-17 | E0.6-17 |
+| F-17 | **Smaller threats that no open problem names.** Ten items listed in the queue entry: path-table sharding, shard sequences during sync, fetching a revocation witness privately, linking at recovery, who may publish a revocation tag, revoking from a surviving device, unstated output lengths and McEliece parameter set, gateway key lifetime, replacing the log key, and who runs the two endpoints. Two former items now stand alone as F-24 and F-25. On output lengths: D-005 gives 512 bits "for long-lived commitments and Merkle trees" and [A:36] gives them "for long-lived values"; neither says which of `P`, `N`, revocation tags and addresses count as long-lived (see also F-26) | See E0.6-17; D-005, [A:36] | E0.6-17 |
 
 ### Process
 
@@ -507,9 +534,46 @@ Each finding is a gap, a contradiction between docs, or a threat with no stated 
 |---|---|---|---|
 | F-18 | **Who accepts an ADR, and where this document ranks.** `CLAUDE.md` counts "accepted ADRs" among the docs that settle a question, but no doc says who accepts one or how a replaced one is marked. `CLAUDE.md`'s reading order does not include a threat model | [C: Read first], [C: Never assume] | E0.6-18 |
 
+### Added after independent review (2026-12-09)
+
+An independent review of this document found threats and doc conflicts it had missed. Each is traced to its source lines below. None is settled by the docs.
+
+| ID | Finding | Trace | Queue |
+|---|---|---|---|
+| F-19 | **Unlimited memory against the kit passphrase.** D-004 gives the attacker unlimited memory. The kit's optional passphrase has one hardening: Argon2id. Argon2id is a memory-hard function, so its cost to an attacker is meant to come from the memory each guess needs. That last point is general knowledge; the docs give only the name and the RFC. No doc says what the passphrase is worth against an attacker who holds a kit and has unlimited memory | D-004, D-015, [A:42], [A:86], E7.1 | E0.6-19 |
+| F-20 | **Classical or quantum security levels.** D-004 "covers quantum computers". D-009 counts Grover's algorithm: "128-bit margin at 256-bit keys". D-005 gives "256-bit classical collision resistance". D-006 asks for proven soundness "of at least 128 bits" and does not say against which attacker. The pairing QR code holds "a 32-byte commitment". Several output lengths are unstated (F-17). No doc gives one minimum level against the D-004 attacker, or says which figures are quantum | D-004, D-005, D-006, D-009, [A:37], [A:143] | E0.6-20 |
+| F-21 | **Revocation by whoever holds the account keys.** Recovery "derives every earlier device secret and publishes their revocation tags", and `s_d` is derived from the account keys. So whoever holds those keys, through a stolen kit or keys extracted from a device, can revoke the owner's devices and lock the owner out. This falls under OP-3, but its notes do not name it, and no doc says whether it is accepted | [A:83], [A:153], [A:186], [A:188], D-015 | E0.6-21 |
+| F-22 | **Nothing binds `app_id` to the app that asks.** `app_id` is a public value of the proof, and `P` is computed from it. `product.md` sets a project ID once at `Zaru.init` and passes only a challenge to `proveFor`. No doc says who fixes `app_id`, or how the core checks that the app or web page asking for a proof is that app. A hostile app or page could ask for a proof under another app's `app_id` and challenge. How much that yields depends on F-04 | [A:101], [A:104], [PR:45], [PR:55], [PR:67], E5.6 | E0.6-22 |
+| F-23 | **Devices that re-enroll together.** `s_d` rotates "When any device is revoked". The leaf commits to `s_d`, so every remaining device of that account then needs a new leaf (an inference; no doc spells it out). Enrollments made close together may link those devices to each other. F-17 names this for recovery only | [A:83], [A:92], [A:186], E13.4 | E0.6-23 |
+| F-24 | **Private reads rest on lattices alone.** PIR is LWE-based. D-007 uses two unrelated families for key exchange "so both must break", and the residual-risk note opens with "A hybrid of two families" as the mitigation for lattice and code cryptanalysis. That hybrid does not cover PIR queries. The malicious operator sees every query, so a later break of LWE could show which records were read. A network recorder would have to break the OHTTP hybrid as well. (Was item 12 of F-17.) | D-007, D-013, [A:26], [A:43], [A:196] | E0.6-24 |
+| F-25 | **A deceptive pairing QR code.** The existing device sends `k_id` and `k_data` to the device whose QR code it scanned. The commitment and the short authentication string stop a man-in-the-middle. They do not stop a QR code that the user is tricked into scanning, and that hands the attacker the whole account. (Was item 8 of F-17.) | [A:143], [A:145], E3.3, E13.5 | E0.6-25 |
+| F-26 | **Four more places where the docs disagree.** (a) D-013 says writes are "append-only"; the architecture has a delete that "reveals a per-record delete preimage", and no doc says whether a delete removes ciphertext. (b) D-005 gives 512-bit outputs "for long-lived commitments and Merkle trees"; the architecture gives them "for long-lived values", in a row that also covers the hash and the KDF. (c) D-003(3) says abuse can only be "rate-limited anonymously or banned per pseudonym"; the architecture's accepted limits say "limited anonymously, never blocked by identity" and leave out the ban. (d) `CLAUDE.md` lists `CLAUDE.md` and `docs/decisions.md` among the protected paths; the plan's list has neither | (a) D-013, [A:73], [A:130]. (b) D-005, [A:36]. (c) D-003, [A:17]. (d) [C: Merge policy], plan (Agent operating model) | E0.6-26 |
+| F-27 | **The build pipeline, dependencies and the release key.** The docs name controls: signed artifacts, an SBOM and a reproducibility check in CI; reproducible builds and a signed release log; pinned crypto libraries; SLH-DSA for releases; a key ceremony. No doc treats the pipeline, a third-party dependency or the release-signing key as an attacker's target. Not stated: who must reproduce a build before its hash enters the log, what covers dependencies other than the pinned crypto libraries, which key signs a release and who may use it. F-06 covers delivery only | D-008, D-019, D-020, E0.2, E1.1, E10.5, H13, [A:75] | E0.6-27 |
+| F-28 | **Witnesses that collude.** From M4, "at least two independent witnesses co-sign heads"; until M4, clients cross-check through two endpoints. No doc says what holds if the witnesses collude with Zaru or with each other, or whether the cross-check goes on after M4. Like the independent relay, the defence is organizational | D-019, [A:28], [A:165], E4.3, H10 | E0.6-28 |
+| F-29 | **A split view aimed at a strict-mode backend.** The backend verifies "against a log-consistent root". A backend is not anonymous, and no doc says its requests for roots are hidden, so a server can show one backend its own view of the log; one that leaves out a revocation would be an example (an inference). The log checks, keeping the last head, consistency proofs and the cross-check, are stated for clients. E5.3 depends on E4.2, but no doc says the server SDK runs them | [A:28], [A:109], [A:161] to [A:165], E4.2, E5.3, E12.3 | E0.6-29 |
+
+### Owner answers
+
+The owner answered seven findings on 2026-12-09. Each answer is recorded in the queue entry and in an ADR. The docs the answers bear on (`CLAUDE.md`, `architecture.md`, `product.md`) have not been changed yet; those edits go through the protected-path process, and until then those docs read as before.
+
+| Finding | Entry | The owner's answer, word for word | Record | What follows |
+|---|---|---|---|---|
+| F-02 | E0.6-2 | "Keep the wording and make it true" | [ADR-0041](adr/0041-strict-mode-wording-stands.md) | D-012 stands as written. E0.9 must say how path and root fetches are separated from sign-ins |
+| F-03 | E0.6-3 | "The architecture stands" | [ADR-0042](adr/0042-architecture-stands-on-tenants-and-metering.md) | Zaru attributes no read, write or sign-in to a tenant. The meters in `product.md` are to be redesigned. Who redesigns them is open: E0.6-31 |
+| F-06 | E0.6-6 | "Non-goal, plus a required check" | [ADR-0043](adr/0043-client-code-delivery-non-goal.md) | A fourth non-goal. The developer's build verifies SDK artifacts against the release log |
+| F-07 | E0.6-7 | "State it" | [ADR-0044](adr/0044-web-lower-assurance-stated.md) | On the web, until E12.11, D-002 holds only if the code server and TLS are honest; the SDK label and docs say so. WebAuthn PRF against D-011, and the claim after signed bundles, are open: E0.6-31 |
+| F-08 | E0.6-8 | "Make it a stated requirement on E0.9" | [ADR-0040](adr/0040-proof-must-tie-identity-key-to-leaf.md) | E0.9 must give a proof statement that ties `k_id` to the enrolled leaf |
+| F-09 | E0.6-9 | "I believe it should be handled like how ZCash handles their Zero Knowledge work. Zaru is inspired by ZCash." | [ADR-0045](adr/0045-nullifier-linking-owner-answer.md) | Recorded as given. It fixes no construction. What it selects is asked in E0.6-30 |
+| F-18 | E0.6-18 | "By kind; add threat model after architecture.md" | [ADR-0039](adr/0039-adr-acceptance-and-threat-model-rank.md) | ADRs are accepted by kind. This document joins the reading order after `architecture.md` |
+
+**Requirements these answers place on E0.9:**
+
+1. The sign-in proof statement must tie `k_id` to the enrolled leaf (ADR-0040).
+2. The specification must separate Merkle-path fetches and root fetches from sign-ins, and say how stale a root may be (ADR-0041).
+
 ## 10. What this document does not do
 
 - It does not resolve OP-1 to OP-7. E0.9 does, by ADR [A:182].
 - It does not pick libraries (E1.1), a proving stack (E2.1) or a PIR scheme (E11.1).
 - It is not the developer-facing threat model on the docs site (E9.5).
-- It does not set its own update rule. Until the owner answers E0.6-18, treat it as a record of the docs at commit `edb7400`.
+- It does not set its own rank. The owner answered E0.6-18 on 2026-12-09: this document joins the reading order in `CLAUDE.md` after `architecture.md` and never outranks it ([ADR-0039](adr/0039-adr-acceptance-and-threat-model-rank.md)). Until `CLAUDE.md` is changed to say so, treat this document as a record of the docs at commit `edb7400`, plus the owner answers recorded in section 9.
