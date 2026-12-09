@@ -7,3 +7,4 @@ This folder holds the review reports for branches merged under the stand-in gate
 | Branch | Merge commit | Date | Paths touched | Reviews | Verdict |
 |---|---|---|---|---|---|
 | `owner-pack-week1` | `42b4fc1` | 2026-12-09 | `docs/owner-queue.md`, `docs/owner/` (H1, H2, H4, H5, H6) | [1 review](owner-pack-week1/1-review-FAIL.md) FAIL; [2 re-review](owner-pack-week1/2-re-review-FAIL-narrow.md) FAIL (narrow); [3 check](owner-pack-week1/3-check-PASS.md) PASS | PASS on `6073ef0` |
+| `e0.6-threat-model` | not merged yet | 2026-12-09 | `docs/threat-model.md`, `docs/adr/` (0001 to 0068), `docs/owner-queue.md`, `docs/reviews/e0.6-threat-model/` | [1 review](e0.6-threat-model/1-review-FAIL.md) FAIL; [2 fix report](e0.6-threat-model/2-fix-report.md); [3 re-review](e0.6-threat-model/3-re-review-FAIL-narrow.md) FAIL (narrow); [4 fix report 2](e0.6-threat-model/4-fix-report-2.md) | Pending a check of fix 2 |
