@@ -1,18 +1,27 @@
-# Zaru CODEOWNERS (E0.1).
+# Zaru CODEOWNERS (E0.1). Owner answer E0.1-1, 2026-12-09.
 #
-# Owner lines are pending: the owner's GitHub handle is not yet known
-# (owner queue E0.1-1). Until then this file assigns no owners.
+# The owner owns the binding docs and this file. An org team will own the
+# code paths, but its name is not given yet, so those paths carry no owner
+# line: they are WAITING (owner queue E0.1-1, still partly open). Which group
+# owns /docs/spec/, /.github/protected-paths and the rest of /.github/ is
+# also open (owner queue E0.1-6).
 #
-# Once answered, each protected path from .github/protected-paths gets an
-# owner line here, in the same order:
-#
-#   /core/
-#   /circuits/
-#   /services/identity/
-#   /services/vault/
-#   /services/pir/
-#   /sdk/**/keys/
-#   /docs/spec/
-#   /CLAUDE.md
-#   /docs/decisions.md
-#   (CI and release config paths, added by E0.2)
+# GitHub applies the last matching line, so the owner lines stay last.
+
+# WAITING: code paths, owned by an org team whose name is pending (E0.1-1).
+# /core/
+# /circuits/
+# /services/identity
+# /services/vault
+# /services/pir
+# /sdk/**/keys
+# (CI and release config paths outside .github/, added by E0.2)
+
+# WAITING: group not yet settled (E0.1-6).
+# /docs/spec/
+# /.github/
+
+# Binding docs and this file: the owner.
+/CLAUDE.md            @tnghieu
+/docs/decisions.md    @tnghieu
+/.github/CODEOWNERS   @tnghieu
