@@ -727,18 +727,19 @@ def gitleaks_history(scan, config_bytes, log_opts):
     return status
 
 
-# Test-vector files (core/<crate>/tests/vectors/, card E1.4) are the only
+# Test-vector files (core/zaru/tests/vectors/<source>/, card E1.4) are the only
 # paths the forms scan writes at their own repo path, so the reviewed path
 # entry for them in .github/gitleaks.toml matches there as it does in the
 # history scan. Every other item is written as OTHER_DIR/<n>.txt: writing
 # any repo path would let gitleaks' default path allow-list (node_modules,
 # lock files, .pdf, "gitleaks.toml" anywhere in a name...) skip a form that
-# it scans today. The shape below matches none of those entries: one
-# lower-case source folder that is not "vendor", a file name with no inner
-# dot, a .json, .txt or .rsp extension, and none of the lock-file names the
-# default list names. Keep it in step with the entry in gitleaks.toml.
+# it scans today. The shape below matches none of those entries: a fixed
+# crate and one of the reviewed source folders (no "node_modules", "vendor"
+# or "lib" segment can appear), a file name with no inner dot, a .json, .txt
+# or .rsp extension, and none of the file names the default list names.
+# Keep it in step with the entry in gitleaks.toml.
 VECTOR_PATH = re.compile(
-    r"^core/[a-z0-9_-]+/tests/vectors/(?!vendor/)[a-z0-9][a-z0-9-]*/"
+    r"^core/zaru/tests/vectors/(?:rfc8452|wycheproof|nist-cavp)/"
     r"(?!(?:package-lock|npm-shrinkwrap|javascript)\.json\Z)"
     r"[A-Za-z0-9_-]+\.(?:json|txt|rsp)\Z")
 OTHER_DIR = "+other"

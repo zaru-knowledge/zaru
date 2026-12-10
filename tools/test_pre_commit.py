@@ -259,10 +259,14 @@ class Patch(unittest.TestCase):
 
 class VectorPath(unittest.TestCase):
     def test_mirrors_only_vector_files(self):
-        for path in (WYCHE, RFC8452, CAVP, "core/zaru-x/tests/vectors/acvp-ml-kem/k_1.json"):
+        for path in (WYCHE, RFC8452, CAVP, "core/zaru/tests/vectors/nist-cavp/k_1.json"):
             self.assertEqual(hook.mirror_path(path), path)
         for path in (None, "", "README.md", "docs/a.json", "core/zaru/tests/vectors/README.md",
                      "core/zaru/tests/vectors/a.json", "/" + WYCHE, "./" + WYCHE,
+                     "core/zaru-x/tests/vectors/wycheproof/a.json",
+                     "core/node_modules/tests/vectors/wycheproof/a.json",
+                     "core/zaru/tests/vectors/acvp/a.json",
+                     "core/zaru/tests/vectors/w/a.json",
                      "core/zaru/tests/vectors/../vectors/w/a.json",
                      "core/zaru/tests/vectors/w/.gitleaksignore",
                      "core/zaru/tests/vectors/vendor/modules.txt",
@@ -398,6 +402,10 @@ class Repo(unittest.TestCase):
                      "core/zaru/tests/vectors/wycheproof/deeper/aes_gcm_siv_test.json",
                      "x/core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json",
                      "services/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json",
+                     "core/node_modules/tests/vectors/wycheproof/aes_gcm_siv_test.json",
+                     "core/other/tests/vectors/wycheproof/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/other-source/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/wycheproof/node_modules/a.json",
                      "core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.md",
                      "core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json.txt.md",
                      "core/zaru/tests/vectors/Wycheproof/aes_gcm_siv_test.json",
