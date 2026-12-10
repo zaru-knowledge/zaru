@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Commit hygiene check (card HAG-76; CLAUDE.md "Commit nothing that
+identifies a machine or a person").
+
+Usage:
+  pre-commit                    local hook: checks what is staged
+  pre-commit --range BASE HEAD [--message-file FILE]
+                                CI: checks every commit in
+                                merge-base(BASE, HEAD)..HEAD, and the pull
+                                request title and body held in FILE
+
+Local hook: copy this file into the clone's hooks directory (README.md,
+"Commits"). It needs python3 and the pinned gitleaks on PATH
+(sh tools/install-gitleaks.sh <folder>). Do not point core.hooksPath at
+tools/git-hooks/.
+
+Checks, on every added line (and, for --range, every commit message and
+every author and committer email; for the local hook, the identity git will
+record):
+
+1. Secrets: gitleaks with .github/gitleaks.toml, its default rules plus a
+   reviewed allow-list. The hook takes the config from the index (local)
+   or from the BASE commit (CI; from HEAD only if BASE has none yet). It
+   ignores inline "gitleaks:allow" comments and any .gitleaksignore file,
+   and an added .gitleaksignore file is itself a finding.
+   gitleaks runs over merge-base..HEAD with -m, so merge commits are
+   scanned against each parent. gitleaks skips binary content, so the
+   printable runs (8 or more characters) of every binary blob a change
+   writes are scanned again with "gitleaks dir".
+2. Absolute local paths: /Users/<name>, /home/<name>, and a Windows drive
+   path <drive>:\\Users\\<name> (or with /), where <name> is one or more of
+   letters, digits, dot, underscore or hyphen. "/Users" and "/home" are
+   matched as written (macOS and Linux spell them so; lower-case /users is
+   left alone because REST routes use it); the Windows form is matched in
+   any case. A match preceded by a letter, digit or one of ._~%+- is part of
+   a longer word or web address (".../edu/home/alina/...") and is left
+   alone. Placeholder names in PLACEHOLDER_NAMES are allowed.
+3. Email addresses: allowed only if no-reply (local part noreply or
+   no-reply, or a users.noreply.github.com address), at a reserved example
+   domain (RFC 2606 and RFC 6761: example.com, example.net, example.org,
+   .example, .invalid, .test, .localhost), or listed in EMAIL_ALLOW_LIST.
+
+Every finding is printed with the file, the line number in the new file
+and the matched text only (never the whole line). Exit 0 clean, 1 on any
+finding, 2 on a usage or setup error.
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+# Reviewed allow-lists. A change here is a change to a protected path.
+EMAIL_ALLOW_LIST = frozenset({
+    # Public US export-control notification addresses (EAR 742.15(b)),
+    # quoted in docs/owner/H6-counsel-brief.md.
+    "crypt@bis.doc.gov",
+    "enc@nsa.gov",
+    # The user part of GitHub SSH remote addresses (git@github.com:org/repo).
+    "git@github.com",
+})
+PLACEHOLDER_NAMES = frozenset({"user", "username", "example", "runner"})
+
+GITLEAKS_CONFIG = ".github/gitleaks.toml"
+
+_BEFORE = r"(?<![A-Za-z0-9._~%+-])"
+_NAME = r"[A-Za-z0-9._-]+"
+PATH_RE = re.compile(
+    _BEFORE + r"(?:/(?:Users|home)/(?P<unix>" + _NAME + r")"
+    r"|(?i:[a-z]:(?:\\{1,2}|/)users(?:\\{1,2}|/))(?P<win>" + _NAME + r"))"
+)
+EMAIL_RE = re.compile(
+    r"(?<![A-Za-z0-9._%+-])"
+    r"(?P<local>[A-Za-z0-9._%+-]+)@"
+    r"(?P<domain>[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,})"
+    r"(?![A-Za-z0-9-])"
+)
+RESERVED_DOMAINS = ("example.com", "example.net", "example.org")
+RESERVED_TLDS = ("example", "invalid", "test", "localhost")
+
+
+def email_allowed(address):
+    local, _, domain = address.lower().rpartition("@")
+    domain = domain.rstrip(".")
+    if address.lower() in EMAIL_ALLOW_LIST:
+        return True
+    if local in ("noreply", "no-reply"):
+        return True
+    if domain == "users.noreply.github.com":
+        return True
+    if any(domain == d or domain.endswith("." + d) for d in RESERVED_DOMAINS):
+        return True
+    return domain.rsplit(".", 1)[-1] in RESERVED_TLDS
+
+
+def find_local_paths(text):
+    """Absolute local paths in text, as matched strings."""
+    out = []
+    for m in PATH_RE.finditer(text):
+        name = m.group("unix") or m.group("win")
+        if name.lower().strip(".") in PLACEHOLDER_NAMES:
+            continue
+        out.append(m.group(0))
+    return out
+
+
+def find_bad_emails(text):
+    """Email addresses in text that are not allowed, as matched strings."""
+    return [m.group(0) for m in EMAIL_RE.finditer(text)
+            if not email_allowed(m.group(0))]
+
+
+def check_text(text):
+    """Findings in one piece of text: a list of (kind, match)."""
+    return ([("local path", s) for s in find_local_paths(text)] +
+            [("email", s) for s in find_bad_emails(text)])
+
+
+def git(*args, check=True):
+    r = subprocess.run(("git",) + args, stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE)
+    if check and r.returncode != 0:
+        raise RuntimeError("git %s: %s" % (" ".join(args),
+                                           r.stderr.decode(errors="replace").strip()))
+    return r
+
+
+def _unquote_path(raw):
+    if raw.startswith('"') and raw.endswith('"'):
+        try:
+            return raw[1:-1].encode("latin-1").decode("unicode_escape")
+        except (UnicodeDecodeError, UnicodeEncodeError):
+            return raw
+    return raw
+
+
+def added_lines(patch):
+    """(path, line number in the new file, text) for every added line of a
+    unified diff. Paths are checked from a separate name list (check_paths):
+    a binary or empty file has no +++ line."""
+    path = None
+    lineno = 0
+    in_header = False
+    for line in patch.split("\n"):
+        if line.startswith("diff --git ") or line.startswith("diff --cc ") \
+                or line.startswith("diff --combined "):
+            in_header = True
+            path = None
+            continue
+        if in_header:
+            if line.startswith("+++ "):
+                target = line[4:]
+                if target != "/dev/null":
+                    target = _unquote_path(target)
+                    path = target[2:] if target.startswith("b/") else target
+                continue
+            if line.startswith("@@"):
+                in_header = False
+            else:
+                continue
+        if line.startswith("@@"):
+            m = re.match(r"@@+ (?:-\S+ )+\+(\d+)", line)
+            lineno = int(m.group(1)) if m else 0
+            continue
+        if line.startswith("+"):
+            yield (path or "?", lineno, line[1:])
+            lineno += 1
+        elif line.startswith(" "):
+            lineno += 1
+
+
+def check_patch(patch, where):
+    findings = []
+    for path, lineno, text in added_lines(patch):
+        for kind, match in check_text(text):
+            findings.append("%s  %s:%d  %s: %s" % (where, path, lineno, kind, match))
+    return findings
+
+
+def check_paths(names_z, where):
+    """Check every path a diff writes, from NUL-separated --name-only -z
+    output (binary and empty files included)."""
+    findings = []
+    for path in sorted(set(p for p in names_z.split("\0") if p)):
+        if path.rsplit("/", 1)[-1].lower().rstrip(". ") == ".gitleaksignore":
+            findings.append("%s  %s (path)  gitleaks ignore file: the only allow-list is %s"
+                            % (where, path, GITLEAKS_CONFIG))
+        for kind, match in check_text(path):
+            findings.append("%s  %s (path)  %s: %s" % (where, path, kind, match))
+    return findings
+
+
+def _diff_args():
+    # --text: binary blobs are scanned as text too.
+    return ("-U0", "--text", "--no-color", "--no-ext-diff", "--no-textconv",
+            "--no-renames", "--src-prefix=a/", "--dst-prefix=b/")
+
+
+def _gitleaks_bin():
+    found = shutil.which("gitleaks")
+    if not found:
+        print("pre-commit: gitleaks is not on PATH. Install the pinned release:\n"
+              "  sh tools/install-gitleaks.sh <folder>   (then add <folder> to PATH)",
+              file=sys.stderr)
+    return found
+
+
+def run_gitleaks(config_bytes, mode_args, repo, command="git"):
+    """Run gitleaks with the given config. Returns 0 clean, 1 findings,
+    2 setup error."""
+    binary = _gitleaks_bin()
+    if not binary:
+        return 2
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = os.path.join(tmp, "gitleaks.toml")
+        with open(cfg, "wb") as f:
+            f.write(config_bytes)
+        empty = os.path.join(tmp, "ignore")
+        os.mkdir(empty)
+        cmd = [binary, command, "--config", cfg, "--gitleaks-ignore-path", empty,
+               "--ignore-gitleaks-allow", "--redact", "--no-banner", "--no-color",
+               "--exit-code", "1", "--log-level", "warn"] + mode_args + [repo]
+        env = dict(os.environ)
+        for k in ("GITLEAKS_CONFIG", "GITLEAKS_CONFIG_TOML"):
+            env.pop(k, None)
+        r = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    out = r.stdout.decode(errors="replace") + r.stderr.decode(errors="replace")
+    sys.stdout.write(out)
+    # gitleaks 8.30.1 exits 0 when its own git command fails (it only logs
+    # ERR), so an error line fails closed whatever the exit code.
+    if re.search(r"(?m)^\S*\s*(ERR|FTL)\s", out):
+        print("pre-commit: gitleaks reported an error (above); fail closed",
+              file=sys.stderr)
+        return 2
+    if r.returncode == 0:
+        return 0
+    if r.returncode == 1:
+        print("pre-commit: gitleaks found a possible secret (above). Remove it, "
+              "and rotate it if it was ever real. A false positive needs a "
+              "reviewed entry in " + GITLEAKS_CONFIG + ".", file=sys.stderr)
+        return 1
+    print("pre-commit: gitleaks failed (exit %d)" % r.returncode, file=sys.stderr)
+    return 2
+
+
+def binary_blobs(numstat_z, spec):
+    """Blob ids of the binary files in NUL-separated diff --numstat -z
+    output ("-<TAB>-<TAB>path"); spec(path) names the blob for rev-parse."""
+    blobs = []
+    for entry in numstat_z.split("\0"):
+        parts = entry.split("\t", 2)
+        if len(parts) == 3 and parts[0] == "-" and parts[1] == "-" and parts[2]:
+            r = git("rev-parse", "--verify", "-q", spec(parts[2]), check=False)
+            if r.returncode == 0:
+                blobs.append(r.stdout.decode().strip())
+    return blobs
+
+
+def scan_binary_blobs(config_bytes, blobs):
+    """gitleaks over the printable runs of binary blobs."""
+    blobs = sorted(set(blobs))
+    if not blobs:
+        return 0
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = os.path.join(tmp, "binary-strings")
+        os.mkdir(folder)
+        for i, blob in enumerate(blobs):
+            data = git("cat-file", "blob", blob).stdout
+            runs = re.findall(rb"[\t\x20-\x7e]{8,}", data)
+            with open(os.path.join(folder, "%d.txt" % i), "wb") as f:
+                f.write(b"\n".join(runs) + b"\n")
+        return run_gitleaks(config_bytes, [], folder, command="dir")
+
+
+def report(findings):
+    for f in findings:
+        print(f)
+    if findings:
+        print("pre-commit: absolute local path or personal email address found "
+              "(above). Commit nothing that identifies a machine or a person "
+              "(CLAUDE.md). Use a relative path, a placeholder such as <name>, "
+              "or a no-reply address.", file=sys.stderr)
+
+
+def ident_email(var):
+    r = git("var", var, check=False)
+    m = re.search(r"<([^>]*)>", r.stdout.decode(errors="replace"))
+    return m.group(1) if m else ""
+
+
+def check_staged():
+    top = git("rev-parse", "--show-toplevel").stdout.decode().strip()
+    patch = git("diff", "--cached", *_diff_args()).stdout.decode(errors="replace")
+    findings = check_patch(patch, "staged")
+    names = git("diff", "--cached", "--name-only", "-z", "--no-renames",
+                "--diff-filter=d").stdout.decode(errors="replace")
+    findings += check_paths(names, "staged")
+    for var, who in (("GIT_AUTHOR_IDENT", "author"), ("GIT_COMMITTER_IDENT", "committer")):
+        email = ident_email(var)
+        for kind, match in check_text(email) if email else []:
+            findings.append("identity  %s email  %s: %s" % (who, kind, match))
+    report(findings)
+    cfg = git("show", ":" + GITLEAKS_CONFIG, check=False)
+    if cfg.returncode != 0:
+        print("pre-commit: " + GITLEAKS_CONFIG + " is not in the index", file=sys.stderr)
+        return 2
+    leaks = run_gitleaks(cfg.stdout, ["--pre-commit", "--staged"], top)
+    if leaks != 2:
+        nums = git("diff", "--cached", "--numstat", "-z", "--no-renames",
+                   "--diff-filter=d").stdout.decode(errors="replace")
+        leaks = scan_binary_blobs(cfg.stdout, binary_blobs(nums, lambda p: ":" + p)) or leaks
+    if leaks == 2:
+        return 2
+    return 1 if findings or leaks else 0
+
+
+def check_range(base, head, message_file=None):
+    for c in (base, head):
+        if git("cat-file", "-e", c + "^{commit}", check=False).returncode != 0:
+            print("pre-commit: commit %s not available (fail closed)" % c, file=sys.stderr)
+            return 2
+    mb = git("merge-base", base, head).stdout.decode().strip()
+    commits = git("rev-list", "%s..%s" % (mb, head)).stdout.decode().split()
+    findings = []
+    blobs = []
+    for c in commits:
+        patch = git("diff-tree", "-p", "-m", "--root", "--no-commit-id",
+                    *_diff_args(), c).stdout.decode(errors="replace")
+        findings += check_patch(patch, c)
+        names = git("diff-tree", "-r", "-m", "--root", "--no-commit-id", "--name-only",
+                    "-z", "--no-renames", "--diff-filter=d", c).stdout.decode(errors="replace")
+        findings += check_paths(names, c)
+        nums = git("diff-tree", "-r", "-m", "--root", "--no-commit-id", "--numstat",
+                   "-z", "--no-renames", "--diff-filter=d", c).stdout.decode(errors="replace")
+        blobs += binary_blobs(nums, lambda p, c=c: "%s:%s" % (c, p))
+        meta = git("log", "-1", "--format=%ae%n%ce%n%B", c).stdout.decode(errors="replace")
+        author, committer, message = (meta.split("\n", 2) + ["", ""])[:3]
+        for label, text in (("author email", author), ("committer email", committer),
+                            ("message", message)):
+            for kind, match in check_text(text):
+                findings.append("%s  %s  %s: %s" % (c, label, kind, match))
+    message = None
+    if message_file is not None:
+        with open(message_file, "rb") as f:
+            message = f.read()
+        for kind, match in check_text(message.decode(errors="replace")):
+            findings.append("pull request title or body  %s: %s" % (kind, match))
+    report(findings)
+    cfg = git("show", "%s:%s" % (base, GITLEAKS_CONFIG), check=False)
+    if cfg.returncode != 0:
+        cfg = git("show", "%s:%s" % (head, GITLEAKS_CONFIG), check=False)
+        if cfg.returncode != 0:
+            print("pre-commit: " + GITLEAKS_CONFIG + " missing on base and head",
+                  file=sys.stderr)
+            return 2
+        print("::warning::" + GITLEAKS_CONFIG + " is not on the base yet; "
+              "using the head copy (first change that adds it)")
+    leaks = 0
+    if commits:
+        # Source is the git folder, not the work tree: gitleaks also reads a
+        # .gitleaksignore at the top of its source, and a commit cannot write
+        # into the git folder.
+        gitdir = git("rev-parse", "--absolute-git-dir").stdout.decode().strip()
+        leaks = run_gitleaks(cfg.stdout, ["--log-opts", "-m %s..%s" % (mb, head)], gitdir)
+    if leaks != 2:
+        leaks = scan_binary_blobs(cfg.stdout, blobs) or leaks
+    if message is not None and leaks != 2:
+        # A squash merge writes the commit message from the pull request
+        # title and body, so they are scanned for secrets too.
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "pull-request-message.txt")
+            with open(target, "wb") as f:
+                f.write(message)
+            leaks = run_gitleaks(cfg.stdout, [], target, command="dir") or leaks
+    if leaks == 2:
+        return 2
+    print("checked %d commit(s): %s" % (len(commits),
+                                        "FAIL" if findings or leaks else "clean"))
+    return 1 if findings or leaks else 0
+
+
+def main(argv):
+    try:
+        if len(argv) == 1:
+            return check_staged()
+        if len(argv) == 4 and argv[1] == "--range":
+            return check_range(argv[2], argv[3])
+        if len(argv) == 6 and argv[1] == "--range" and argv[4] == "--message-file":
+            return check_range(argv[2], argv[3], argv[5])
+    except RuntimeError as e:
+        print("pre-commit: %s" % e, file=sys.stderr)
+        return 2
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

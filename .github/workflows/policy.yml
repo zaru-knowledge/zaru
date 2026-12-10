@@ -15,6 +15,15 @@
 #   entry whose git mode is not 100644 or 100755 (a symlink 120000, a
 #   submodule 160000, anything else), or writes a .gitmodules or
 #   .gitattributes file in any folder. The owner may grant an exception.
+# - Secret scan (card HAG-76): its own job, "secret scan (gitleaks, local
+#   paths, emails)". tools/git-hooks/pre-commit --range, as it is on the
+#   BASE branch, with the base's .github/gitleaks.toml and the pinned
+#   gitleaks (tools/install-gitleaks.sh from the base, SHA-256 checked):
+#   gitleaks over every commit that would land on main, and every added
+#   line, commit message and author or committer email checked for
+#   absolute local paths and personal email addresses. Fails on any
+#   finding. Only while the base has none of these files (the change that
+#   adds them) are the head copies used, with a warning.
 # - Protected-path grade, informational: the change's own checker grading
 #   the change. The grade that counts comes from review-gate.yml, which runs
 #   the base branch's checker; this step exists so a change to the checker
@@ -89,14 +98,19 @@ jobs:
       - name: SPDX headers
         run: python3 tools/spdx_headers.py
 
+      - name: install gitleaks for the tool tests (pinned, SHA-256 checked)
+        run: sh tools/install-gitleaks.sh "$RUNNER_TEMP/bin"
+
       - name: tests of the tools
         run: |
           set -eu
+          export PATH="$RUNNER_TEMP/bin:$PATH"
           git config --global user.name ci
           git config --global user.email ci@example.invalid
           sh tools/test-commit-msg.sh
           python3 tools/test_spdx_headers.py
           python3 tools/test_protected_paths.py
+          python3 tools/test_pre_commit.py
 
       - name: protected-path grade (informational, self-graded; exits 1 if M11 bans an entry)
         if: github.event_name == 'pull_request'
@@ -175,3 +189,71 @@ jobs:
             exit 1
           fi
           echo "no banned tree entry"
+
+  secrets:
+    name: secret scan (gitleaks, local paths, emails)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # The hook and the installer come from the base commit, so a change
+      # cannot loosen the check it is graded by; the hook also reads
+      # .github/gitleaks.toml from the base. Head copies are used only
+      # while the base has no copy yet (the change that adds them).
+      - name: trusted copies of the check from the base
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -eu
+          if [ "$EVENT" = pull_request ]; then
+            base=$PR_BASE; head=$PR_HEAD
+          else
+            base=$PUSH_BEFORE; head=$PUSH_AFTER
+          fi
+          zero=$(printf '%0*d' "${#head}" 0)
+          if [ "$base" = "$zero" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "::error::base commit $base not available; cannot choose the trusted check (fail closed)"
+            exit 1
+          fi
+          t="$RUNNER_TEMP/trusted"
+          mkdir -p "$t"
+          for f in tools/git-hooks/pre-commit tools/install-gitleaks.sh; do
+            out="$t/$(basename "$f")"
+            if git show "$base:$f" > "$out" 2>/dev/null; then
+              echo "using $f from the base"
+            else
+              git show "$head:$f" > "$out"
+              echo "::warning::$f is not on the base yet; using the head copy (first change that adds it)"
+            fi
+          done
+          { echo "SCAN_BASE=$base"; echo "SCAN_HEAD=$head"; } >> "$GITHUB_ENV"
+
+      - name: install gitleaks (pinned, SHA-256 checked)
+        run: sh "$RUNNER_TEMP/trusted/install-gitleaks.sh" "$RUNNER_TEMP/bin"
+
+      # A squash merge writes the commit message from the pull request
+      # title and body, so they are checked too (through a file, never
+      # through ${{ }} in the script).
+      - name: secrets, absolute local paths and personal emails in the commits
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -eu
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          if [ "$EVENT" = pull_request ]; then
+            msg="$RUNNER_TEMP/pull-request-message"
+            printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" > "$msg"
+            python3 "$RUNNER_TEMP/trusted/pre-commit" --range "$SCAN_BASE" "$SCAN_HEAD" --message-file "$msg"
+          else
+            python3 "$RUNNER_TEMP/trusted/pre-commit" --range "$SCAN_BASE" "$SCAN_HEAD"
+          fi

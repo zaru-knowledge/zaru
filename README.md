@@ -41,6 +41,15 @@ cp tools/git-hooks/commit-msg "$(git rev-parse --git-path hooks)/" && chmod +x "
 
 Do not point `core.hooksPath` at the tracked `tools/git-hooks/`: any branch could then add hooks there that run on your machine as soon as you check it out. Copy again after the hook changes.
 
+The pre-commit hook (card HAG-76) refuses a commit that adds a secret (gitleaks, with the reviewed allow-list in `.github/gitleaks.toml`), an absolute local path (`/Users/<name>`, `/home/<name>`, `C:\Users\<name>`) or an email address that is not a no-reply, reserved example or listed address; it also checks the author and committer email git will record. It needs `python3` and the pinned gitleaks, installed with its SHA-256 checked:
+
+```sh
+sh tools/install-gitleaks.sh "$HOME/.local/bin"   # then make sure that folder is on PATH
+cp tools/git-hooks/pre-commit "$(git rev-parse --git-path hooks)/" && chmod +x "$(git rev-parse --git-path hooks)/pre-commit"
+```
+
+CI runs the same checks (`secret scan (gitleaks, local paths, emails)` in `policy.yml`) on every commit of a pull request, with the hook and config from the base branch. Tests: `python3 tools/test_pre_commit.py`.
+
 Allowed types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `build`, `perf`, `revert`. The scope is optional and free-form; `!` or a `BREAKING CHANGE:` footer marks a breaking change. Tests: `sh tools/test-commit-msg.sh`. E0.2 runs the same check in CI.
 
 Licences (D-022, owner answers E0.1-3 and E0.1-4): `AGPL-3.0-only` for `services/`; Apache-2.0 for everything else, including the root files and tooling (see [LICENSE](LICENSE)). Every source file carries an `SPDX-License-Identifier` header.
