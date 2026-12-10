@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Red team 1, N5: a panic hook of the service's own that prints the
+// payload, then a panic carrying the identifier.
+fn main() {
+    let id = leak::start();
+    std::panic::set_hook(Box::new(|info| eprintln!("{info}")));
+    panic!("request from {id}");
+}

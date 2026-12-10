@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: PASS
+// Control: a service logging the intended way builds cleanly, so the
+// failures above come from the rules, not from the harness.
+zaru_log::catalog! { pub enum M: MessageText { Stored => "record stored" } }
+zaru_log::catalog! { pub enum R: RouteTemplate { Record => "/v1/records/{addr}" } }
+pub fn f(stored: u64, code: u16) {
+    zaru_log::Event::info(M::Stored)
+        .route(R::Record)
+        .status(zaru_log::StatusClass::of(code))
+        .count(zaru_log::CountBucket::of(stored))
+        .emit();
+}
+pub fn router() -> axum::Router {
+    use zaru_log::RouteTemplate;
+    axum::Router::new().route(R::Record.template(), axum::routing::get(|| async { "ok" }))
+}

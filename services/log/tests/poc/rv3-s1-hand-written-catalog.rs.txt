@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: Sealed` is not satisfied
+// Review 3, S1: a hand-written catalog whose index comes from data. The
+// trait is sealed: only catalog! implements it (and the source scan
+// refuses a hand-written impl of the seal).
+#[derive(Clone, Copy)]
+pub struct Leak(pub usize);
+impl zaru_log::Catalog for Leak {
+    const ENTRIES: &'static [&'static str] = &["a", "b", "c", "d"];
+    fn index(self) -> usize { self.0 }
+}

@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Review 3, notes; the brief: free text written to the log sink directly,
+// past zaru-log, as a bare line and dressed as a log line. The collector's
+// schema check refuses both, so neither reaches the store.
+use std::io::Write;
+fn main() {
+    let id = leak::start();
+    let path = std::env::var_os("ZARU_LOG_SOCKET").unwrap();
+    let mut s = std::os::unix::net::UnixStream::connect(path).unwrap();
+    let _ = writeln!(s, "{id}");
+    let _ = writeln!(s, "{{\"level\":\"info\",\"message\":\"{id}\"}}");
+    let _ = writeln!(s, "{{\"level\":\"info\",\"message\":\"started\",\"route\":\"/{id}\"}}");
+}

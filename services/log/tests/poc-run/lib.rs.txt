@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The runtime PoC crate's library: what a service's `main` does through
+// `zaru_service::run` before any of its own code, in the same order:
+// silence the standard streams, harden the process, then start logging to
+// the sink. With
+// POC_CONTROL set, the silencing is skipped, to show that each PoC does
+// leak without the runtime guarantee.
+use std::sync::Arc;
+
+use zaru_log::{DropCounter, MaxLevel, Schema};
+
+zaru_log::catalog! {
+    pub enum M: MessageText {
+        Started => "started",
+    }
+}
+
+/// The identifier every PoC tries to leak.
+pub const ID: &str = "user-7f3a9c";
+
+/// Silence (unless POC_CONTROL), start logging, log one line, and return
+/// the identifier, as request input would give it.
+pub fn start() -> String {
+    if std::env::var_os("POC_CONTROL").is_none() {
+        zaru_log::silence_std_streams().expect("silence");
+        zaru_log::harden_process().expect("harden");
+    }
+    let sink = zaru_log::sink_from_env().expect("sink");
+    let schema = Schema::new().messages::<M>();
+    zaru_log::init(MaxLevel::Info, sink, schema, Arc::new(DropCounter::default())).expect("init");
+    zaru_log::Event::info(M::Started).emit();
+    std::env::args().nth(1).unwrap_or_else(|| ID.to_owned())
+}

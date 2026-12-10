@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# Supply chain (E0.2): an SBOM for the Rust core and a reproducibility check
-# stub. Linux runners only, to stay on the free plans (owner answer HAG-17,
+# Supply chain (E0.2): an SBOM for each Rust workspace (core/ and services/;
+# services added by E0.4, review 1) and a reproducibility check stub. Linux
+# runners only, to stay on the free plans (owner answer HAG-17,
 # "Free for now"); the runner choice is an agent choice stated in E0.2-1.
 #
 # - SBOM: CycloneDX JSON from cargo-cyclonedx, kept as a build artifact for
 #   14 days. Flutter packages get an SBOM once they exist and a tool is
 #   chosen (docs/reviews/e0.2-ci/1-change.md, "Still open").
-# - Reproducibility (stub): builds the core twice on the same runner, from
-#   two different checkout paths and target folders, and compares the
+# - Reproducibility (stub): builds each workspace twice on the same runner,
+#   from two different checkout paths and target folders, and compares the
 #   SHA-256 of every output. It proves only that the build does not depend
 #   on paths or leftovers. The real check (independent builders, published
 #   hashes, the signed release log) is planned in E10.5; owner question
@@ -32,6 +33,7 @@ on:
       - "**/rust-toolchain*"
       - "**/.cargo/**"
       - "core/**"
+      - "services/**"
       - ".github/workflows/supply-chain.yml"
   push:
     branches: [main]
@@ -53,10 +55,14 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  core:
-    name: sbom and reproducibility (core)
+  sbom:
+    name: sbom and reproducibility (${{ matrix.dir }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [core, services]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,7 +86,7 @@ jobs:
         run: cargo install --locked --root ~/.cargo-tools "cargo-cyclonedx@$CARGO_CYCLONEDX_VERSION"
 
       - name: SBOM (CycloneDX JSON)
-        working-directory: src-a/core
+        working-directory: src-a/${{ matrix.dir }}
         run: |
           cargo metadata --locked --format-version 1 > /dev/null  # lock file must be current
           ~/.cargo-tools/bin/cargo-cyclonedx cyclonedx --format json --spec-version 1.6
@@ -93,19 +99,23 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sbom-core
+          name: sbom-${{ matrix.dir }}
           path: ${{ runner.temp }}/sbom
           retention-days: 14
           if-no-files-found: error
 
       - name: reproducibility check (stub; full check is E10.5)
+        env:
+          DIR: ${{ matrix.dir }}
         run: |
           set -eu
           cp -a src-a "$RUNNER_TEMP/src-b"
+          # The target dir is remapped too: an rlib records the paths of the
+          # rlibs of its workspace path dependencies (services: zaru-log).
           build() { # source dir, target dir
             src=$(cd "$1" && pwd -P)  # the path rustc sees, so the remap matches
-            ( cd "$src/core" && \
-              RUSTFLAGS="--remap-path-prefix=$src=/zaru --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup" \
+            ( cd "$src/$DIR" && \
+              RUSTFLAGS="--remap-path-prefix=$src=/zaru --remap-path-prefix=$2=/target --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup" \
               cargo build --locked --release --workspace --target-dir "$2" )
           }
           build "$GITHUB_WORKSPACE/src-a" "$RUNNER_TEMP/target-a"

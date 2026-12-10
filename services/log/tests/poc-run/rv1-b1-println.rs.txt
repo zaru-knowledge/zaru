@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Review 1, B1: the print macros.
+fn main() {
+    let id = leak::start();
+    println!("request from {id}");
+    eprintln!("request from {id}");
+    print!("{id}");
+    eprint!("{id}");
+    let _ = dbg!(&id);
+}

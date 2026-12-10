@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: disallowed method `axum::Router::into_make_service_with_connect_info`
+// Red team 1, B5: the peer address through axum's ConnectInfo.
+pub fn with_peer(r: axum::Router) {
+    let _ = r.into_make_service_with_connect_info::<std::net::SocketAddr>();
+}

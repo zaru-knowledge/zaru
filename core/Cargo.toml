@@ -7,3 +7,5 @@ members = ["zaru"]
 edition = "2024"
 license = "Apache-2.0"
 publish = false
+# Floor set by aes 0.9.4 (ADR-0079, E1.1-6).
+rust-version = "1.89"
