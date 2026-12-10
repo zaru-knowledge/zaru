@@ -2,7 +2,7 @@
 
 2026-12-08 · Tony Nghieu · Supersedes "Umbra Cloud — Developer Platform Plan" (Claude Docs). Binding decisions are in [decisions.md](decisions.md).
 
-**Docs sync 2 (2026-12-09).** Edited to match the owner's answers on hive cards HAG-51 to HAG-77, as `architecture.md` was in docs sync 1. Text that rests on a row of the proposed batch in `decisions.md` cites it as *(proposed D-0xx)*; until the owner approves that row, the table in `decisions.md` stays binding. Change list: [reviews/docs-sync-2/0-change.md](reviews/docs-sync-2/0-change.md).
+**Docs sync 2 (2026-12-09).** Edited to match the owner's answers on hive cards HAG-51 to HAG-77, as `architecture.md` was in docs sync 1. Batch 1 of `decisions.md` was approved on hive card HAG-79 (2026-12-10) and is in its table, so every D-entry cited here binds. Change list: [reviews/docs-sync-2/0-change.md](reviews/docs-sync-2/0-change.md).
 
 ## Product
 
@@ -12,25 +12,25 @@ The promise in one line: **see no user, hear no query, speak no secret.** The th
 
 Three things make it a product rather than a protocol:
 
-- **It drops into existing apps.** A Flutter app changes its sign-in screen and adds one package. The backend adds a small server SDK and verifies a proof at sign-in (strict mode, the only mode; proposed D-034, pending owner approval). Zaru issues no OIDC tokens: compatibility mode is dropped for good (HAG-67 Q1; proposed D-012 removal, pending owner approval).
+- **It drops into existing apps.** A Flutter app changes its sign-in screen and adds one package. The backend adds a small server SDK and verifies a proof at sign-in (strict mode, the only mode; D-034). Zaru issues no OIDC tokens: compatibility mode is dropped for good (HAG-67 Q1; D-012 removal).
 - **Privacy is the default, not a tier.** Every app gets anonymous sign-in, encrypted storage and private reads.
 - **Zaru runs the hard parts.** The transparency log, PIR servers, algorithm rotation and audits are operated for the developer, with no access to plaintext or identities.
 
 ## Integration
 
-There is one integration mode, strict (proposed D-034). The backend adds the server SDK (Rust or Node in the MVP), issues a challenge and verifies the proof itself. Zaru is not contacted and learns nothing about the sign-in. Compatibility mode, with its OIDC tokens, is dropped for good (HAG-67 Q1: "Drop compatibility mode for good"), and Zaru makes no elliptic-curve signature anywhere (HAG-68: "No elliptic-curve signatures in Zaru at all. We must be quantum secure.").
+There is one integration mode, strict (D-034). The backend adds the server SDK (Rust or Node in the MVP), issues a challenge and verifies the proof itself. Zaru is not contacted and learns nothing about the sign-in. Compatibility mode, with its OIDC tokens, is dropped for good (HAG-67 Q1: "Drop compatibility mode for good"), and Zaru makes no elliptic-curve signature anywhere (HAG-68: "No elliptic-curve signatures in Zaru at all. We must be quantum secure.").
 
-The developer chooses, per app, among options that all meet one security floor (proposed D-045):
+The developer chooses, per app, among options that all meet one security floor (D-045):
 
 | Choice | Default | Options | Source |
 |---|---|---|---|
-| How the app trusts its backend's key | Unlisted: the developer builds their own root keys into the app; Zaru vouches for nothing | Listed: Zaru also records each new backend key in its public log, and never signs it | Proposed D-040 |
-| Where users' keys live | In the app, sealed by device hardware; the app can read its own users' data in that app | Security-chip mode (M3); a separate Zaru app (after M4) | Proposed D-046, D-003 (4) |
-| Freshness window W for uploads | 15 minutes | Up to 24 hours | Proposed D-037 |
-| Delete level | Set by E0.9, which designs the levels (ADR-0071) | Several levels; at erase-everything, each record has its own key, destroyed on delete | ADR-0071, proposed D-042 |
-| Out-of-band channel secret | None | A secret handed over outside the network (a QR code at a desk, a code in a letter) | Proposed D-041 |
+| How the app trusts its backend's key | Unlisted: the developer builds their own root keys into the app; Zaru vouches for nothing | Listed: Zaru also records each new backend key in its public log, and never signs it | D-040 |
+| Where users' keys live | In the app, sealed by device hardware; the app can read its own users' data in that app | Security-chip mode (M3); a separate Zaru app (after M4) | D-046, D-003 (4) |
+| Freshness window W for uploads | 15 minutes | Up to 24 hours | D-037 |
+| Delete level | Set by E0.9, which designs the levels (ADR-0071) | Several levels; at erase-everything, each record has its own key, destroyed on delete | ADR-0071, D-042 |
+| Out-of-band channel secret | None | A secret handed over outside the network (a QR code at a desk, a code in a letter) | D-041 |
 
-Example: a clinic app chooses Listed, the security-chip mode and a W of 15 minutes; a notes app keeps every default. Both meet the same security floor (proposed D-045). They differ in what the host app can read (proposed D-003 (4)) and in whether the backend's keys appear in Zaru's log.
+Example: a clinic app chooses Listed, the security-chip mode and a W of 15 minutes; a notes app keeps every default. Both meet the same security floor (D-045). They differ in what the host app can read (D-003 (4)) and in whether the backend's keys appear in Zaru's log.
 
 ## Services
 
@@ -40,13 +40,13 @@ Example: a clinic app chooses Listed, the security-chip mode and a W of 15 minut
 | **Zaru Vault** | Firestore, S3 | Encrypted records with private reads (PIR) and anonymous writes | Padded ciphertext and aggregate load |
 | **Zaru Log** | Certificate Transparency | Public, auditable roots, keys, release hashes, anonymous key-change marks (M3) and, for listed apps, backend keys | Public data only; that *some* account changed keys at a time |
 | **Zaru Recovery** | Account recovery | Printed recovery kit and restore flow (MVP) | Nothing |
-| Zaru Policy (M3) | IAM, Cedar | Zero-knowledge attribute checks: a user proves a role to the app's backend without revealing which user. In the MVP only the app's own backend issues attributes (proposed D-043) | Nothing: the proof goes to the app's backend |
+| Zaru Policy (M3) | IAM, Cedar | Zero-knowledge attribute checks: a user proves a role to the app's backend without revealing which user. In the MVP only the app's own backend issues attributes (D-043) | Nothing: the proof goes to the app's backend |
 
 ## Developer experience
 
 Target: a developer goes from zero to anonymous sign-in plus a first encrypted record in under 60 minutes. Three outside testers confirm it before the MVP ships.
 
-**SDK rollout.** Flutter first (iOS and Android; Web is released at M4 with signed bundles, proposed D-016) → TypeScript and React → React Native, Swift, Kotlin, Vue, Angular. Server SDKs: Rust and Node in the MVP; Python, Go and Java later. Every SDK wraps the same Rust core and passes one conformance suite.
+**SDK rollout.** Flutter first (iOS and Android; Web is released at M4 with signed bundles, D-016) → TypeScript and React → React Native, Swift, Kotlin, Vue, Angular. Server SDKs: Rust and Node in the MVP; Python, Go and Java later. Every SDK wraps the same Rust core and passes one conformance suite.
 
 **Quickstart (Flutter).** This is the design target, frozen in E8.1:
 
@@ -93,7 +93,7 @@ const { pseudonym } = await verifySignIn({ proof, challenge, appId: "proj_123" }
 ## Provider architecture
 
 - **Multi-cloud.** Cloud-neutral deployment; one cloud for the beta, active-active on two by public launch (D-021).
-- **Independent parties.** An independent operator runs the OHTTP relay (D-014). Independent witnesses co-sign the log, each signing with SLH-DSA (D-019, proposed D-008); recruiting them is taken up when M4 is near (HAG-77 DS-5). Both are required for public launch. Copies of vault data at independent storage operators are planned for after M4 (proposed D-047).
+- **Independent parties.** An independent operator runs the OHTTP relay (D-014). Independent witnesses co-sign the log, each signing with SLH-DSA (D-019, D-008); recruiting them is taken up when M4 is near (HAG-77 DS-5). Both are required for public launch. Copies of vault data at independent storage operators are planned for after M4 (D-047).
 - **No tenant data in Zaru's hands.** Tenants share the global membership tree, which enlarges every user's anonymity set. Ciphertext namespaces are per tenant, and keys exist only on users' devices.
 
 ## Pricing
@@ -103,7 +103,7 @@ No meter is designed yet. Zaru attributes no read, write or sign-in to a tenant 
 ## Trust
 
 - **Open source everything** (D-022): core, circuits, SDKs and services, with reproducible builds.
-- **Signed releases** in the transparency log, signed with SLH-DSA only (proposed D-008), including signed web bundles at M4. No web release before them (proposed D-032).
+- **Signed releases** in the transparency log, signed with SLH-DSA only (D-008), including signed web bundles at M4. No web release before them (D-032).
 - **Independent relay and witnesses,** so Zaru can't de-anonymize users or show split views on its own.
 - **Public assurance:** formal model, external audits, red-team reports and a bug bounty.
 
@@ -123,5 +123,5 @@ No meter is designed yet. Zaru attributes no read, write or sign-in to a tenant 
 | Small early anonymity set | Weak anonymity at launch | One global tree across tenants; published set-size metrics |
 | Developers expect server-side search and analytics | Encrypted data breaks familiar features | Client-side query; clear docs |
 | Name read as "colander" in Japanese | Branding | Lead with the three-monkeys story |
-| Default key custody read as protecting data from the host app | Overclaiming | The SDK and docs state the limit: by default the embedding app can read its own users' data in that app (proposed D-003 (4)); stronger custody is a developer option |
-| A server withholds or rolls back records | Availability only in the MVP (proposed D-037) | Freshness window, key-change marks and device-side checks in M3; the residual risks are stated in `architecture.md` |
+| Default key custody read as protecting data from the host app | Overclaiming | The SDK and docs state the limit: by default the embedding app can read its own users' data in that app (D-003 (4)); stronger custody is a developer option |
+| A server withholds or rolls back records | Availability only in the MVP (D-037) | Freshness window, key-change marks and device-side checks in M3; the residual risks are stated in `architecture.md` |

@@ -14,9 +14,9 @@ Each entry needs:
 
 ## Open
 
-Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38 and PLAN-3 to PLAN-8 were answered on 2026-12-09 (cards HAG-67 and HAG-70) and are under "Answered"; so is H1-2 (card HAG-17, "Free for now"). E0.6-34 to E0.6-36, E0.6-16 and PLAN-2 carry the owner's follow-up answers (cards HAG-58, HAG-63, HAG-64, HAG-65, HAG-70). OTK-1 records card HAG-75 (one-time keys), which had no entry. All of these were recorded by docs sync 1 ([reviews/docs-sync-1/0-change.md](reviews/docs-sync-1/0-change.md)). E0.6-39 was answered "No" on 2026-12-09 (card HAG-70) and is under "Answered". E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". E1.1-1 to E1.1-10 come from task E1.1 ([ADR-0079](adr/0079-crypto-library-selection.md)); the owner answered all ten on 2026-12-09 (card HAG-74, "Approve all 10"), and they are under "Answered". E1.1-11 records the owner's confirmation, on the same card, of how that answer's note is enforced; it is under "Answered" too. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `c53b4a0` (the planning-docs commit; `edb7400` was its SHA-1 id before the SHA-256 conversion, mapped in [reviews/sha256-conversion.md](reviews/sha256-conversion.md)). E0.2-1 and E0.2-2 come from task E0.2 (CI, branch `e0.2-ci`); both were answered on 2026-12-09 (card HAG-73) and are under "Answered". E0.2-3 comes from the second review of E0.2 (B3); it was answered on 2026-12-09 (card HAG-73, third question) and is under "Answered".
+Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b); part (c) was settled on 2026-12-10 when D-003 was approved on HAG-79, and the entry stays open for (d). E0.6-37, E0.6-38 and PLAN-3 to PLAN-8 were answered on 2026-12-09 (cards HAG-67 and HAG-70) and are under "Answered"; so is H1-2 (card HAG-17, "Free for now"). E0.6-34 to E0.6-36, E0.6-16 and PLAN-2 carry the owner's follow-up answers (cards HAG-58, HAG-63, HAG-64, HAG-65, HAG-70). OTK-1 records card HAG-75 (one-time keys), which had no entry. All of these were recorded by docs sync 1 ([reviews/docs-sync-1/0-change.md](reviews/docs-sync-1/0-change.md)). E0.6-39 was answered "No" on 2026-12-09 (card HAG-70) and is under "Answered". E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". E1.1-1 to E1.1-10 come from task E1.1 ([ADR-0079](adr/0079-crypto-library-selection.md)); the owner answered all ten on 2026-12-09 (card HAG-74, "Approve all 10"), and they are under "Answered". E1.1-11 records the owner's confirmation, on the same card, of how that answer's note is enforced; it is under "Answered" too. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `c53b4a0` (the planning-docs commit; `edb7400` was its SHA-1 id before the SHA-256 conversion, mapped in [reviews/sha256-conversion.md](reviews/sha256-conversion.md)). E0.2-1 and E0.2-2 come from task E0.2 (CI, branch `e0.2-ci`); both were answered on 2026-12-09 (card HAG-73) and are under "Answered". E0.2-3 comes from the second review of E0.2 (B3); it was answered on 2026-12-09 (card HAG-73, third question) and is under "Answered".
 
-**Most urgent:** E0.6-26 parts (c) and (d) bear on E0.9. E0.1 and E0.2 (the protected-path list and the required checks) merged on 2026-12-09 without them; whether (d) is now moot under "protected by default" is for the owner.
+**Most urgent:** E0.6-26 part (d) bears on E0.9 (part (c) was settled when D-003 was approved on HAG-79). E0.1 and E0.2 (the protected-path list and the required checks) merged on 2026-12-09 without them; whether (d) is now moot under "protected by default" is for the owner.
 
 ### E0.6-26 — Four places where the docs disagree: which wording is right?
 
@@ -127,8 +127,8 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 
   The answer is free text and names no option. Agent reading (in ADR-0072): it sets two tests, the strongest security and room for the developer to decide; E0.9 and the consultants propose a table of lengths with a floor, and the D-005 wording comes to the owner with it. Part (b) is settled as a direction.
 
-- **Docs sync 1 on (c):** the proposed batch in `decisions.md` words D-003 limit (3) as "banned per pseudonym by the app", following HAG-29 ("Bans belong to the app only", ADR-0051), and `architecture.md` now names the app ban. Approving that row would settle (c); until then it stays open.
-- **Still open:** parts (c) and (d). Bearing on (d), since `main` was merged in: `CLAUDE.md`'s Merge policy now names `CLAUDE.md` and `docs/decisions.md` and points to `.github/protected-paths` as the full list, and the owner chose "Flip: protected by default" on E0.1-12 (under "Answered" below). Whether that settles (d), with the plan's list corrected to match, is for the owner to confirm; no answer to (d) is assumed here.
+- **Docs sync 1 on (c):** the batch in `decisions.md`, approved on HAG-79, words D-003 limit (3) as "banned per pseudonym by the app", following HAG-29 ("Bans belong to the app only", ADR-0051), and `architecture.md` now names the app ban. The entry said approving that row would settle (c), and the owner approved D-003 on HAG-79 ("Approve all 27"), so (c) is settled: the app may ban a user by their per-app pseudonym.
+- **Still open:** part (d). Bearing on (d), since `main` was merged in: `CLAUDE.md`'s Merge policy now names `CLAUDE.md` and `docs/decisions.md` and points to `.github/protected-paths` as the full list, and the owner chose "Flip: protected by default" on E0.1-12 (under "Answered" below). Whether that settles (d), with the plan's list corrected to match, is for the owner to confirm; no answer to (d) is assumed here.
 
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names
 - **Date:** 2026-12-09
@@ -321,7 +321,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Plan it for after M4
 
-- **Effect:** Reading for the docs: availability only, with the M3 set (research D1 to D5, D8(a)); W developer-set, default 15 minutes, ceiling 24 hours; key-change marks in M3 and a vault fingerprint planned for M4 as a developer option (both change D-019); no user-held export in the MVP; independent operators planned after M4. Proposed rows D-037, D-019, D-015, D-047 in `decisions.md` (docs sync 1).
+- **Effect:** Reading for the docs: availability only, with the M3 set (research D1 to D5, D8(a)); W developer-set, default 15 minutes, ceiling 24 hours; key-change marks in M3 and a vault fingerprint planned for M4 as a developer option (both change D-019); no user-held export in the MVP; independent operators planned after M4. D-037, D-019, D-015, D-047 (approved on HAG-79) in `decisions.md` (docs sync 1).
 
 ### E0.6-38 — May a restating ADR become Accepted while an owner answer has changed its section?
 
@@ -385,7 +385,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Drop compatibility mode for good
 
-- **Effect:** Proposed: D-012 removed, D-003 limit (1) removed, D-025 strict only (docs sync 1).
+- **Effect:** D-012 removed, D-003 limit (1) removed, D-025 strict only (docs sync 1; approved on HAG-79).
 
 ### PLAN-4 — One signature scheme (SLH-DSA only) instead of two?
 
@@ -443,7 +443,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   Free text; names no option.
 
-- **Effect:** The condition holds: SLH-DSA is a NIST post-quantum standard (FIPS 205) resting on hashes only. Proposed D-008, D-020 (docs sync 1).
+- **Effect:** The condition holds: SLH-DSA is a NIST post-quantum standard (FIPS 205) resting on hashes only. D-008, D-020 (docs sync 1; approved on HAG-79).
 
 ### PLAN-5 — Web release timing: M4 with signed bundles, or signed bundles pulled into M3?
 
@@ -467,7 +467,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   >
   > Web in the MVP; more work before M3.
 
-- **Rows touched (agent list):** D-016, D-032 (approved on HAG-51, not yet in the file), D-010.
+- **Rows touched (agent list):** D-016, D-032 (approved on HAG-51; now in the table), D-010.
 - **Blocks:** the wording of D-016 and D-032; the milestone of E12.11 and of the web release (E8.10, E12.4).
 - **Recommendation:** option 1. It is what the owner's chosen option on HAG-51 described ("This moves web out of the first release").
 - **Answer (2026-12-09, recorded by docs sync 1):**
@@ -482,7 +482,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Web at M4 with signed bundles; reword D-016
 
-- **Effect:** Proposed D-016 and D-032 (docs sync 1).
+- **Effect:** D-016 and D-032 (docs sync 1; approved on HAG-79).
 
 ### PLAN-6 — Zero-knowledge authorization: who may issue attributes in the MVP?
 
@@ -506,7 +506,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   >
   > More flexible; larger design and audit; risks M3.
 
-- **Rows touched (agent list):** D-002, D-003(2), D-006, D-030 (approved, not yet in the file); D-019 if E0.9 puts issuer roots in the log.
+- **Rows touched (agent list):** D-002, D-003(2), D-006, D-030 (approved; now in the table); D-019 if E0.9 puts issuer roots in the log.
 - **Blocks:** E0.9 part 4, E2.7, E5.8 and E8.12 (scope); the plan's issuer statements, which read "per the owner's answer to Q4 (open)" until answered.
 - **Recommendation:** option 1, with the cost the card states: the backend that issues the attribute also checks the proof, so E0.9 must design against linking (published, rate-limited issuer roots, a minimum group size per attribute value, challenge and nullifier rules, and a transport that does not tie the proof to the signed-in session). Whether zero-knowledge authorization is built in M3 at all is asked separately on hive card HAG-70 (last question, open).
 - **Answer (2026-12-09, recorded by docs sync 1):**
@@ -521,7 +521,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Only the app`s own backend, in the MVP
 
-- **Effect:** Proposed D-043 (docs sync 1).
+- **Effect:** D-043 (docs sync 1; approved on HAG-79).
 
 ### PLAN-7 — May the PIR spike cost a whole-shard download option?
 
@@ -602,7 +602,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   >
   > More flexible; SDK shows a warning.
 
-- **Rows touched (agent list):** none reworded. Bears on [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) and proposed D-036 (fix report 2).
+- **Rows touched (agent list):** none reworded. Bears on [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) and D-036 (approved on HAG-79) (fix report 2).
 - **Blocks:** the floor E0.9 sets for every developer-selectable option; E1.5 (algorithm registry), E9.4 (console choices) and the research candidates `BackendTrust` and `KeyCustody`.
 - **Recommendation:** option 1. One floor everywhere; the strict-channel research recommends the same (no trust on first use).
 - **Answer (2026-12-09, recorded by docs sync 1):**
@@ -617,7 +617,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Only at or above the floor
 
-- **Effect:** Proposed D-045 (docs sync 1). Same intent as HAG-64's "No" to a trust-first-key option.
+- **Effect:** D-045 (docs sync 1; approved on HAG-79). Same intent as HAG-64's "No" to a trust-first-key option.
 
 ### H1-2 · Paid plans for Docker Hub and GitHub
 - **Date:** 2026-12-09
@@ -721,7 +721,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > No rotation
 
-- **Effect:** proposed D-042 and D-015; plan rows E3.5, E6.7; E0.9 parts 1 and 2.
+- **Effect:** D-042 and D-015 (approved on HAG-79); plan rows E3.5, E6.7; E0.9 parts 1 and 2.
 
 ### E0.6-1 — Is the ban on RSA and elliptic curves absolute?
 
@@ -1060,7 +1060,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   >
   > Zaru never bans; vault abuse is bounded by quota alone. Zaru stays blind and nothing new is built.
 
-  It matches option A of this entry. Part (c) of E0.6-26 (which doc's wording is corrected) stays open.
+  It matches option A of this entry. Part (c) of E0.6-26 (which doc's wording is corrected) was later settled when D-003 was approved on HAG-79.
 
 ### E0.6-13 — Are private reads rate-limited?
 
@@ -1201,7 +1201,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Approve as proposed
 
-- **Effect:** D-009 text in the proposed batch of `decisions.md`, for the table edit under review.
+- **Effect:** D-009 text, approved on HAG-58; entered in the `decisions.md` table with approval batch 1.
 
 ### E0.6-17 — Should E0.9 take these ten smaller threats as named items?
 
@@ -1745,7 +1745,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Yes, test it
 
-- **Effect:** Proposed D-003 (4) and D-046; plan rows E3.6 to E3.8. HAG-77 DS-3: "Chip mode in M3; Zaru app after M4, once research sizes it and answers your questions about it" (E3.7 in M3; E3.8 after M4). HAG-77 DS-6 confirmed the wording of D-003 (4): "Correct".
+- **Effect:** D-003 (4) and D-046 (approved on HAG-79); plan rows E3.6 to E3.8. HAG-77 DS-3: "Chip mode in M3; Zaru app after M4, once research sizes it and answers your questions about it" (E3.7 in M3; E3.8 after M4). HAG-77 DS-6 confirmed the wording of D-003 (4): "Correct".
 
 ### E0.6-35 — How does a strict-mode client learn its backend's key?
 
@@ -1947,7 +1947,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > SLH-DSA only
 
-- **Effect:** Proposed D-040 ("Three, any two sign"; HAG-77 DS-2: "Any two sign the middle key and master-key changes"), D-045; D-008 and D-019 (witnesses "SLH-DSA only"); plan rows E5.9, E4.3.
+- **Effect:** D-040 (approved on HAG-79) ("Three, any two sign"; HAG-77 DS-2: "Any two sign the middle key and master-key changes"), D-045; D-008 and D-019 (witnesses "SLH-DSA only"); plan rows E5.9, E4.3.
 
 ### E0.6-36 — May strict-mode traffic rest on the key exchange alone?
 
@@ -2026,7 +2026,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Always both
 
-- **Effect:** Proposed D-041.
+- **Effect:** D-041 (approved on HAG-79).
 
 ### E0.6-39 — Is a record about ★ work itself a ★ record that needs consultant review?
 
@@ -2175,7 +2175,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Yes, M3
 
-- **Effect:** Proposed D-043; plan rows E2.7, E5.8, E8.12 no longer say pending.
+- **Effect:** D-043 (approved on HAG-79); plan rows E2.7, E5.8, E8.12 no longer say pending.
 
 ### E1.1-1 — Accept these libraries?
 

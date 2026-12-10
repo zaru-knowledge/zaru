@@ -4,7 +4,7 @@
 - **Date:** 2026-12-08; re-synced 2026-12-09 (docs sync 2)
 - **Source:** [docs/architecture.md](../architecture.md), Pairing a second device. Seeded by task E0.6.
 
-`architecture.md` outranks this record. If the two differ, `architecture.md` is right, except where a later owner answer, recorded in an Accepted ADR, changes the section. There neither text simply wins: until `architecture.md` is edited, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10). Text marked *(proposed D-0xx)* rests on a row of the proposed batch in `decisions.md` and binds only once the owner approves that row.
+`architecture.md` outranks this record. If the two differ, `architecture.md` is right, except where a later owner answer, recorded in an Accepted ADR, changes the section. There neither text simply wins: until `architecture.md` is edited, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10).
 
 - **Folded in by the re-sync:** [ADR-0057](0057-pairing-key-exchange-plus-qr-secret.md) and D-009 as approved on HAG-58 (a secret carried only in the QR code), [ADR-0064](0064-deceptive-pairing-qr-in-scope.md) (a deceptive QR code is in scope) and [ADR-0047](0047-one-account-per-app-on-each-device.md) (a pairing per app). These answers are now part of the Decision below.
 

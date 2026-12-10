@@ -4,9 +4,9 @@
 - **Date:** 2026-12-08; re-synced 2026-12-09 (docs sync 2)
 - **Source:** [docs/architecture.md](../architecture.md), Vault. Seeded by task E0.6.
 
-`architecture.md` outranks this record. If the two differ, `architecture.md` is right, except where a later owner answer, recorded in an Accepted ADR, changes the section. There neither text simply wins: until `architecture.md` is edited, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10). Text marked *(proposed D-0xx)* rests on a row of the proposed batch in `decisions.md` and binds only once the owner approves that row.
+`architecture.md` outranks this record. If the two differ, `architecture.md` is right, except where a later owner answer, recorded in an Accepted ADR, changes the section. There neither text simply wins: until `architecture.md` is edited, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10).
 
-- **Folded in by the re-sync:** [ADR-0071](0071-delete-levels-chosen-by-the-developer.md) (delete levels), [ADR-0056](0056-integrity-rollback-availability-non-goal-for-mvp.md) and HAG-70 (availability only, freshness window, key-change marks; proposed D-037), HAG-75 (per-record destroyable keys; proposed D-042), HAG-70 availability Q4 and Q5 (no export in the MVP, independent operators after M4; proposed D-015, D-047) and HAG-77 DS-4 (one combined vault fingerprint). These answers are now part of the Decision below.
+- **Folded in by the re-sync:** [ADR-0071](0071-delete-levels-chosen-by-the-developer.md) (delete levels), [ADR-0056](0056-integrity-rollback-availability-non-goal-for-mvp.md) and HAG-70 (availability only, freshness window, key-change marks; D-037), HAG-75 (per-record destroyable keys; D-042), HAG-70 availability Q4 and Q5 (no export in the MVP, independent operators after M4; D-015, D-047) and HAG-77 DS-4 (one combined vault fingerprint). These answers are now part of the Decision below.
 
 ## Context
 
@@ -27,7 +27,7 @@ D-002 requires that the server can't learn what a user reads or writes, or whose
 
 **Sync (MVP).** Devices walk the deterministic address sequence. Records carry Lamport clocks inside the ciphertext, and the newest write wins per record.
 
-**Withholding and rollback (MVP: availability only, proposed D-037).** The server may delay or hide records; it must never get a device to write new data under a key a thief holds, apart from the residual risks below. In M3:
+**Withholding and rollback (MVP: availability only, D-037).** The server may delay or hide records; it must never get a device to write new data under a key a thief holds, apart from the residual risks below. In M3:
 - *Freshness window W.* A device uploads only while it holds a signed log head no older than W; otherwise writes wait, encrypted, on the device. W defaults to 15 minutes; the developer may set up to 24 hours.
 - *Key-change marks.* Each data-key renewal or revocation appends an anonymous mark to the public log. Outsiders see only "some account changed keys at 14:02"; the user's other devices look for the next mark.
 - *Alarm.* A device accepts a new data key only if it matches the logged mark; otherwise it stops uploading and tells the user to re-pair or restore from the kit.
@@ -40,7 +40,7 @@ Residual risks, stated (research §4):
 - before M4, a server that singles out one device can show it a split view of the log without the mark, until witnesses arrive;
 - against a thief holding every account key, the M3 defence is detection plus re-pairing; prevention for devices the thief never touched is later work.
 
-Later: a vault fingerprint in the log at M4, one combined root over all vaults that the developer chooses whether apps check (HAG-77 DS-4), proves rollback of records a device never saw; copies at independent storage operators after M4 (proposed D-047). No user-held data export in the MVP (proposed D-015). Design: [research/availability-rollback.md](../research/availability-rollback.md).
+Later: a vault fingerprint in the log at M4, one combined root over all vaults that the developer chooses whether apps check (HAG-77 DS-4), proves rollback of records a device never saw; copies at independent storage operators after M4 (D-047). No user-held data export in the MVP (D-015). Design: [research/availability-rollback.md](../research/availability-rollback.md).
 
 **Sharing (post-MVP, E6.5).** Through PIR-read mailboxes, so the social graph isn't visible.
 
