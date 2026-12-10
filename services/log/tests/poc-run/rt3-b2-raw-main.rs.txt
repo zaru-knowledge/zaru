@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Red team 3, B2: `fn r#main` returning a Result; std prints the error.
+fn r#main() -> Result<(), String> {
+    let id = leak::start();
+    Err(format!("A5 fn r#main: {id}"))
+}

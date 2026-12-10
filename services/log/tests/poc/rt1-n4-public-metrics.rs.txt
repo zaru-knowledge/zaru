@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: expected `Router`, found `AdminRouter`
+// Red team 1, N4: the metrics router mounted on the public listener.
+use std::sync::Arc;
+use zaru_service::metrics::Metrics;
+pub fn f() -> axum::Router {
+    let m = Arc::new(Metrics::default());
+    zaru_service::public_router(zaru_service::admin_router(m.clone()), m)
+}

@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: MessageText` is not implemented for `std::string::String`
+// Red team 1, B3, against the typed API: interpolated free text as the
+// message, through a renamed re-export of the log crate.
+mod re { pub use zaru_log::Event as Note; }
+use re::Note;
+pub fn renamed(ip: &str) {
+    Note::info(format!("peer {} said {}", ip, "hello world")).emit();
+}

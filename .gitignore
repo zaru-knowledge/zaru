@@ -2,6 +2,7 @@
 
 # Rust build output
 /core/target/
+/services/target/
 
 # Python bytecode (tools/ tests)
 __pycache__/

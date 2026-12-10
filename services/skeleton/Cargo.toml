@@ -1,0 +1,35 @@
+[package]
+name = "zaru-service-skeleton"
+version = "0.0.0"
+description = "Zaru service skeleton (E0.4): health, metrics and serving without peer addresses; logs through zaru-log. Every Zaru service starts from it."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "zaru_service"
+
+[[bin]]
+name = "zaru-skeleton"
+path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+tokio.workspace = true
+zaru-log.workspace = true
+
+[dev-dependencies]
+tower.workspace = true
+
+# An audited crate: the workspace lints at "deny", not "forbid", so its two
+# audited spots (src/net.rs, the accept call; src/lib.rs, the runtime's
+# fixed thread name) can allow themselves. The spots are
+# listed in log/tests/structure.rs, which fails on any other allow. A new
+# service uses `[lints] workspace = true`.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+disallowed_macros = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"

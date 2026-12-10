@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: expected `StatusClass`, found `u64`
+// Red team 1, B1, against the typed API: a time as a status.
+zaru_log::catalog! { pub enum M: MessageText { Done => "done" } }
+pub fn timing_as_status(started: std::time::Instant) {
+    let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(0);
+    zaru_log::Event::info(M::Done).status(nanos).emit();
+}

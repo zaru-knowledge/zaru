@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: unlinked crate `tracing`
+// Red team 1, B1 to B3 and B5: the proof-of-concept module, word for word.
+use std::time::Instant;
+use axum::http::HeaderMap;
+
+mod re { pub use tracing::info; }
+use re::info as note;
+
+pub fn header_into_route(h: &HeaderMap) {
+    let v = h.get(concat!("x-forwarded", "-for")).and_then(|v| v.to_str().ok()).unwrap_or("");
+    tracing::info!(route = v, "request");
+}
+
+pub fn id_and_timing(user_id: u64, started: Instant) {
+    let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(0);
+    tracing::info!(count = user_id, status = nanos, "done");
+}
+
+pub fn renamed_macro(ip: &str) {
+    note!("peer {} said {}", ip, "hello world");
+}
+
+pub async fn raw_accept(l: &tokio::net::TcpListener) -> u64 {
+    match l.accept().await {
+        Ok((_s, a)) => match a.ip() {
+            std::net::IpAddr::V4(v4) => u64::from(u32::from(v4)),
+            std::net::IpAddr::V6(_) => 0,
+        },
+        Err(_) => 0,
+    }
+}

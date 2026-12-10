@@ -46,7 +46,7 @@ Zaru is never contacted, beyond the client's PIR fetch of a fresh Merkle path.
 
 Design: [research/backend-key-vouching.md](../research/backend-key-vouching.md).
 
-**Channel traffic (D-041).** Each session starts with a fresh D-007 exchange; long sessions renew keys automatically, always with both families. Private user data goes to the vault, not the channel. A developer may add a secret handed over outside the network (a QR code at a desk, a code in a letter). Limit, stated in the SDK: channel traffic that is not vault data stays confidential while at least one of ML-KEM-1024 and HQC-5 (D-007 as changed on HAG-18; wording pending owner approval) holds, unless the app uses that secret. Design: [research/strict-channel.md](../research/strict-channel.md) part B.
+**Channel traffic (D-041).** Each session starts with a fresh D-007 exchange; long sessions renew keys automatically, always with both families. Private user data goes to the vault, not the channel. A developer may add a secret handed over outside the network (a QR code at a desk, a code in a letter). Limit, stated in the SDK: channel traffic that is not vault data stays confidential while at least one of ML-KEM-1024 and HQC-5 (D-007 as changed on HAG-18; wording approved on HAG-18) holds, unless the app uses that secret. Design: [research/strict-channel.md](../research/strict-channel.md) part B.
 
 **Zero-knowledge authorization (M3, D-043).** Beside sign-in, a user proves to the app's backend that they hold a role or attribute (for example "paying member") without revealing which user. In the MVP only the app's own backend issues attributes; E0.9 designs against it linking a proof to a user, with a minimum group size. Tasks E2.7, E5.8, E8.12.
 

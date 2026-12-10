@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: unlinked crate `tracing`
+// Red team 1, B4: a module in a directory named `target`, word for word.
+// file: src/lib.rs
+pub mod target;
+// file: src/target/mod.rs
+pub fn unscanned(ip: &str) {
+    tracing::info!("peer {}", ip);
+}

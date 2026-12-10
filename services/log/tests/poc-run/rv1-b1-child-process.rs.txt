@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Review 1, B1: a child process inherits stdout and stderr.
+fn main() {
+    let id = leak::start();
+    let _ = std::process::Command::new("sh")
+        .arg("-c")
+        .arg("echo \"$1\"; echo \"$1\" >&2")
+        .arg("sh")
+        .arg(&id)
+        .status();
+}

@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Red team 3, B3: a crate outside the workspace, never linted, prints.
+fn main() {
+    let id = leak::start();
+    rtlog::note(&format!("A7 crate outside the workspace: {id}"));
+}
