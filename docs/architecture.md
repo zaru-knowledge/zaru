@@ -43,7 +43,7 @@ Example: a notes app embeds the SDK with the default custody. A bug in that app 
 | Hash, commitments, Merkle trees, KDF | SHAKE256, 512-bit outputs for long-lived values (conflict with D-005 open: ADR-0072, owner-queue E0.6-26 (b)) | FIPS 202 | Yes |
 | Zero-knowledge proofs | STARK with Keccak commitments; ≥128-bit proven soundness | Transparent, no trusted setup | Yes (hashes + Reed–Solomon proximity) |
 | Key exchange | ML-KEM-1024 + Classic McEliece, SHAKE256 combiner | FIPS 203; ISO/IEC 18033-2 (2026) | Yes |
-| Signatures (every one Zaru makes, and log witnesses) | SLH-DSA-SHAKE-256s only (proposed D-008). ML-DSA-87 keeps a registered algorithm id and is not built | FIPS 205 | Yes (hash only) |
+| Signatures (every one Zaru makes, and log witnesses) | SLH-DSA-SHAKE-256s only (proposed D-008). *Agent text, following proposed D-044:* ML-DSA-87 keeps a registered algorithm id and is not built | FIPS 205 | Yes (hash only) |
 | Symmetric encryption | AES-256-GCM-SIV | RFC 8452 | Yes |
 | Passphrase hardening (kit only) | Argon2id | RFC 9106 | Yes |
 | Private reads | LWE-based PIR (YPIR / SimplePIR family) | Research, production-tested | Yes |
@@ -81,7 +81,7 @@ Example: a notes app embeds the SDK with the default custody. A bug in that app 
 - **Vault store** is append-only padded ciphertext at client-derived addresses.
 - **PIR service** answers private reads over the vault and over Merkle-path tables.
 - **Transparency log** publishes membership roots, revocation roots, Zaru's server keys, the policy list, release hashes, anonymous key-change marks (from M3) and the backend keys of apps listed on request, signed with SLH-DSA and, from M4, co-signed by witnesses that also sign with SLH-DSA (proposed D-019).
-- **Zaru app (optional, developer choice)**: a separate app that holds keys and asks the user before any app uses them (proposed D-046). Milestone not set (owner question DS-3).
+- **Zaru app (optional, developer choice)**: a separate app that holds keys and asks the user before any app uses them (proposed D-046). After M4, once research sizes it (HAG-77 DS-3); the security-chip mode comes in M3.
 
 ## Keys on the device
 
@@ -132,7 +132,7 @@ The proof reveals only `R`, `P`, `N`, `app_id` and the challenge.
 
 Zaru is never contacted, beyond the client's PIR fetch of a fresh Merkle path.
 
-**How the app knows its backend's key (proposed D-040).** A handshake only proves that the other side holds *some* key, so the app must know the right key beforehand. The developer keeps three offline master keys, built into the app; any two of them must sign (what they sign: owner question DS-2, pending). They vouch, through a medium-term key, for the backend's short-lived D-007 key, which the server SDK renews automatically.
+**How the app knows its backend's key (proposed D-040).** A handshake only proves that the other side holds *some* key, so the app must know the right key beforehand. The developer keeps three offline master keys, built into the app; any two of them must sign each medium-term key and every master-key change (HAG-77 DS-2), so one stolen master key can do nothing. They vouch, through that medium-term key, for the backend's short-lived D-007 key, which the server SDK renews automatically.
 - *Unlisted (default):* Zaru vouches for nothing and the app is in no public list.
 - *Listed (on request):* each new backend key is also recorded in Zaru's public log. Zaru records only; it never signs. Zaru could stop a listed app within about one backend-key lifetime (about 7 days) by refusing to record its next key; it cannot pose as the app.
 - No "trust the first key you see" option exists (proposed D-045).
@@ -173,7 +173,7 @@ Residual risks, stated (research §4):
 - before M4, a server that singles out one device can show it a split view of the log without the mark, until witnesses arrive;
 - against a thief holding every account key, the M3 defence is detection plus re-pairing; prevention for devices the thief never touched is later work.
 
-Later: a vault fingerprint in the log at M4, as a developer option, proves rollback of records a device never saw; copies at independent storage operators after M4 (proposed D-047). No user-held data export in the MVP (proposed D-015). Design: [research/availability-rollback.md](research/availability-rollback.md).
+Later: a vault fingerprint in the log at M4, one combined root over all vaults that the developer chooses whether apps check (HAG-77 DS-4), proves rollback of records a device never saw; copies at independent storage operators after M4 (proposed D-047). No user-held data export in the MVP (proposed D-015). Design: [research/availability-rollback.md](research/availability-rollback.md).
 
 **Sharing (post-MVP, E6.5).** Through PIR-read mailboxes, so the social graph isn't visible.
 
@@ -202,7 +202,7 @@ Every membership root, revocation root, gateway key, policy list, release hash, 
 - require consistency proofs;
 - refuse to prove against a root they can't link to the head everyone else sees.
 
-From M4, at least two independent witnesses co-sign heads, each with SLH-DSA (proposed D-008). Few witnesses support SLH-DSA today, so Zaru may need to recruit or fund them (owner question DS-5). Without witnesses, a server that shows a single user a unique root could identify that user. Until M4, clients cross-check heads through two separate endpoints, and the red team (E13.4) attacks this directly.
+From M4, at least two independent witnesses co-sign heads, each with SLH-DSA (proposed D-008). Few witnesses support SLH-DSA today, so Zaru may need to recruit or fund them; the owner takes that up when M4 is near (HAG-77 DS-5). Without witnesses, a server that shows a single user a unique root could identify that user. Until M4, clients cross-check heads through two separate endpoints, and the red team (E13.4) attacks this directly.
 
 ## What each component learns
 

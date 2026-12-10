@@ -1,40 +1,46 @@
 # ADR-0031: Cryptographic baseline and crypto agility
 
-- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile.
-- **Date:** 2026-12-08
+- **Status:** Proposed. Records `architecture.md` as edited on 2026-12-09 to match the owner's answers (docs sync 1 and docs sync 2). It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile.
+- **Date:** 2026-12-08; re-synced 2026-12-09 (docs sync 2)
 - **Source:** [docs/architecture.md](../architecture.md), Cryptographic baseline. Seeded by task E0.6.
 
-`architecture.md` outranks this record. If the two differ, `architecture.md` is right, except where a later owner answer, recorded in an Accepted ADR, changes the section. There neither text simply wins: until `architecture.md` is edited, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10).
+`architecture.md` outranks this record. If the two differ, `architecture.md` is right, except where a later owner answer, recorded in an Accepted ADR, changes the section. There neither text simply wins: until `architecture.md` is edited, a task touching that point stops and asks the owner (`CLAUDE.md`, stop condition 10). Text marked *(proposed D-0xx)* rests on a row of the proposed batch in `decisions.md` and binds only once the owner approves that row.
 
-- **Changed by [ADR-0046](0046-rsa-and-elliptic-curves-banned-outright.md):** RSA and elliptic curves are banned outright, not only "as a sole protection".
-- **Changed by [ADR-0076](0076-no-elliptic-curve-signatures-anywhere.md):** the ES256 signature on compatibility-mode tokens is no longer one of the classical pieces that remain; TLS is.
+- **Folded in by the re-sync:** [ADR-0046](0046-rsa-and-elliptic-curves-banned-outright.md) (banned outright), [ADR-0076](0076-no-elliptic-curve-signatures-anywhere.md) (no ES256 token; TLS is the only classical piece), [ADR-0059](0059-security-levels-count-against-d-004-attacker.md) (the floor), HAG-67 Q2 (SLH-DSA as the one signature, proposed D-008) and the owner's swappable-algorithm rule (proposed D-044). These answers are now part of the Decision below.
 
 ## Context
 
-D-005 to D-009 choose the hash, proof system, key exchange, signatures and symmetric cipher ([ADR-0005](0005-hashing.md) to [ADR-0009](0009-symmetric-encryption.md)). The architecture adds the remaining functions, the banned list, and a way to change suites later.
+D-005 to D-009 choose the hash, proof system, key exchange, signatures and symmetric cipher ([ADR-0005](0005-hashing.md) to [ADR-0009](0009-symmetric-encryption.md)). The architecture adds the remaining functions, the banned list, the security floor and a way to change suites later.
 
 ## Decision
 
-Beyond D-005 to D-009, the baseline is:
-
 | Function | Primitive | Standard | Number-theory free? |
 |---|---|---|---|
-| Passphrase hardening (recovery kit only) | Argon2id | RFC 9106 | Yes |
+| Hash, commitments, Merkle trees, KDF | SHAKE256, 512-bit outputs for long-lived values (conflict with D-005 open: ADR-0072, owner-queue E0.6-26 (b)) | FIPS 202 | Yes |
+| Zero-knowledge proofs | STARK with Keccak commitments; ≥128-bit proven soundness | Transparent, no trusted setup | Yes (hashes + Reed–Solomon proximity) |
+| Key exchange | ML-KEM-1024 + Classic McEliece, SHAKE256 combiner | FIPS 203; ISO/IEC 18033-2 (2026) | Yes |
+| Signatures (every one Zaru makes, and log witnesses) | SLH-DSA-SHAKE-256s only (proposed D-008). *Agent text, following proposed D-044:* ML-DSA-87 keeps a registered algorithm id and is not built | FIPS 205 | Yes (hash only) |
+| Symmetric encryption | AES-256-GCM-SIV | RFC 8452 | Yes |
+| Passphrase hardening (kit only) | Argon2id | RFC 9106 | Yes |
 | Private reads | LWE-based PIR (YPIR / SimplePIR family) | Research, production-tested | Yes |
-| OHTTP encapsulation | HPKE with the hybrid KEM of D-007 | RFC 9458 + custom KEM | Yes |
+| OHTTP encapsulation | HPKE with the hybrid KEM above | RFC 9458 + custom KEM | Yes |
 
-`architecture.md` also marks every row that restates D-005 to D-009 "Yes" in the same column.
+**Banned:** RSA, finite-field and elliptic-curve DH/DSA, even as an extra layer (ADR-0046, ADR-0076), pairings, Groth16, KZG, BBS+, and any trusted-setup ceremony. One classical piece remains, and it is not load-bearing: TLS (hygiene only, D-010).
 
-**Banned:** RSA, finite-field and elliptic-curve DH/DSA as a sole protection, pairings, Groth16, KZG, BBS+, and any trusted-setup ceremony. Two classical pieces remain, and neither is load-bearing: TLS (hygiene only, D-010) and the ES256 signature on compatibility-mode tokens (labelled classical, D-012).
+**Crypto agility:** one algorithm per job, behind an algorithm id, so another can be added or swapped later (proposed D-044; registry in E1.5). Every ciphertext, proof and key carries a suite ID. Clients reject any suite missing from the SLH-DSA-signed policy list published in the transparency log.
 
-**Crypto agility:** every ciphertext, proof and token carries a suite ID. Clients reject any suite missing from the SLH-DSA-signed policy list published in the transparency log.
+**Security floor:** every stated level counts against the D-004 attacker (proposed D-036). Developers choose among options per use case, but every option the SDK offers meets the floor; weaker ones are never offered (proposed D-045).
 
-**Sizes, accepted per D-026:** McEliece public keys are ~1 MB and ciphertexts ~200 bytes; SLH-DSA-256s signatures are ~30 KB; STARK proofs are expected at 0.2–1 MB.
+**Sizes, accepted per D-026:**
+- McEliece public keys are ~1 MB; ciphertexts are ~200 bytes.
+- SLH-DSA-256s signatures are ~30 KB.
+- STARK proofs are expected at 0.2–1 MB.
 
 ## Consequences
 
-- Suite IDs, the signed policy list and downgrade rejection are E1.5. The envelope format carries the suite ID (E1.5, E1.6).
-- The libraries, versions and constant-time evidence are pinned in the E1.1 ADR. Primitives are wrapped, never hand-rolled (`CLAUDE.md`, Non-negotiables).
+- Suite IDs, the algorithm-id registry, the signed policy list and downgrade rejection are E1.5. The envelope format carries the suite ID (E1.5, E1.6).
+- The libraries, versions and constant-time evidence are pinned in the E1.1 ADR ([ADR-0079](0079-crypto-library-selection.md)). Primitives are wrapped, never hand-rolled (`CLAUDE.md`, Non-negotiables).
 - The PIR scheme is chosen by the E11.1 spike ADR.
 - Suites can be rotated through the signed policy list if lattice or code cryptanalysis advances (`architecture.md`, Residual risks).
-- The wording "as a sole protection" in the banned list reads differently from D-004, D-007 and `CLAUDE.md` ([docs/threat-model.md](../threat-model.md), finding F-01). The owner answered: banned outright ([ADR-0046](0046-rsa-and-elliptic-curves-banned-outright.md)); the ES256 exception later ended ([ADR-0076](0076-no-elliptic-curve-signatures-anywhere.md)).
+- The hash row keeps `architecture.md`'s wording and marks its conflict with D-005 as open: [ADR-0072](0072-hash-output-lengths-best-security-developer-choice.md) leaves the lengths to E0.9's table (owner-queue E0.6-26 (b)).
+- The signature row rests on proposed D-008. Until the owner approves it, D-008 as the table states it (ML-DSA-87 where size forces it) binds, and a task that would build ML-DSA-87 stops and asks.

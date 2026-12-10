@@ -2,6 +2,8 @@
 
 2026-12-08 · Task E0.6 · Seeded from [decisions.md](decisions.md) and [architecture.md](architecture.md). Revised 2026-12-09 after independent review and the owner's first answers, and again after the red team and the third review.
 
+**Docs sync 2 (2026-12-09).** `architecture.md` was edited to match the owner's answers on hive cards HAG-51 to HAG-77 (docs sync 1, plus the HAG-77 answers in docs sync 2). Section 1a lists what those answers changed here; rows that described compatibility mode or ML-DSA-87 are marked superseded rather than deleted, so findings and answers keep their history. Citations `[A:n]` still point at the earlier `architecture.md` (commit `c53b4a0`, the planning-docs commit; `edb7400` was its SHA-1 id before the SHA-256 conversion, mapped in [reviews/sha256-conversion.md](reviews/sha256-conversion.md)); new text cites `architecture.md` by section name. Change list: [reviews/docs-sync-2/0-change.md](reviews/docs-sync-2/0-change.md).
+
 This document says who attacks Zaru, what they are after, where trust changes hands, and, for every guarantee in D-002 and every limit in D-003, which mechanism upholds it and which open problem still threatens it.
 
 It records what the docs say. It decides nothing. Where the docs leave a gap, contradict each other, or name no defence for a threat, that is written down as a **finding** (section 9) and raised in [owner-queue.md](owner-queue.md). No finding is resolved here. Where the owner has answered one, section 9 records the answer.
@@ -15,10 +17,10 @@ It records what the docs say. It decides nothing. Where the docs leave a gap, co
 | Form | Means |
 |---|---|
 | D-004 | A row of `docs/decisions.md` |
-| [A:25] | Line 25 of `docs/architecture.md` at commit `edb7400` |
+| [A:25] | Line 25 of `docs/architecture.md` at commit `c53b4a0` |
 | E2.4, H9, OP-3 | A task, owner task or open problem in `docs/implementation-plan.md` and `docs/architecture.md` |
 | [C: Merge policy] | A section of `CLAUDE.md` |
-| [PR:93] | Line 93 of `docs/product.md` at commit `edb7400`. Product context only; it ranks below the architecture |
+| [PR:93] | Line 93 of `docs/product.md` at commit `c53b4a0`. Product context only; it ranks below the architecture |
 | F-08 | A finding in section 9 |
 
 **Terms.**
@@ -28,7 +30,24 @@ It records what the docs say. It decides nothing. Where the docs leave a gap, co
 - **OHTTP (Oblivious HTTP):** a relay sees who is asking but not what; the gateway sees what but not who (D-014).
 - **KEM (key encapsulation mechanism):** how two parties agree on a key over a network (D-007).
 - **Pseudonym `P`:** a user's stable ID inside one app. **Nullifier `N`:** a one-time value that stops a proof being replayed.
-- **Strict mode** and **compatibility (compat) mode:** the two ways an app integrates (D-012).
+- **Strict mode:** the only way an app integrates (proposed D-034). **Compatibility (compat) mode** was a second way, defined in D-012 and dropped for good (HAG-67 Q1); rows that still name it are marked superseded.
+
+## 1a. What the owner's answers changed since this was written
+
+Each line names the answer, where it now lives, and the rows below it supersedes or narrows. Rows marked *(proposed D-0xx)* bind only once the owner approves that row of `decisions.md`; until then the table there binds.
+
+| Owner answer | Now in | Rows here it changes or qualifies |
+|---|---|---|
+| Compatibility mode dropped: HAG-67 Q1, "Drop compatibility mode for good" | `architecture.md` Guarantees, Sign-in; proposed D-012 removal, D-034 | Terms; AS-8, AS-15; TB-9; S-2 (compat part), S-8, S-11; B-5; section 6.7 (L1); the third non-goal and the compatibility row of section 8 |
+| No elliptic-curve signatures: HAG-68, "No elliptic-curve signatures in Zaru at all. We must be quantum secure." | ADR-0076; `architecture.md` Cryptographic baseline | Section 2 (what is left classical: TLS only) |
+| SLH-DSA the only signature, witnesses too: HAG-67 Q2, HAG-64 | Proposed D-008, D-019 | The two signature rows of section 2; AS-15 |
+| Host app reads its own users' data by default; stronger custody a developer option: HAG-63; HAG-77 DS-6, "Correct" | Proposed D-003 (4), D-046 | TB-2 and F-04 (answered); the new limit (4) is recorded in TB-2 and section 8 |
+| Backend key chain, unlisted by default, record only, three master keys with any two signing: HAG-64; HAG-77 DS-2, "Any two sign the middle key and master-key changes" | Proposed D-040 | AS-22, TB-8 (E0.6-35 answered) |
+| Fresh key per session, vault, optional out-of-band secret: HAG-65 | Proposed D-041 | TB-8 (E0.6-36 answered); a new residual risk, recorded channel traffic |
+| Availability only, freshness window W (15 minutes default, 24 hours ceiling), key-change marks: HAG-70 | Proposed D-037, D-019 | S-13 (E0.6-37 answered: the non-goal does not cover making new data readable) |
+| Data-key epochs, kit reprint, per-record destroyable keys, `P` never rotates: HAG-75 | Proposed D-042, D-015 | AS-1, AS-2, AS-5 (the kit holds the current epoch; older kits open only older data) |
+| ZK authorization in M3, issued only by the app's own backend: HAG-69, HAG-70, HAG-67 Q4 | Proposed D-043 | No row yet: the attributes a backend issues are an asset E0.9 designs for |
+| Web released only with signed bundles: HAG-51, HAG-67 Q3 | ADR-0078; proposed D-016, D-032 | Section 8 web rows |
 
 ## 2. The D-004 attacker
 
@@ -45,7 +64,7 @@ D-004 defines the attacker every design choice is measured against.
 
 - TLS certificates, so a man-in-the-middle is possible on any TLS link (D-010).
 - P-256 keys in Secure Enclave and StrongBox (D-011).
-- The ES256 signature on compatibility-mode tokens, so those tokens can be forged [A:201]. The owner has since ruled out elliptic-curve signatures anywhere ([ADR-0076](adr/0076-no-elliptic-curve-signatures-anywhere.md)); the compat rows below describe the docs as written until D-003, D-008 and D-012 are edited.
+- The ES256 signature on compatibility-mode tokens, so those tokens can be forged [A:201]. The owner has since ruled out elliptic-curve signatures anywhere ([ADR-0076](adr/0076-no-elliptic-curve-signatures-anywhere.md)); `architecture.md` now drops compatibility mode, and the compat rows below are marked superseded (section 1a).
 
 The attacker records all traffic [A:25]. It follows that a later break also opens whatever was sent earlier under the broken scheme. That is an inference; no doc states it.
 
@@ -56,8 +75,8 @@ The attacker records all traffic [A:25]. It follows that a later break also open
 | Hashing, commitments, Merkle trees, KDF | SHAKE256; 512-bit outputs for long-lived values | Hash | D-005, [A:36] |
 | Zero-knowledge proofs | STARK with Keccak commitments, at least 128-bit proven soundness | Hashes and Reed–Solomon proximity | D-006, [A:37] |
 | Key exchange | ML-KEM-1024 + Classic McEliece, SHAKE256 combiner | Lattices and codes; both must break | D-007, [A:38] |
-| Long-lived signatures | SLH-DSA-SHAKE-256s | Hash only | D-008, [A:39] |
-| Size-bound signatures (tokens) | ML-DSA-87 | Lattices (an inference: the docs name no family for ML-DSA-87; [A:40] says only that it is number-theory free) | D-008, [A:40] |
+| Signatures (every one Zaru makes, and log witnesses) | SLH-DSA-SHAKE-256s only | Hash only | D-008, [A:39]; proposed D-008 |
+| ~~Size-bound signatures (tokens)~~ | ~~ML-DSA-87~~ | *Superseded:* with no tokens, ML-DSA-87 is not built (proposed D-008, HAG-67 Q2). *Agent text, following proposed D-044:* it keeps a registered algorithm id | D-008, [A:40] |
 | Symmetric encryption | AES-256-GCM-SIV | Symmetric; 128-bit margin against Grover at 256-bit keys | D-009, [A:41] |
 | Passphrase hardening (kit only) | Argon2id | No number theory. What it is worth against unlimited memory is not stated (F-19) | [A:42] |
 | Private reads | LWE-based PIR | Lattices only (F-24) | D-013, [A:43] |
@@ -65,7 +84,7 @@ The attacker records all traffic [A:25]. It follows that a later break also open
 
 A break of lattices or codes is a listed residual risk, not part of D-004 [A:196].
 
-**What is deliberately left classical.** Two pieces, neither load-bearing [A:46]: TLS, kept as hygiene (D-010), and the ES256 signature on compat tokens, labelled "classical security only" (D-012). Protecting compat tokens against this attacker is a stated non-goal [A:19]. By owner answer the ES256 piece ends ([ADR-0076](adr/0076-no-elliptic-curve-signatures-anywhere.md)) and only TLS remains; `architecture.md` and D-012 do not say so yet (stop condition 10 until they do).
+**What is deliberately left classical.** One piece, not load-bearing: TLS, kept as hygiene (D-010). The ES256 signature on compat tokens, which [A:46] also listed, ends with compatibility mode (HAG-68, ADR-0076; HAG-67 Q1).
 
 **Where the docs did not answer this attacker.** Findings F-01 (how absolute the ban is), F-05 (the strict-mode session to the app's backend), F-06 (app stores and package registries), F-07 (web code delivery), F-14 (links to the KMS and between services), F-16 (account keys sent through the KEM during pairing), F-19 (unlimited memory against the kit passphrase), F-20 (classical or quantum security levels), F-24 (private reads rest on lattices alone) and F-27 (the build pipeline, dependencies and the release key). The owner has answered all ten (section 9, "Owner answers"). Several answers hand the work to E0.9, E11.1 or the consultants, so the defence is still to be designed. Still open against this attacker: how a strict-mode client learns its backend's key (E0.6-35) and whether strict-mode traffic may rest on the key exchange alone (E0.6-36); the owner asked for research first on both.
 
@@ -80,14 +99,14 @@ A break of lattices or codes is a listed residual risk, not part of D-004 [A:196
 | AS-5 | Printed recovery kit | Paper, with the user | AS-1 and AS-2. The passphrase is optional | [A:86], D-015 |
 | AS-6 | Plaintext records and record keys | The unlocked device only | The user's data | [A:7], [A:126] |
 | AS-7 | The link between a sign-in and a member | Nowhere | D-002: who signed in | [A:13] |
-| AS-8 | Pseudonym `P` | The app's backend; the issuer in compat mode | A stable ID in one app. It must not link across apps | [A:81], [A:104], [A:178] |
+| AS-8 | Pseudonym `P` | The app's backend | A stable ID in one app. It must not link across apps. It never rotates (proposed D-042). *(The compat-mode issuer no longer exists.)* | [A:81], [A:104], [A:178] |
 | AS-9 | Nullifiers `N` and write-slot nullifiers | The app's backend; the identity service's nullifier store; the vault | `N`: replay protection for sign-ins. Write-slot nullifier: proves a write is within quota. A linkable nullifier links sessions | [A:102], [A:109], [A:116], [A:72], [A:129] |
 | AS-10 | Which record is whose, and which was read | Nowhere | D-002: what is read or written, and whose it is | [A:14], [A:132] |
 | AS-11 | IP addresses, request times and sizes | The relay only | Identity through network metadata | [A:71], [A:172] |
 | AS-12 | Membership tree, its roots, the revocation set | Identity service; the log | Who counts as a member; a unique root singles a user out | [A:72], [A:160], D-019 |
 | AS-13 | Transparency log and its SLH-DSA key | Log service; KMS | Split views, substituted keys, a bad policy list or release hash | [A:75], [A:177], D-020 |
 | AS-14 | Gateway private key | OHTTP gateway | Request contents: proofs, ciphertext, nullifiers | [A:173] |
-| AS-15 | OIDC signing keys (ES256, ML-DSA-87) | Identity service; KMS | Compat tokens can be minted. No ES256 key may exist by owner answer ([ADR-0076](adr/0076-no-elliptic-curve-signatures-anywhere.md)) | [A:174], E5.5 |
+| AS-15 | ~~OIDC signing keys (ES256, ML-DSA-87)~~ | — | *Superseded:* Zaru issues no tokens, so these keys do not exist (HAG-67 Q1, ADR-0076) | [A:174], E5.5 |
 | AS-16 | Policy list of allowed suites | The log | A downgrade to a weaker suite | [A:48] |
 | AS-17 | SDK and app code, release hashes, pinned server keys | The repo, the log, each installed app | Everything on the device | D-010, D-019, E10.5, [A:200] |
 | AS-18 | Vault ciphertext | Vault store; PIR tables | Nothing secret. Its integrity and availability are another matter (F-15) | [A:73], [A:175] |
@@ -103,14 +122,14 @@ A trust boundary is a place where data passes between parties that do not trust 
 | ID | Boundary | What crosses | What protects it | Source |
 |---|---|---|---|---|
 | TB-1 | Device hardware ↔ the app process | Unsealed account keys | Hardware-bound symmetric sealing; release needs a biometric or PIN, enforced cryptographically | D-011, [A:84], E3.1, E8.8 |
-| TB-2 | The host app ↔ the Zaru core inside it | Unsealed account keys and plaintext | Open. One account per app ([ADR-0047](adr/0047-one-account-per-app-on-each-device.md)) keeps the keys in that app's sandbox, which is the host app's own. Whether the host app is trusted with them is open; the owner asked for research first (E0.6-34, [ADR-0073](adr/0073-host-app-trust-research-first.md)) | F-04 |
+| TB-2 | The host app ↔ the Zaru core inside it | Unsealed account keys and plaintext | Answered: by default the host app can read its own users' keys and decrypted data in that app, and nothing in other apps (HAG-63; HAG-77 DS-6, "Correct"; proposed D-003 (4)). Stronger custody is a developer option: security-chip mode in M3, a separate Zaru app after M4 (proposed D-046; HAG-77 DS-3) | F-04 |
 | TB-3 | Device ↔ OHTTP relay | Encapsulated requests | HPKE with the hybrid KEM. The relay sees IP, time and size, never content | [A:44], [A:61], [A:71], [A:172] |
 | TB-4 | Relay ↔ gateway | Requests without their source address | The relay is a separate organization by M4. Until then it is self-run and labelled "not independent" | D-014, [A:71], E14.2, E14.4 |
 | TB-5 | Gateway ↔ identity, vault, PIR and log services | Proofs, ciphertext, nullifiers | Each component holds its own keys; breaking one decrypts nothing else | [A:15], [A:173] |
 | TB-6 | Services ↔ KMS and the cloud provider | Signing requests | Keys stay in KMS. A whole-cloud compromise yields ciphertext only. Whether the link itself is covered by D-010 is not stated (F-14) | D-020, [A:11], E5.5 |
 | TB-7 | Zaru ↔ log witnesses | Log heads to co-sign | From M4, at least two independent witnesses | [A:165], E4.3, H10 |
 | TB-8 | Device ↔ the app's own backend (strict mode) | Challenge, proof, then the app's session | The proof is verified against a log-consistent root, and `N` stops replay. By owner answer the SDKs provide the channel and E0.9 ties the proof to a key exchange with the backend ([ADR-0048](adr/0048-sdks-provide-the-strict-mode-channel.md)). Open: how the client learns the backend's key (E0.6-35) and whether the traffic may rest on the key exchange alone (E0.6-36); research first on both | [A:107], [A:109], [A:110], F-05 |
-| TB-9 | The app's backend ↔ Zaru | Log roots (strict); tokens and keys (compat) | Roots are checked for log consistency. How the backend fetches them is not stated (F-02, F-14, F-29) | [A:67], [A:109], E5.3, E5.4 |
+| TB-9 | The app's backend ↔ Zaru | Log roots; for listed apps, the backend's keys go into the log (Zaru records only, proposed D-040). *(Tokens and keys for compat mode are superseded.)* | Roots are checked for log consistency. How the backend fetches them is not stated (F-02, F-14, F-29) | [A:67], [A:109], E5.3 |
 | TB-10 | Existing device ↔ new device (pairing) | `k_id` and `k_data` | A commitment in the QR code, a short authentication string, the hybrid KEM channel, a rendezvous mailbox over OHTTP. By owner answer, also a 256-bit secret carried only in the QR code, so both must fall (AS-21, [ADR-0057](adr/0057-pairing-key-exchange-plus-qr-secret.md)); a deceptive QR code is in scope ([ADR-0064](adr/0064-deceptive-pairing-qr-in-scope.md)) | [A:143], [A:144], [A:145], [A:148] |
 | TB-11 | The user ↔ the printed kit | `k_id` and `k_data` on paper | Physical custody; an optional Argon2id passphrase | [A:86], D-015 |
 | TB-12 | Build and release ↔ the installed client | SDK, app and web code | Release hashes in the log; reproducible builds; signed web bundles at M4. Delivery by app stores, registries and operating systems is a non-goal with a required check, by owner answer (F-06); E10.5 owns the check ([ADR-0070](adr/0070-e10-5-owns-the-sdk-build-check.md)). The web: F-07. The build pipeline, dependencies and the release key are in scope by owner answer; E0.2 and E10.5 state their defences (F-27) | D-019, E10.5, E12.11, [A:200] |
@@ -128,18 +147,18 @@ Each table lists what the actor can try, the defence the docs state, and what is
 | ID | Attack | Stated defence | Source | Still open |
 |---|---|---|---|---|
 | S-1 | Read stored data | Records are encrypted on the device. No service, operator or admin holds a key that decrypts them | [A:11], [A:126], D-009 | OP-3, once a key has been stolen |
-| S-2 | Tell which member signed in | The proof reveals only `R`, `P`, `N`, `app_id` and the challenge. One global tree. In strict mode Zaru is not contacted | [A:92], [A:104], [A:112] | Compat mode leaks `P`, app and time by D-003(1). OP-1, OP-2, OP-7. F-02, F-08, F-09, F-10 |
+| S-2 | Tell which member signed in | The proof reveals only `R`, `P`, `N`, `app_id` and the challenge. One global tree. In strict mode Zaru is not contacted | [A:92], [A:104], [A:112] | *(Compat leak superseded: the mode is dropped.)* OP-1, OP-2, OP-7. F-02, F-08, F-09, F-10 |
 | S-3 | Show one user a unique root or key | Append-only log with SLH-DSA-signed heads; clients keep the last head, require consistency proofs and refuse unlinked roots; two endpoints until M4, witnesses from M4 | [A:160], [A:161], [A:162], [A:163], [A:165] | No witnesses before M4 (plan, Key risks). F-10, F-17. After M4: F-28 |
 | S-4 | Learn which record was read | PIR: the server learns only that some record in a shard was read | [A:132], D-013 | The shard is visible: OP-4. F-17 |
 | S-5 | Link a write to a user or to another write | Random client-derived addresses; padding to size buckets; an anonymous rate-limit proof with a per-epoch slot nullifier | [A:127], [A:128], [A:129] | OP-5. Write volume per epoch is visible [A:175]. F-03 |
 | S-6 | Learn IP addresses | The OHTTP relay | [A:71], D-014 | The relay is self-run until M4 (section 7) |
 | S-7 | Substitute a server key or force a weaker suite | Server keys pinned in the SDK and published in the log; every ciphertext, proof and token carries a suite ID checked against the signed policy list | D-010, [A:48], [A:160] | How a pinned log key is replaced: F-17 |
-| S-8 | Mint compat tokens after breaching the identity service | None. Accepted: ciphertext stays sealed, and apps that need the full guarantee use strict mode | [A:174], [A:201] | — |
+| S-8 | ~~Mint compat tokens after breaching the identity service~~ | *Superseded:* the identity service issues no tokens (HAG-67 Q1) | [A:174], [A:201] | — |
 | S-9 | Mine logs, metrics and backups for identities | Never log identifiers, pseudonyms, nullifiers, IPs or per-user timing; a lint enforces the log schema; observability carries no identifiers | [C: Non-negotiables], E0.4, E15.3 | Backups include the nullifier store (E15.4) |
 | S-10 | Correlate the timing and size of enrollments, path fetches, sign-ins and writes | Fixed request and response sizes, batching, timing jitter, a cover-traffic policy | E14.3, [A:198] | Residual risk: it cannot be removed against a global observer [A:198] |
-| S-11 | Choose or repeat the sign-in challenge (compat mode) | None stated | [A:115], [A:102] | F-09 |
+| S-11 | ~~Choose or repeat the sign-in challenge (compat mode)~~ | *Superseded with compat mode.* In strict mode the backend picks the challenge; that case stays under F-09 and AS-22 | [A:115], [A:102] | F-09 |
 | S-12 | Publish many roots so that each proof's `R` narrows down the member | None stated. The log proves a root was published, not that it is the only one on offer | [A:104], [A:163] | F-10 |
-| S-13 | Withhold, roll back or replay a user's records; refuse an enrollment | None. For the MVP a non-goal by owner answer ([ADR-0056](adr/0056-integrity-rollback-availability-non-goal-for-mvp.md)); E0.9 says whether rollback detection is cheap enough | [A:136] | F-15. Withholding can also hurt secrecy: a withheld `k_data` rotation record (E3.2) or revocation state keeps honest devices writing under keys a thief holds. Whether the non-goal covers that is not settled (E0.6-37); until then it is not cited for it, and E0.9 takes it under OP-3 |
+| S-13 | Withhold, roll back or replay a user's records; refuse an enrollment | For the MVP a non-goal by owner answer ([ADR-0056](adr/0056-integrity-rollback-availability-non-goal-for-mvp.md)), narrowed to availability only (HAG-70; proposed D-037): the server may delay or hide records but must never make new data readable by someone else. In M3: a freshness window W (15 minutes default, 24 hours ceiling), anonymous key-change marks in the log, an alarm, device-side rollback checks | [A:136] | F-15. Withholding can also hurt secrecy: a withheld `k_data` rotation record (E3.2) or revocation state keeps honest devices writing under keys a thief holds. Answered (E0.6-37): the non-goal does not cover that. Residual risks stated in `architecture.md` (Vault): uploads within W of a key change; a split view before M4; a thief holding every account key (detection and re-pairing only) |
 | S-14 | Use the KMS-held log key to sign a forged head | Consistency checks and witnesses detect split views | [A:177], D-020 | No witnesses before M4. F-14 |
 | S-15 | Break one component and use it against another | Each component holds its own keys | [A:15] | — |
 | S-16 | Show one strict-mode backend its own view of the log | The backend verifies against a log-consistent root | [A:109], E5.3 | A backend is not anonymous. No doc says its fetches are hidden, or that the server SDK runs the client's log checks: F-29 |
@@ -173,7 +192,7 @@ What each component holds, learns and yields when breached is the table at [A:16
 | B-2 | Replay a user's proof to another backend, or twice | The proof's public values include `app_id` and the challenge; the backend stores `N` | [A:104], [A:109] | Tested by E13.5 |
 | B-3 | Learn the person behind `P` | None. Accepted by D-003(2) | D-003 | — |
 | B-4 | Be fooled by a forged proof | The verifier library, proven soundness of at least 128 bits, a log-consistent root | E2.5, D-006, E5.3 | Tested by E13.3 |
-| B-5 | Be fooled by a forged compat token | None against the D-004 attacker. A stated non-goal, labelled | [A:19], [A:201], D-012 | — |
+| B-5 | ~~Be fooled by a forged compat token~~ | *Superseded:* no compat tokens exist (HAG-67 Q1, ADR-0076) | [A:19], [A:201], D-012 | — |
 | B-6 | Work with Zaru to learn more about a strict-mode sign-in | In strict mode the identity service learns nothing | [A:174] | F-02 |
 | B-7 | Read the account keys through the app's own client code | Open. The sandbox in "Keys never leave that app sandbox" ([ADR-0047](adr/0047-one-account-per-app-on-each-device.md)) is the host app's own, so it is no defence here. The owner asked for research first (E0.6-34, [ADR-0073](adr/0073-host-app-trust-research-first.md)); this document makes no claim either way | — | F-04, E0.6-34 |
 | B-8 | Be breached | Yields that app's data, as today | [A:178] | — |
@@ -377,7 +396,9 @@ D-002 has five clauses (G1 to G5). D-003 has three limits (L1 to L3). For each: 
 
 **Findings:** F-04, F-06, F-07, F-16, F-19, F-21, F-25, F-27.
 
-### 6.7 L1 — In compatibility mode the issuer sees the per-app pseudonym, the app and the time
+### 6.7 L1 — In compatibility mode the issuer sees the per-app pseudonym, the app and the time (superseded)
+
+**Superseded.** Compatibility mode is dropped for good (HAG-67 Q1, "Drop compatibility mode for good"), and proposed D-003 removes limit (1). The section is kept as the record of what the earlier docs said. The new limit (4), the host app reading its own users' data by default, is in section 1a and TB-2.
 
 By owner answer no elliptic-curve signature may exist in Zaru ([ADR-0076](adr/0076-no-elliptic-curve-signatures-anywhere.md)), so compatibility mode as D-012 defines it has no basis (agent reading, in the ADR). This section describes the docs as written until D-003 and D-012 are edited.
 
@@ -474,15 +495,15 @@ After M4 the independent relay and the witnesses are defences that rest on those
 
 - protecting a device that is compromised while unlocked;
 - hiding that Zaru is being used from a network observer;
-- protecting compatibility-mode tokens against the D-004 attacker.
+- ~~protecting compatibility-mode tokens against the D-004 attacker~~ (superseded: no such tokens exist, HAG-67 Q1).
 
-**Added by owner answer on 2026-12-09** ([ADR-0043](adr/0043-client-code-delivery-non-goal.md)); `architecture.md` does not carry it yet:
+**Added by owner answer on 2026-12-09** ([ADR-0043](adr/0043-client-code-delivery-non-goal.md)); `architecture.md` now carries it:
 
 - the integrity of client code as delivered by app stores, package registries and operating systems. A required check goes with it: the developer's build verifies SDK artifacts against the release log.
 
 - for the MVP, the integrity, rollback and availability of records against a malicious server or relay ([ADR-0056](adr/0056-integrity-rollback-availability-non-goal-for-mvp.md)). E0.9 says whether rollback detection is cheap enough to add. Whether this non-goal also covers the secrecy effects of withholding (a withheld `k_data` rotation or revocation state, S-13) is not settled (owner-queue entry E0.6-37); until it is, the non-goal is not cited for them.
 
-The third non-goal above (compat tokens) has no subject once compatibility mode as D-012 defines it ends ([ADR-0076](adr/0076-no-elliptic-curve-signatures-anywhere.md)); `architecture.md` still lists it.
+The third non-goal above (compat tokens) has no subject now that compatibility mode is dropped ([ADR-0076](adr/0076-no-elliptic-curve-signatures-anywhere.md), HAG-67 Q1); `architecture.md` no longer lists it. The MVP availability non-goal is narrowed to availability only (proposed D-037): a withholding server must never make new data readable by someone else.
 
 **Stated by owner answer on 2026-12-09** ([ADR-0044](adr/0044-web-lower-assurance-stated.md)): on the web, until E12.11, D-002 holds only if the code server and TLS are honest.
 
@@ -494,8 +515,13 @@ The third non-goal above (compat tokens) has no subject once compatibility mode 
 | Endpoint compromise | Malware on an unlocked device sees what the user sees |
 | Traffic analysis | OHTTP, padding, batching and timing jitter reduce it but can't remove it against a global observer |
 | Side channels | Constant-time implementations only, verified by red-team timing tests |
-| Web clients | Code is served by a server; signed bundles come at M4; web is labelled lower assurance |
-| Compatibility mode | Its tokens are forgeable under D-004. Apps that need the full guarantee must use strict mode. By owner answer the ES256 token ends ([ADR-0076](adr/0076-no-elliptic-curve-signatures-anywhere.md)) |
+| Web clients | Code is served by a server; no web release before signed bundles (E12.11, M4); web builds before then carry the lower-assurance statement (ADR-0068, ADR-0078) |
+| ~~Compatibility mode~~ | *Superseded:* dropped for good (HAG-67 Q1, ADR-0076) |
+| Host app (added by docs sync) | With default custody the app that embeds the SDK can read its own users' data in that app (proposed D-003 (4)) |
+| Recorded channel traffic (added) | Strict-mode traffic that is not vault data falls if both key-exchange families break, unless the app uses an out-of-band secret (proposed D-041) |
+| Freshness window (added) | A device may upload under a key changed less than W ago; before M4 a server that singles out one device can hide a key-change mark from it (proposed D-037) |
+| Log time as a clock (added) | A compromised Zaru could make valid backend keys look expired: denial of service, not impersonation. E0.9 bounds it |
+| Colluding witnesses (added) | After M4, a split view signed by Zaru together with its witnesses is accepted (proposed D-039) |
 
 **By design** (D-015): losing every device and the kit loses the account.
 
@@ -632,4 +658,4 @@ Requirements placed on other tasks: E3.1 records what WebAuthn PRF rests on (ADR
 - It does not resolve OP-1 to OP-7. E0.9 does, by ADR [A:182].
 - It does not pick libraries (E1.1), a proving stack (E2.1) or a PIR scheme (E11.1).
 - It is not the developer-facing threat model on the docs site (E9.5).
-- It does not set its own rank. The owner answered E0.6-18 on 2026-12-09: this document joins the reading order in `CLAUDE.md` after `architecture.md` and never outranks it ([ADR-0039](adr/0039-adr-acceptance-and-threat-model-rank.md)). Until `CLAUDE.md` is changed to say so, treat this document as a record of the docs at commit `edb7400`, plus the owner answers recorded in section 9. Where an answer and an older doc differ, a task stops and asks the owner (stop condition 10), as section 1 says.
+- It does not set its own rank. The owner answered E0.6-18 on 2026-12-09: this document joins the reading order in `CLAUDE.md` after `architecture.md` and never outranks it ([ADR-0039](adr/0039-adr-acceptance-and-threat-model-rank.md)). `CLAUDE.md` now says so (its reading order, D-029). This document records the docs at commit `c53b4a0`, plus the owner answers in sections 1a and 9. Where an answer and an older doc differ, a task stops and asks the owner (stop condition 10), as section 1 says.

@@ -6,20 +6,25 @@ Zaru is an open-source platform for anonymous, zero-knowledge sign-in and privat
 
 1. `docs/decisions.md`: binding decisions (D-xxx). Never contradict them.
 2. `docs/spec/`: the protocol spec, once E0.9 lands.
-3. `docs/architecture.md`: how the system fits together, plus open problems OP-1 to OP-7.
+3. `docs/architecture.md`: how the system fits together, plus open problems OP-1 to OP-7. `docs/threat-model.md` is read after it and never outranks it (D-029).
 4. `docs/implementation-plan.md`: tasks, dependencies, milestones. A task's **Deliverable** column is its acceptance criteria.
 5. `docs/product.md`: product context.
 6. `docs/adr/`: recorded owner answers and structural implementation choices.
 
+`docs/decisions.md` also holds a proposed batch (docs sync 1). A proposed row binds nobody until the owner approves it; until then the table binds. Where a doc follows a proposed row and the table says otherwise, stop and ask (stop condition 10).
+
 ## Non-negotiables
 
-- **Nothing load-bearing may rest on number theory** (D-004). No RSA, no finite-field or elliptic-curve DH/DSA, no pairings, no Groth16, KZG or BBS+. The only allowed classical pieces are TLS (hygiene only) and the labelled compat-mode ES256 token.
-- **Use only the approved primitives** (D-005 to D-009, D-011): SHAKE256, Keccak-committed STARKs, ML-KEM-1024 + Classic McEliece, SLH-DSA-SHAKE-256s, ML-DSA-87, AES-256-GCM-SIV, Argon2id. **Never hand-roll a primitive.** Wrap the libraries pinned in E1.1.
+- **Nothing load-bearing may rest on number theory** (D-004). No RSA, no finite-field or elliptic-curve DH/DSA, no pairings, no Groth16, KZG or BBS+. The only classical piece left is TLS, kept as hygiene (proposed D-012 removal, pending owner approval). There is no elliptic-curve signature anywhere in Zaru: the owner answered "No elliptic-curve signatures in Zaru at all. We must be quantum secure." (ADR-0076), compatibility mode and its ES256 token are dropped for good (HAG-67 Q1; proposed D-012 removal and D-034, pending owner approval), and hardware P-256 keys are not used even as an extra layer (ADR-0046; proposed D-011, pending owner approval).
+- **Use only the approved primitives** (D-005 to D-009, D-011): SHAKE256, Keccak-committed STARKs, ML-KEM-1024 + Classic McEliece, SLH-DSA-SHAKE-256s, AES-256-GCM-SIV, Argon2id. SLH-DSA is the only signature Zaru makes; log witnesses sign with it too (proposed D-008, pending owner approval; HAG-67 Q2, HAG-64). *Agent text, following proposed D-044:* ML-DSA-87 keeps a registered algorithm id and is not built. One algorithm per job, behind an algorithm id, so it can be swapped later (proposed D-044, pending owner approval). **Never hand-roll a primitive.** Wrap the libraries pinned in E1.1.
 - **The server must never learn identities or IP addresses.** Never log identifiers, pseudonyms, nullifiers, IPs or per-user timing. All client traffic goes through OHTTP.
 - **Never rely on TLS** for confidentiality or authentication (D-010).
 - **Biometric gating must be cryptographic** (hardware-bound keys), never a `local_auth` boolean.
 - **Stubs never reach production.** They're excluded by a build flag and refused by production servers.
 - **Speed never overrides security choices** (D-026).
+- **Developer options never go below the security floor** (proposed D-045 and D-036, pending owner approval). Offer no weaker option, such as trusting the first key seen.
+- **Strict mode is the only integration mode** (proposed D-034, pending owner approval). The app's backend verifies the proof; Zaru is never contacted for a sign-in.
+- **Commit nothing that identifies a machine or a person.** No absolute local paths, local machine account names, secrets or keys in any committed file. Owner, on HAG-76: "Ensure code and files committed are always secure from hereon out."
 
 ## How to work a task
 
@@ -30,6 +35,8 @@ Zaru is an open-source platform for anonymous, zero-knowledge sign-in and privat
 5. If a design choice isn't covered by the docs, stop and ask the owner (D-028). Once the owner answers, record it as an ADR in `docs/adr/` (next number, short: context, decision, consequences).
 
 ## Merge policy
+
+Every change reaches `main` through a pull request on GitHub. `main` is protected: never push to it directly.
 
 - **Light-review paths** (only the paths on the safe list in `.github/protected-paths`: today the research notes `docs/research/*.md` whose names are lowercase letters, digits and hyphens with at least one hyphen, and nine READMEs named one by one; matched by the rules in that file, without regard to case, and those rules protect some files even on that list): auto-merge when CI, the regression app and one independent agent review pass. A change is light review only if every path it touches is on that list. A protected path always gets the heavy review, whatever this line says.
 - **Protected paths** (every path not on that safe list: protected by default, whatever it is) also need:
