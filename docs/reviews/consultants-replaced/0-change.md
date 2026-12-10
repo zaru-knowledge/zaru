@@ -24,12 +24,11 @@ ADR-0023, ADR-0039 and ADR-0054 keep their accepted text; each gets one dated no
 - Owner-queue H4-1 (may one firm consult and audit): marked moot for now; it returns if consultants are retained later.
 - Owner-queue H4-2 (Classic McEliece): marked as resting on agent research, `docs/research/mceliece-h4-2.md` (PR #6), and the owner's decision on it. No KEM code before then.
 
-## Not changed here (needs a non-docs change)
+## Checker text (added on the orchestrator's request)
 
-- `tools/protected_paths.py:162` (`STAR_GATES`) still prints "consultant sign-off" in the checker's output.
-- `.github/protected-paths:7` comment still says "consultant sign-off".
-
-Both are outside "docs only". A follow-up should change them to the D-048 review (and run the checker's tests).
+- `tools/protected_paths.py:159-164` (`STAR_GATES`): the checker now prints "the D-048 review (research notes, crypto red-team skill, Tamarin or ProVerif models, spec published for outside comment)" in place of "consultant sign-off".
+- `.github/protected-paths:7-8`: the comment now says ★ tasks need "the D-048 review (docs/decisions.md), which replaced consultant sign-off". Comment only; no rule changes.
+- `python3 -m unittest test_protected_paths test_spdx_headers test_pre_commit` (from `tools/`): 159 tests, exit 0.
 
 ## Every changed line
 
