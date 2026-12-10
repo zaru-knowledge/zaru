@@ -16,14 +16,17 @@ can reach production? Zaru: D-004, ADR-0046, ADR-0076, architecture "Banned".
 Watch HPKE (its standard KEMs are DH-based, [RFC9180] §7.1) and TLS (hygiene
 only, D-010).
 
-1.2 **Off-list primitive.** Is every primitive on the approved list? HQC,
-FrodoKEM, BIKE, ML-DSA (registered id only, not built: D-008), SHA-2, HKDF,
-HMAC-SHA-256, ChaCha20-Poly1305 and X25519 are all off the list. Source:
+1.2 **Off-list primitive.** Is every primitive on the approved list? HQC-5 is
+on it as half of the D-007 hybrid, but its code waits for the final FIPS 207
+and a library that passes the ADR-0079 checks (3.1). ML-DSA (registered id
+only, not built: D-008), Classic McEliece (registered id only, not built:
+D-007), FrodoKEM, BIKE, SHA-2, HKDF, HMAC-SHA-256, ChaCha20-Poly1305 and
+X25519 are all off the list. Source:
 D-005 to D-009; architecture "Cryptographic baseline".
 
 1.3 **Parameter set and the floor.** Is the exact parameter set pinned and
-named: ML-KEM-1024 [FIPS203] §8 Table 2; mceliece6960119 or mceliece6688128
-[MCE-SPEC]; SLH-DSA-SHAKE-256s [FIPS205] §11 Table 2; AES with 256-bit keys
+named: ML-KEM-1024 [FIPS203] §8 Table 2; HQC-5 [FIPS207] once final
+([HQC-SPEC] until then, for reading only); SLH-DSA-SHAKE-256s [FIPS205] §11 Table 2; AES with 256-bit keys
 [RFC8452]? Is every stated level counted against a quantum attacker (D-036)?
 The floor's number is set by E0.9 (D-036, D-045); until then report any
 parameter below the NIST category of the approved sets ([NIST-CFP] §4.A.5
@@ -63,31 +66,87 @@ every target the build ships? ADR-0079's constant-time evidence covers aarch64
 and x86_64 only; its graph was also resolved for `armv7-linux-androideabi` and
 `wasm32-unknown-unknown` (web SDK at M4), so do not skip those.
 
-## 3. Classic McEliece
+## 3. HQC
 
-3.1 **Variant pinned.** Which of the specification's variants (plain or `f`)
-and which parameter set? Do client and server agree, and does the algorithm
-id say it? [MCE-SPEC]; D-007; ADR-0079 (KEM pins wait on H4-2).
+3.1 **Variant pinned, standard final.** Is the parameter set HQC-5, and does
+the algorithm id say it? Was any HQC code written before FIPS 207 was final,
+or with a library that has not passed the ADR-0079 checks? Either is a
+finding (D-007). So is a placeholder, test or no-op HQC half behind the
+hybrid id: a fixed or zero HQC shared secret, an empty HQC ciphertext, or an
+HQC call that does nothing. Check the build flag that keeps stubs out of
+production builds (CLAUDE.md "Stubs never reach production"). Does the
+hybrid id name the parameter set of the final FIPS 207, and do its
+known-answer vectors come from that standard (17.4)? Any pre-final HQC
+version is a different id (D-007), and code that accepts it is a finding
+(11.4). Encapsulation keys and ciphertexts keep their sizes across recent
+revisions (v5.1 raised the weights ω and ω_r and kept n), so length checks
+cannot tell those revisions apart; decapsulation-key formats did change
+(v5.0, v5.1), and older revisions had other sizes again. [FIPS207]; [HQC-SPEC];
+ADR-0079; `docs/research/mceliece-h4-2.md`.
 
-3.2 **Constant-time decoding.** Are syndrome computation, Berlekamp-Massey
-and root finding constant time? Decoding is the classical leak in code-based
-KEMs [MCBITS]. Is key generation's retry loop free of secret-dependent
-timing that a co-located attacker can see?
+3.2 **Constant-time sampling, multiplication and decoding.** Check each
+sampler against the placement in the final standard. In [HQC-SPEC] v5.1 the
+rejection sampler (`SampleFixedWeightVect$`) runs in Keygen and in Decrypt,
+which recomputes `y` from the secret seed, so with a seed-form key it runs on
+every decapsulation; Encrypt, which decapsulation re-runs on the attacker's
+ciphertext, uses the non-rejection `SampleFixedWeightVect`. Is the rejection
+loop over the secret seed free of timing that varies with the secret, and is
+no rejection loop fed by `m′` or θ (the attack of [HQC-TIMING])? Is the
+multiplication `u · y` with the secret sparse `y` (Decrypt) free of
+secret-indexed memory access? Is the decoder (the concatenated Reed-Muller
+and Reed-Solomon code) free of secret-dependent timing? These are the
+places published attacks have used, not a complete list: 9.1 covers the
+rest of the code.
+Phones have no AVX2, so check the portable or NEON path, not only the
+desktop one.
 
 3.3 **Implicit rejection and re-encryption.** Does decapsulation of an
 invalid ciphertext return the specified pseudorandom key without an error
-path? [MCE-SPEC] (decapsulation).
+path, and is the re-encryption comparison constant time? Does the code
+follow the rejection key derivation of the final standard, not an earlier
+revision's (v5.0 changed it)? [FIPS207]; [HQC-SPEC] (decapsulation).
 
-3.4 **Public-key size handling.** The ~1 MB key travels by OHTTP and the
-rendezvous mailbox (architecture "Pairing"). Is it authenticated end to end
-(QR commitment, D-040 chain, or log) before use, and is truncation or a
+3.4 **Public-key size handling.** The ~7 KB key (7,237 B; ciphertext
+14,421 B) does not fit a QR code and travels by OHTTP and the rendezvous
+mailbox (architecture "Pairing"). Is it authenticated end to end (QR
+commitment, D-040 chain, or log) before use, and is truncation or a
 substituted key detected before any secret is encapsulated to it?
+
+3.5 **Classic McEliece not built.** Classic McEliece keeps a registered
+algorithm id only (D-007). Any McEliece code, crate or accepted algorithm id
+in a negotiation is a finding.
+
+3.6 **Stored decapsulation key.** Is the stored decapsulation key the seed
+form or the expanded form, as E0.9 decides, the same on every platform, and
+the form the final FIPS 207 specifies? ([HQC-SPEC] v5.1 makes the 32-byte
+seed the default and says the decapsulation cost "can be mitigated by caching
+expanded keys".) A cache of expanded keys is a stored secret like the seed:
+is it wiped (10.1) and sealed at rest (10.3)? [FIPS207] once final.
+
+3.7 **Canonical encoding.** n = 57,637 for HQC-5 is not a multiple of 8, so
+the last byte of the key part `s` and of the ciphertext part `u` has unused
+bits ([HQC-SPEC] v5.1 §4.2, Table 8). Are keys and ciphertexts with non-zero
+unused bits or the wrong length rejected, as the final standard specifies,
+and is the re-encryption check a comparison of the full byte strings, not of
+parsed values? Otherwise several byte strings decapsulate to the same key,
+and replay or transcript checks keyed on ciphertext bytes can be bypassed.
+
+3.8 **Decryption-failure bound.** HQC-KEM's chosen-ciphertext security rests
+on its decoding failure rate. Does the failure rate claimed for the pinned
+set ([HQC-SPEC] v5.1 Table 8: "< 2^-256" for HQC-5, under the model of §6.1;
+v5.1 changed the weights after a new analysis) meet the set's level, counted
+as D-036 requires, under the final FIPS 207?
 
 ## 4. KEM combiner and transcript binding
 
 4.1 **Combiner inputs.** Does the SHAKE256 combiner take both shared secrets
-*and* both ciphertexts (D-007), and also both public keys or a hash of them
-where binding is needed [CDM24], [SCHMIEG24]? Generic results: [GHP18]
+*and* both ciphertexts *and* both public keys, in a fixed order and
+encoding, with its own label and the hybrid id (D-007)? Malicious-key binding
+rests on the public keys [CDM24], [SCHMIEG24]. HQC's shared key takes the salt
+(part of the ciphertext) and a hash of the encapsulation key, but not the
+`cPKE` part of the ciphertext, which it binds only through re-encryption
+([HQC-SPEC] v5.1 §3.7 Encaps steps 3 and 5), so the combiner's HQC ciphertext
+input is load-bearing. Generic results: [GHP18]
 (combiners), [BBFGS19] (hybrid KEM and AKE); NIST guidance: [SP800-227]. Omitting a ciphertext is safe
 only under the conditions of [XWING]; Zaru keeps both (D-007).
 
@@ -104,7 +163,17 @@ to (ADR-0048)? An element left out is a candidate for substitution or
 downgrade [BBFGKZ16].
 
 4.4 **Both families every time.** Does every renewal use both families (D-041,
-HAG-65 Q2 "Always both")? Is there any path that falls back to one?
+HAG-65 Q2 "Always both")? Is there any path that falls back to one,
+including a placeholder HQC half (3.1)?
+
+4.5 **Independent randomness for each half.** Are HQC's `seedKEM`, `m` and
+`salt` drawn from the approved RBG (8.1) separately from ML-KEM's `d`, `z`
+and encapsulation randomness, and never derived from one another or from one
+shared value? If one RBG output feeds both halves (for example ML-KEM gets
+`r` and HQC gets `m, salt = SHAKE256(r)`), an attacker who breaks ML-KEM and
+recovers its randomness recomputes HQC's key `G(H(ekKEM) ‖ m ‖ salt)`
+([HQC-SPEC] v5.1 §3.7 Encaps step 3), and the hybrid falls with ML-KEM alone
+(D-007 "both must break").
 
 ## 5. Domain separation and hashing
 
@@ -185,6 +254,10 @@ pairing are the places to check.
 
 8.3 **Failure.** Does an RBG failure abort, never fall back?
 
+8.4 **Independent draws for hybrid halves.** Where two primitives are joined
+so that both must break (the D-007 KEM), does each draw its own randomness?
+See 4.5.
+
 ## 9. Side channels and constant time
 
 9.1 **Secret-dependent branches, indexes and divisions** in Rust code and in
@@ -241,8 +314,10 @@ the log (D-019) and the freshness window (D-037).
 different suite, or one family only? [BBFGKZ16] gives the definitions;
 [LOGJAM] and [SMACK] (FREAK) are the classic examples.
 
-11.4 **Registered but unbuilt ids** (ML-DSA-87): is there any code path that
-accepts them?
+11.4 **Registered but unbuilt or non-final ids** (ML-DSA-87, Classic
+McEliece, any pre-final HQC id, any single-KEM id such as ML-KEM alone): is
+there any code path that accepts them, in negotiation, the policy list or a
+test configuration that can reach a release?
 
 ## 12. Zero-knowledge proofs
 
@@ -360,7 +435,7 @@ over the hybrid KEM, gateway keys pinned and checked against the log (E14.1)?
 Is the HPKE sequence number bounded ([RFC9180] §5.2)? HPKE's Auth modes need
 a KEM that provides `AuthEncap()` and `AuthDecap()`, which are optional; for a
 KEM without them "only mode_base or mode_psk are supported" ([RFC9180] §5).
-Neither ML-KEM nor Classic McEliece defines them, so any use of an Auth mode
+Neither ML-KEM nor HQC defines them, so any use of an Auth mode
 is a finding.
 
 16.2 **What the server learns.** Compare the change against architecture

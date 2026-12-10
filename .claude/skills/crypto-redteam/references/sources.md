@@ -33,10 +33,25 @@ condition 5).
 - [NIST-CFP] NIST, *Submission Requirements and Evaluation Criteria for the
   Post-Quantum Cryptography Standardization Process*, 2016. §4.A.5: security
   strength categories.
+- [FIPS207] NIST FIPS 207 (HQC-KEM). Not published as of 2026-12-10, not
+  even as a draft (`docs/research/mceliece-h4-2.md` §4(b)). Cite it only once
+  it exists; record its status and date when you read it.
+- [HQC-SPEC] The HQC team, *Hamming Quasi-Cyclic (HQC)* specification,
+  pqc-hqc.org (the version NIST selected on 2025-03-11, and later revisions).
+  Record the version and date when you read it. Latest read: version 5.1
+  (2026-11-09), `pqc-hqc.org/doc/hqc_specifications_v5.1.pdf`, SHA-256
+  `45be0bc16b6a44836a5f6d9f7bafbaf39e368d0bceac6aa1fea64d1320471b2f`
+  (recorded by `docs/reviews/d007-hqc/1-redteam.md`; sizes in Table 9).
+- [HQC-TIMING] Q. Guo, C. Hlauschek, T. Johansson, N. Lahr, A. Nilsson,
+  R. L. Schröder, "Don't Reject This: Key-Recovery Timing Attacks Due to
+  Rejection-Sampling in HQC and BIKE", IACR ePrint 2021/1485 (title and
+  authors confirmed on the ePrint page by `docs/reviews/skill-hqc/1-redteam.md`);
+  cited as TCHES 2022(3):223-263 by [HQC-SPEC] v5.1 reference [24]. The paper
+  itself is UNVERIFIED: read it before citing a section.
 - [MCE-SPEC] The Classic McEliece team, *Classic McEliece: conservative
   code-based cryptography: cryptosystem specification* (NIST round 4
-  submission), and the ISO/IEC 18033-2 text that D-007 cites. Record the
-  exact ISO identifier and date when you read it.
+  submission). Classic McEliece is a registered, unbuilt id since HAG-18;
+  kept for a review that finds McEliece code where none may be.
 - [RFC8452] RFC 8452, *AES-GCM-SIV: Nonce Misuse-Resistant Authenticated
   Encryption*, 2019. §6 AEAD definitions (key, nonce and length limits); §9
   security considerations.
@@ -70,7 +85,8 @@ condition 5).
 - [SCHMIEG24] S. Schmieg, *Unbindable Kemmy Schmidt: ML-KEM is neither
   MAL-BIND-K-CT nor MAL-BIND-K-PK*, IACR ePrint 2024.
 - [MCBITS] D. J. Bernstein, T. Chou, P. Schwabe, *McBits: Fast Constant-Time
-  Code-Based Cryptography*, CHES 2013.
+  Code-Based Cryptography*, CHES 2013. No checklist item cites it since HAG-18
+  (Classic McEliece is not built); kept for a review that finds McEliece code.
 
 ## Implementation attacks
 
