@@ -127,7 +127,7 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 
   The answer is free text and names no option. Agent reading (in ADR-0072): it sets two tests, the strongest security and room for the developer to decide; E0.9 and the consultants propose a table of lengths with a floor, and the D-005 wording comes to the owner with it. Part (b) is settled as a direction.
 
-- **Docs sync 1 on (c):** the proposed batch in `decisions.md` words D-003 limit (3) as "banned per pseudonym by the app", following HAG-29 ("Bans belong to the app only", ADR-0051), and `architecture.md` now names the app ban. Approving that row would settle (c); until then it stays open.
+- **Docs sync 1 on (c):** the batch in `decisions.md`, approved on HAG-79, words D-003 limit (3) as "banned per pseudonym by the app", following HAG-29 ("Bans belong to the app only", ADR-0051), and `architecture.md` now names the app ban. Approving that row would settle (c); until then it stays open.
 - **Still open:** parts (c) and (d). Bearing on (d), since `main` was merged in: `CLAUDE.md`'s Merge policy now names `CLAUDE.md` and `docs/decisions.md` and points to `.github/protected-paths` as the full list, and the owner chose "Flip: protected by default" on E0.1-12 (under "Answered" below). Whether that settles (d), with the plan's list corrected to match, is for the owner to confirm; no answer to (d) is assumed here.
 
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names
@@ -321,7 +321,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Plan it for after M4
 
-- **Effect:** Reading for the docs: availability only, with the M3 set (research D1 to D5, D8(a)); W developer-set, default 15 minutes, ceiling 24 hours; key-change marks in M3 and a vault fingerprint planned for M4 as a developer option (both change D-019); no user-held export in the MVP; independent operators planned after M4. Proposed rows D-037, D-019, D-015, D-047 in `decisions.md` (docs sync 1).
+- **Effect:** Reading for the docs: availability only, with the M3 set (research D1 to D5, D8(a)); W developer-set, default 15 minutes, ceiling 24 hours; key-change marks in M3 and a vault fingerprint planned for M4 as a developer option (both change D-019); no user-held export in the MVP; independent operators planned after M4. D-037, D-019, D-015, D-047 (approved on HAG-79) in `decisions.md` (docs sync 1).
 
 ### E0.6-38 — May a restating ADR become Accepted while an owner answer has changed its section?
 
@@ -385,7 +385,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Drop compatibility mode for good
 
-- **Effect:** Proposed: D-012 removed, D-003 limit (1) removed, D-025 strict only (docs sync 1).
+- **Effect:** D-012 removed, D-003 limit (1) removed, D-025 strict only (docs sync 1; approved on HAG-79).
 
 ### PLAN-4 — One signature scheme (SLH-DSA only) instead of two?
 
@@ -443,7 +443,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   Free text; names no option.
 
-- **Effect:** The condition holds: SLH-DSA is a NIST post-quantum standard (FIPS 205) resting on hashes only. Proposed D-008, D-020 (docs sync 1).
+- **Effect:** The condition holds: SLH-DSA is a NIST post-quantum standard (FIPS 205) resting on hashes only. D-008, D-020 (docs sync 1; approved on HAG-79).
 
 ### PLAN-5 — Web release timing: M4 with signed bundles, or signed bundles pulled into M3?
 
@@ -482,7 +482,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Web at M4 with signed bundles; reword D-016
 
-- **Effect:** Proposed D-016 and D-032 (docs sync 1).
+- **Effect:** D-016 and D-032 (docs sync 1; approved on HAG-79).
 
 ### PLAN-6 — Zero-knowledge authorization: who may issue attributes in the MVP?
 
@@ -521,7 +521,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Only the app`s own backend, in the MVP
 
-- **Effect:** Proposed D-043 (docs sync 1).
+- **Effect:** D-043 (docs sync 1; approved on HAG-79).
 
 ### PLAN-7 — May the PIR spike cost a whole-shard download option?
 
@@ -602,7 +602,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   >
   > More flexible; SDK shows a warning.
 
-- **Rows touched (agent list):** none reworded. Bears on [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) and proposed D-036 (fix report 2).
+- **Rows touched (agent list):** none reworded. Bears on [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) and D-036 (approved on HAG-79) (fix report 2).
 - **Blocks:** the floor E0.9 sets for every developer-selectable option; E1.5 (algorithm registry), E9.4 (console choices) and the research candidates `BackendTrust` and `KeyCustody`.
 - **Recommendation:** option 1. One floor everywhere; the strict-channel research recommends the same (no trust on first use).
 - **Answer (2026-12-09, recorded by docs sync 1):**
@@ -617,7 +617,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Only at or above the floor
 
-- **Effect:** Proposed D-045 (docs sync 1). Same intent as HAG-64's "No" to a trust-first-key option.
+- **Effect:** D-045 (docs sync 1; approved on HAG-79). Same intent as HAG-64's "No" to a trust-first-key option.
 
 ### H1-2 · Paid plans for Docker Hub and GitHub
 - **Date:** 2026-12-09
@@ -721,7 +721,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > No rotation
 
-- **Effect:** proposed D-042 and D-015; plan rows E3.5, E6.7; E0.9 parts 1 and 2.
+- **Effect:** D-042 and D-015 (approved on HAG-79); plan rows E3.5, E6.7; E0.9 parts 1 and 2.
 
 ### E0.6-1 — Is the ban on RSA and elliptic curves absolute?
 
@@ -1201,7 +1201,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Approve as proposed
 
-- **Effect:** D-009 text in the proposed batch of `decisions.md`, for the table edit under review.
+- **Effect:** D-009 text, now in the `decisions.md` table (approval batch 1).
 
 ### E0.6-17 — Should E0.9 take these ten smaller threats as named items?
 
@@ -1745,7 +1745,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Yes, test it
 
-- **Effect:** Proposed D-003 (4) and D-046; plan rows E3.6 to E3.8. HAG-77 DS-3: "Chip mode in M3; Zaru app after M4, once research sizes it and answers your questions about it" (E3.7 in M3; E3.8 after M4). HAG-77 DS-6 confirmed the wording of D-003 (4): "Correct".
+- **Effect:** D-003 (4) and D-046 (approved on HAG-79); plan rows E3.6 to E3.8. HAG-77 DS-3: "Chip mode in M3; Zaru app after M4, once research sizes it and answers your questions about it" (E3.7 in M3; E3.8 after M4). HAG-77 DS-6 confirmed the wording of D-003 (4): "Correct".
 
 ### E0.6-35 — How does a strict-mode client learn its backend's key?
 
@@ -1947,7 +1947,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > SLH-DSA only
 
-- **Effect:** Proposed D-040 ("Three, any two sign"; HAG-77 DS-2: "Any two sign the middle key and master-key changes"), D-045; D-008 and D-019 (witnesses "SLH-DSA only"); plan rows E5.9, E4.3.
+- **Effect:** D-040 (approved on HAG-79) ("Three, any two sign"; HAG-77 DS-2: "Any two sign the middle key and master-key changes"), D-045; D-008 and D-019 (witnesses "SLH-DSA only"); plan rows E5.9, E4.3.
 
 ### E0.6-36 — May strict-mode traffic rest on the key exchange alone?
 
@@ -2026,7 +2026,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Always both
 
-- **Effect:** Proposed D-041.
+- **Effect:** D-041 (approved on HAG-79).
 
 ### E0.6-39 — Is a record about ★ work itself a ★ record that needs consultant review?
 
@@ -2175,7 +2175,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Yes, M3
 
-- **Effect:** Proposed D-043; plan rows E2.7, E5.8, E8.12 no longer say pending.
+- **Effect:** D-043 (approved on HAG-79); plan rows E2.7, E5.8, E8.12 no longer say pending.
 
 ### E1.1-1 — Accept these libraries?
 
