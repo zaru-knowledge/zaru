@@ -27,4 +27,4 @@ On 2026-12-10T07:32:27Z the owner answered "Until the HQC standard is final (exp
 | Approved-primitives line | `CLAUDE.md:19` |
 | Answer line under H4-2 | `docs/owner-queue.md` |
 
-How "production refuses it" is enforced (own id, stub build flag, refusal by gateways, clients and the policy list) is implementation of the chosen option, using the existing stub rule; it adds no new behaviour beyond the option's words. The crypto red-team skill's 11.4 (PR #18) already makes accepting a single-KEM id in anything that can reach a release a finding.
+How "production refuses it" is enforced (own id, stub build flag, refusal by gateways, clients and the policy list) is agent reading of the HAG-18 answer, pending review, and is marked so in the plan (E1.2, E1.5, E14.2). It uses the existing stub rule. HAG-18 is cited only for the owner's words. The crypto red-team skill's 11.4 (PR #18) already makes accepting a single-KEM id in anything that can reach a release a finding.
