@@ -3,11 +3,9 @@
 # cargo-deny policy for the core workspace (E0.2). CI runs
 # `cargo deny --locked check` on every Rust change and weekly.
 #
-# Strict on purpose: the core has no dependencies yet. Adding a dependency
-# needs the owner (CLAUDE.md "Always ask"); whoever adds the first one also
-# asks the owner which licences to allow (owner question E0.2-1 in
-# docs/owner-queue.md). Until then only the project's own licence passes,
-# so any new dependency fails this check (fail closed).
+# Strict on purpose. The dependencies are the ADR-0079 pins (E1.4 added
+# the first ones). Any other crate needs the owner (CLAUDE.md "Always ask")
+# and fails the [bans] allow-list below (fail closed).
 
 [graph]
 all-features = true
@@ -19,13 +17,46 @@ yanked = "deny"
 ignore = []
 
 [licenses]
-allow = ["Apache-2.0"]
+# Owner answer E1.1-7 (HAG-74, ADR-0079): Apache-2.0, MIT and Unicode-3.0
+# only, each added when a dependency needs it. The E1.4 graph needs
+# Apache-2.0 and MIT; Unicode-3.0 is approved but not needed yet.
+# version_check 0.9.5 (legacy licence string "MIT/Apache-2.0") is reached
+# only through the tests-only sha3, which cargo-deny 0.22.3 does not scan
+# here; the ADR-0079 check of that string is due when fips205 ships (E1.3).
+allow = ["Apache-2.0", "MIT"]
 confidence-threshold = 0.93
 
 [bans]
 multiple-versions = "deny"
 wildcards = "deny"
 allow-wildcard-paths = true
+# Every crate name in the reviewed Cargo.lock (ADR-0079, "Crate-name
+# allow-list and ban list"): a look-alike name fails even at a valid pin.
+allow = [
+    { name = "aead" }, { name = "aes" }, { name = "aes-gcm-siv" },
+    { name = "argon2" }, { name = "base64ct" }, { name = "blake2" },
+    { name = "block-buffer" }, { name = "cfg-if" }, { name = "cipher" },
+    { name = "cmov" }, { name = "cpubits" }, { name = "cpufeatures" },
+    { name = "crypto-common" }, { name = "ctr" }, { name = "ctutils" },
+    { name = "digest" }, { name = "generic-array" }, { name = "hybrid-array" },
+    { name = "inout" }, { name = "keccak" }, { name = "libc" },
+    { name = "password-hash" }, { name = "phc" }, { name = "polyval" },
+    { name = "sha3" }, { name = "shake" }, { name = "sponge-cursor" },
+    { name = "typenum" }, { name = "universal-hash" },
+    { name = "version_check" }, { name = "zaru" }, { name = "zeroize" },
+]
+# Number-theory crypto and bundles that carry it (ADR-0046, ADR-0079).
+deny = [
+    { name = "p256" }, { name = "p384" }, { name = "k256" },
+    { name = "x25519-dalek" }, { name = "ed25519-dalek" },
+    { name = "curve25519-dalek" }, { name = "ecdsa" }, { name = "rsa" },
+    { name = "ring" }, { name = "aws-lc-rs" }, { name = "aws-lc-sys" },
+    { name = "openssl" }, { name = "oqs" },
+]
+# Duplicate versions: none in the shipped graph today. The tests-only sha3
+# 0.10.9 brings five of the seven pairs the owner allowed by name (E1.1-8,
+# HAG-74); cargo-deny does not count dev-dependencies here, so no skip entry
+# is needed until E1.3 ships fips205.
 
 [sources]
 unknown-registry = "deny"

@@ -47,8 +47,8 @@ Every row uses `default-features = false` and turns on only the features listed.
 | SLH-DSA-SHAKE-256s (FIPS 205) | `fips205 =0.5.0`, features `["slh-dsa-shake-256s"]` (no `default-rng`, no other parameter set) | Yes, the only signature | MIT OR Apache-2.0 | `slh-dsa =0.2.0` (RustCrypto) |
 | ML-DSA-87 (FIPS 204) | **None selected** (registered id, not built). Candidate: `ml-dsa 0.1.3` | No | Apache-2.0 OR MIT | `libcrux-ml-dsa 0.0.13` |
 | SHAKE256 (FIPS 202) | `shake =0.1.0`, features `["zeroize"]` (no `alloc`), with `keccak =0.2.2` | Yes | MIT OR Apache-2.0 | `libcrux-sha3 0.0.13` |
-| AES-256-GCM-SIV (RFC 8452) | `aes-gcm-siv =0.12.1`, features `["aes", "zeroize"]` (no `getrandom`, no `alloc`), with `aes =0.9.4`, `polyval =0.7.3` | Yes | MIT OR Apache-2.0 | none that covers every target |
-| Argon2id (RFC 9106) | `argon2 =0.6.0`, features `["alloc", "zeroize"]` (pulls `blake2 0.11.0`) | Yes (kit passphrase) | MIT OR Apache-2.0 | `rust-argon2 3.0.0` |
+| AES-256-GCM-SIV (RFC 8452) | `aes-gcm-siv =0.12.1`, features `["aes", "zeroize"]` (no `getrandom`, no `alloc`), with `aes =0.9.4` and `polyval =0.7.3`, each with features `["zeroize"]` (E1.4-3, owner, HAG-81); `zaru` also depends directly on `zeroize =1.9.2`, features `["alloc"]` (E1.4-3) | Yes | MIT OR Apache-2.0 | none that covers every target |
+| Argon2id (RFC 9106) | `argon2 =0.6.0`, features `["alloc", "zeroize"]` (pulls `blake2 0.11.0`; `alloc` only turns on `password-hash/alloc`, and `password-hash` is off, so it does nothing in this build: do not rely on it, E1.4-3) | Yes (kit passphrase) | MIT OR Apache-2.0 | `rust-argon2 3.0.0` |
 | OS randomness (wrappers only) | `getrandom =0.4.3`, called only by our wrapper code (see "Randomness"). `0.4.4` (2026-12-07) may replace it from 2026-12-21 (E1.1-9) | Yes | MIT OR Apache-2.0 | none |
 
 **Transitive lock targets** (version audit, section 1.3; E1.1-9): `ctutils =0.4.8`, `hybrid-array =0.4.15` and `rand =0.10.4` (each set with `cargo update --precise`; the newer releases are under 14 days old and fix nothing this graph uses), and **`block-buffer 0.12.2`**, kept as a named one-off owner exception to E1.1-9 (card HAG-74, 2026-12-09T21:50:54Z), because GHSA-5pq6-3fh2-3h7f is a maintainer-only advisory and would not by itself allow skipping the wait. Apart from the libcrux 0.0.13 set (`libcrux-ml-kem 0.0.13`, `libcrux-sha3 0.0.13`, `libcrux-intrinsics 0.0.11`, `libcrux-secrets 0.0.9`, `libcrux-traits 0.0.11`, `libcrux-platform 0.0.5`, all released 2026-12-09 and pinned only from 2026-12-23), every other direct and transitive version above was at least 14 days old and the newest of its line on 2026-12-09. The lock-only entries follow the same rule, which moves some back: for example `pin-project-lite` 0.2.19 → 0.2.6 (2021; 0.2.7 to 0.2.18 are yanked) and `serde`, `serde_core`, `serde_derive` 1.0.230 → 1.0.228 (version audit, section 1.3, lock-only table). These targets are a snapshot of 2026-12-09: by the 2026-12-23 re-check newer releases (for example `rand 0.10.5`) will be 14 days old, and the re-check sets the final values.
@@ -64,8 +64,8 @@ With the feature lines above, the shipped graph on aarch64 iOS, aarch64 Android,
 | `libcrux-ml-kem 0.0.13` | `libcrux-sha3 0.0.13`, `libcrux-intrinsics 0.0.11`, `libcrux-secrets 0.0.9`, `libcrux-traits 0.0.11`, `libcrux-platform 0.0.5`, `libc 0.2.191`, `rand 0.10.4` and `rand_core 0.10.1` (through `libcrux-traits`, traits only, no OS RNG). These are the 0.0.13 siblings; all were released 2026-12-09 and follow the ML-KEM pin date |
 | `fips205 0.5.0` | **`sha3 0.10.9` → `keccak 0.1.6`**, `sha2 0.10.9`, `digest 0.10.7`, `block-buffer 0.10.4`, `crypto-common 0.1.7`, `generic-array 0.14.7` (build dependency `version_check 0.9.5`), `typenum 1.20.1`, `cpufeatures 0.2.17`, `cfg-if 1.0.5`, `rand_core 0.6.4`, `zeroize 1.9.2` |
 | `classic-mceliece-rust 3.1.0` (if chosen) | `sha3 0.10.9` → `keccak 0.1.6` (shared with `fips205`), `rand 0.8.8`, `rand_core 0.6.4`, `zeroize 1.9.2` |
-| `shake 0.1.0` + `keccak 0.2.2` | `digest 0.11.3`, `block-buffer 0.12.2`, `crypto-common 0.2.2`, `hybrid-array 0.4.15`, `sponge-cursor 0.1.0`, `cpufeatures 0.3.1`, `ctutils 0.4.8`, `cmov 0.5.4`, `zeroize 1.9.2` |
-| `aes-gcm-siv 0.12.1` | `aes 0.9.4`, `polyval 0.7.3`, `aead 0.6.1`, `cipher 0.5.2`, `ctr 0.10.1`, `inout 0.2.6`, `universal-hash 0.6.1`, `cpubits 0.1.1`, `ctutils 0.4.8`, `cmov 0.5.4`, `cpufeatures 0.3.1`, `crypto-common 0.2.2`, `block-buffer 0.12.2`, `zeroize 1.9.2` |
+| `shake 0.1.0` + `keccak 0.2.2` | `digest 0.11.3`, `block-buffer 0.12.2`, `crypto-common 0.2.2`, `hybrid-array 0.4.15`, `sponge-cursor 0.1.0`, `cpufeatures 0.3.1` (with `libc 0.2.191` on aarch64 Android and Linux, E1.4-3), `ctutils 0.4.8`, `cmov 0.5.4`, `zeroize 1.9.2` |
+| `aes-gcm-siv 0.12.1` | `aes 0.9.4`, `polyval 0.7.3`, `aead 0.6.1`, `cipher 0.5.2`, `ctr 0.10.1`, `inout 0.2.6`, `universal-hash 0.6.1`, `cpubits 0.1.1`, `ctutils 0.4.8`, `cmov 0.5.4`, `cpufeatures 0.3.1` (with `libc 0.2.191` on aarch64 Android and Linux, E1.4-3), `crypto-common 0.2.2`, `block-buffer 0.12.2`, `zeroize 1.9.2` |
 | `argon2 0.6.0` | `blake2 0.11.0`, `digest 0.11.3`, `base64ct 1.8.3`, `zeroize 1.9.2` |
 | `getrandom 0.4.3` | `libc 0.2.191`, `cfg-if 1.0.5` |
 
@@ -204,7 +204,7 @@ There is **one OS randomness source, owned by our wrappers**: `getrandom 0.4.3`.
   - No advisories against `aes-gcm-siv`, `aes` or `polyval`. Its helpers `ctutils` and `cmov` had ARM-relevant CT advisories in 2026, both patched at the pinned versions ("Advisories").
 - **Caveats:**
   - README: "No security audits of this crate have ever been performed." The NCC Group review of 2020-02-13 (read first-hand) covered `aes-gcm`, the old `aes-soft`/`aesni` and `polyval`, found no vulnerability, and did not cover `aes-gcm-siv` or today's fixslice and ARMv8 backends.
-  - **Buffer wiping is the wrapper's job.** `zaru::aead` holds key bytes and every plaintext buffer it owns in `Zeroizing`, and wipes the in-place buffer itself after a failed decryption and after the caller has taken a plaintext. What the crate's `zeroize` feature wipes inside the cipher state is checked in E1.4 (UNVERIFIED here). A test proves the wrapper wipes.
+  - **Buffer wiping is the wrapper's job.** `zaru::aead` holds key bytes and every plaintext buffer it owns in `Zeroizing`, and wipes the in-place buffer itself after a failed decryption and after the caller has taken a plaintext. What the crate's `zeroize` feature wipes inside the cipher state was checked in E1.4: only its own derived subkey buffers, so `aes` and `polyval` carry their own `zeroize` features too (E1.4-3, owner, HAG-81). A test proves the wrapper wipes.
   - The software POLYVAL fallback (BearSSL ctmul) is constant time only where the CPU multiply is. On wasm32 that depends on the engine (UNVERIFIED). On 32-bit ARM, `cmov` and `ctutils` use the soft fallback that had RUSTSEC-2026-0003 (question E1.1-10).
   - `aes 0.9.4` declares MSRV **1.89**. It is not forced: `aes-gcm-siv 0.12.1` accepts `aes ^0.9`, and `aes 0.9.2` declares 1.85. The changes in 0.9.3 and 0.9.4 are the MSRV bump, VAES backends, a smaller software key schedule and inlining; none is a security fix (question E1.1-6).
 - **Rejected:** `aws-lc-rs` has `AES_256_GCM_SIV` but needs a C toolchain, has no `wasm32-unknown-unknown`, and bundles banned public-key code.
@@ -219,7 +219,7 @@ There is **one OS randomness source, owned by our wrappers**: `getrandom 0.4.3`.
   - No audit.
   - **Data-dependent memory access.** The second half of each Argon2id pass uses memory access that depends on the data (the Argon2d part, by design in RFC 9106). Code running on the same device can learn something through cache timing. This is inherent to Argon2id, not to the crate; it is passed to E0.9 with the parameter question.
   - Parallel lanes need the opt-in `parallel` feature (rayon); whether it gives real threads on wasm32 is UNVERIFIED.
-  - Memory and time parameters are not chosen here; they are a security and UX trade-off for E0.9 and the owner.
+  - Memory and time parameters are not chosen here; they are a security and UX trade-off for E0.9 and the owner. Until E0.9 sets them, the owner approved interim bounds (E1.4-5, HAG-81): floor 64 MiB, 3 passes, a 16-byte salt and a 32-byte output (RFC 9106 §4, second option); ceiling 2 GiB, 16 passes and 1 to 16 lanes. `zaru::kdf::Argon2idParams::new` enforces them, and the checked constructor stays when E0.9 replaces the numbers.
 - **Rejected:** `rust-argon2 3.0.0` (std only, no zeroise, 31 `unsafe` blocks, no RFC 9106 §5.3 vector); libsodium bindings (C toolchain; `sodiumoxide` unmaintained, RUSTSEC-2021-0137).
 
 ### Advisories
@@ -385,6 +385,31 @@ The options as the card showed them: "Yes; allow block-buffer 0.12.2 as a one-of
 > Yes; allow block-buffer 0.12.2 as a one-off
 
 This confirms all four points: "latest" is the newest release at least 14 days old; skipping the wait needs an independently reviewed advisory (RustSec or GitHub's reviewed database), and a maintainer-only advisory does not count; `block-buffer 0.12.2` is a named one-off owner exception; and a build check blocks too-young releases, timed by GitHub's own clock (the CI run or merge time, not the commit date). It is written into E1.1-9 under "Rules for every pinned crate" and recorded as entry E1.1-11 in `docs/owner-queue.md`.
+
+### E1.4 follow-up (card HAG-81)
+
+Task E1.4 asked two questions about this record's graph and bounds on card HAG-81. Both are recorded word for word in `docs/owner-queue.md` (E1.4-3, E1.4-5).
+
+Asked 2026-12-10T02:28:15.229Z, answered 2026-12-10T05:26:57.765Z; item 3 of the question was:
+
+> 3. Turn on memory wiping in two crypto libraries, which today leave key material in memory.
+
+The option chosen, and the owner's answer, word for word:
+
+> Approve all three
+
+Asked 2026-12-10T02:55:22.886Z, answered 2026-12-10T05:23:08.909Z. The question as the card asked it, word for word:
+
+> **Approve temporary limits for password hashing, and one extra library pulled in indirectly?**
+>
+> - Limits until the spec (E0.9) sets final numbers after phone tests: at least 64 MiB memory and 3 passes (from the RFC 9106 standard), at most 2 GiB and 16 passes, so a malicious file cannot exhaust a phone.
+> - `libc` 0.2.191 arrives through `cpufeatures` on Android/Linux ARM; it is the standard system-call library, no known vulnerabilities.
+
+The option chosen, and the owner's answer, word for word:
+
+> Approve both
+
+Applied in this record: the `aes` and `polyval` `zeroize` features and the direct `zeroize =1.9.2` (`alloc`) dependency in the selection table; `libc 0.2.191` listed under `cpufeatures 0.3.1` in the dependency graph (no other version or crate); the note that `argon2`'s `alloc` feature does nothing in this build; and the interim Argon2id bounds under "Argon2id". The salt and output minimums (16 and 32 bytes) and the 1 to 16 lanes come from entry E1.4-5, which the card's short wording summarised; reading "Approve both" as covering the whole entry is an agent reading.
 
 ## How it is applied (agent reading, not owner words)
 
