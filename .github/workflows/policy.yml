@@ -105,6 +105,7 @@ jobs:
           python3 tools/test_spdx_headers.py
           python3 tools/test_protected_paths.py
           python3 tools/test_pre_commit.py
+          python3 tools/test_redteam_pr12.py
 
       - name: protected-path grade (informational, self-graded; exits 1 if M11 bans an entry)
         if: github.event_name == 'pull_request'

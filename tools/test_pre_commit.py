@@ -18,11 +18,13 @@ import importlib.util
 import io
 import json
 import lzma
+import re
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 import zipfile
 import zlib
@@ -54,6 +56,17 @@ SECRET_LINE = "token = " + FAKE_PAT
 LIBCRUX_LINE = ("| `hax-lib` | 0.4.2 | Newest in its semver line; newer line 0.5.0 not "
                 "accepted by libcrux-intrinsics, libcrux-ml-kem, libcrux-" + "secrets, "
                 "libcrux-sha3. |\n")
+# Test-vector lines (card E1.4, PR #9) that gitleaks generic-api-key flags:
+# a Wycheproof JSON key field and an RFC 8452 Appendix C key line, both
+# published hex test keys. VEC_TOKEN is a real-looking non-hex key value.
+VEC_HEX = "dc4dbf811f9509e33a45a8a0743e9391" + "de333f69c56ee4f0fe90ce21c238ee59"
+VEC_JSON_LINE = '          "key": "' + VEC_HEX + '",\n'
+VEC_RFC_LINE = "   Record encryption key =     b914f4742be9e1d7" + "a2f84addbf96dec3\n"
+VEC_TOKEN = "aB3dE5" + "fG7hJ9" + "kL1mN3" + "pQ5rS7" + "tU9vW1" + "xY3z5Aqq"
+VEC_TOKEN_LINE = '          "key": "' + VEC_TOKEN + '",\n'
+WYCHE = "core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json"
+RFC8452 = "core/zaru/tests/vectors/rfc8452/appendix-c2-c3.txt"
+CAVP = "core/zaru/tests/vectors/nist-cavp/shake256shortmsg.rsp"
 ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t" + AT + "example.invalid",
            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t" + AT + "example.invalid",
            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
@@ -246,6 +259,377 @@ class Patch(unittest.TestCase):
 
 # ------------------------------------------------- end to end, real git
 
+class VectorPath(unittest.TestCase):
+    def test_mirrors_only_vector_files(self):
+        for path in (WYCHE, RFC8452, "core/zaru/tests/vectors/rfc8452/k_1.json"):
+            self.assertEqual(hook.mirror_path(path), path)
+        # nist-cavp has no allow-list entry (no key field); capitals, and
+        # names the default path allow-list names, are refused.
+        for path in (None, "", "README.md", CAVP, "core/zaru/tests/vectors/nist-cavp/k_1.json",
+                     "core/zaru/tests/vectors/wycheproof/Database_refactorlog.json",
+                     "core/zaru/tests/vectors/wycheproof/A.json", "docs/a.json", "core/zaru/tests/vectors/README.md",
+                     "core/zaru/tests/vectors/a.json", "/" + WYCHE, "./" + WYCHE,
+                     "core/zaru-x/tests/vectors/wycheproof/a.json",
+                     "core/node_modules/tests/vectors/wycheproof/a.json",
+                     "core/zaru/tests/vectors/acvp/a.json",
+                     "core/zaru/tests/vectors/w/a.json",
+                     "core/zaru/tests/vectors/../vectors/w/a.json",
+                     "core/zaru/tests/vectors/w/.gitleaksignore",
+                     "core/zaru/tests/vectors/vendor/modules.txt",
+                     "core/zaru/tests/vectors/w/package-lock.json",
+                     "core/zaru/tests/vectors/w/a.b.json", WYCHE + "\n",
+                     "core/zaru/tests/vectors/w/" + "a" * 600 + ".json"):
+            self.assertIsNone(hook.mirror_path(path), path)
+
+    def test_place_folds_case_and_folders(self):
+        layers = []
+        self.assertEqual(hook._place(layers, "a/B.json"), 0)
+        self.assertEqual(hook._place(layers, "a/b.json"), 1)
+        self.assertEqual(hook._place(layers, "a/b.json/c.txt"), 2)
+        self.assertEqual(hook._place(layers, "a/c.json"), 0)
+
+
+# ------------------- B1 class: gitleaks' default path allow-list (PR #12)
+#
+# gitleaks' default global path allow-list skips a matching file for every
+# rule. The hook writes only VECTOR_PATH items at their repo path, so no
+# path VECTOR_PATH allows (minus VECTOR_NAMES_REFUSED) may match any of its
+# entries. DefaultPathAllowList reads that list from the pinned gitleaks
+# binary itself (its embedded default config) and decides the question over
+# every string with a small automaton product: a Thompson NFA per regex,
+# built from Python's own regex parser, run against the VECTOR_PATH NFA over
+# ASCII (VECTOR_PATH allows nothing else). An entry it cannot model fails
+# the test (fail closed), and so does a gitleaks upgrade that adds an entry
+# some allowed path matches.
+
+
+try:
+    import re._constants as _sre_c  # noqa: E402
+    import re._parser as _sre_p  # noqa: E402
+except ImportError:  # pragma: no cover - fail closed below
+    _sre_c = _sre_p = None
+
+ALPHABET = tuple(chr(c) for c in range(128))
+_GO_SPACE = set("\t\n\f\r ")
+_WORD = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+_DIGIT = set("0123456789")
+
+
+class Unsupported(Exception):
+    pass
+
+
+def pinned_gitleaks_version():
+    with open(os.path.join(HERE, "install-gitleaks.sh")) as f:
+        for line in f:
+            if line.startswith("VERSION="):
+                return line.split("=", 1)[1].strip()
+    raise AssertionError("no VERSION= in tools/install-gitleaks.sh")
+
+
+def default_config_from_binary(binary):
+    """The default config embedded in the gitleaks binary, parsed."""
+    with open(binary, "rb") as f:
+        data = f.read()
+    marker = b'\ntitle = "gitleaks config"\n'
+    if data.count(marker) != 1:
+        raise AssertionError("embedded default config not found exactly once in the binary")
+    i = data.index(marker)
+
+    def text(b):
+        return 32 <= b < 127 or b in (9, 10, 13)
+    s, e = i, i
+    while s > 0 and text(data[s - 1]):
+        s -= 1
+    while e < len(data) and text(data[e]):
+        e += 1
+    return tomllib.loads(data[s:e].decode("ascii"))
+
+
+def default_global_paths(cfg):
+    lists = []
+    if "allowlist" in cfg:
+        lists.append(cfg["allowlist"])
+    lists.extend(cfg.get("allowlists", []))
+    paths = []
+    for a in lists:
+        if a.get("targetRules"):
+            continue  # not global
+        paths.extend(a.get("paths", []))
+    return paths
+
+
+class _NFA:
+    def __init__(self):
+        self.edges = []  # per state: [(kind, data, target)]
+
+    def state(self):
+        self.edges.append([])
+        return len(self.edges) - 1
+
+    def add(self, a, kind, data, b):
+        self.edges[a].append((kind, data, b))
+
+
+def _charset(op, av, icase):
+    """The ASCII characters one parsed item matches (Go semantics)."""
+    C = _sre_c
+
+    def cat(c):
+        return {C.CATEGORY_DIGIT: _DIGIT, C.CATEGORY_NOT_DIGIT: set(ALPHABET) - _DIGIT,
+                C.CATEGORY_WORD: _WORD, C.CATEGORY_NOT_WORD: set(ALPHABET) - _WORD,
+                C.CATEGORY_SPACE: _GO_SPACE,
+                C.CATEGORY_NOT_SPACE: set(ALPHABET) - _GO_SPACE}[c]
+    if op is C.LITERAL:
+        out = {chr(av)} if av < 128 else set()
+    elif op is C.NOT_LITERAL:
+        out = set(ALPHABET) - ({chr(av)} if av < 128 else set())
+        if icase and av < 128:
+            out -= {chr(av).lower(), chr(av).upper()}
+        return out
+    elif op is C.ANY:
+        return set(ALPHABET) - {"\n"}
+    elif op is C.IN:
+        out, negate = set(), False
+        for iop, iav in av:
+            if iop is C.NEGATE:
+                negate = True
+            elif iop is C.LITERAL:
+                out |= {chr(iav)} if iav < 128 else set()
+            elif iop is C.RANGE:
+                out |= {chr(c) for c in range(iav[0], min(iav[1], 127) + 1)}
+            elif iop is C.CATEGORY:
+                out |= cat(iav)
+            else:
+                raise Unsupported("set item %s" % iop)
+        if icase:
+            out |= {c.lower() for c in out} | {c.upper() for c in out}
+            out &= set(ALPHABET)
+        return set(ALPHABET) - out if negate else out
+    else:
+        raise Unsupported(op)
+    if icase:
+        out |= {c.lower() for c in out} | {c.upper() for c in out}
+    return out & set(ALPHABET)
+
+
+def _build(nfa, items, flags):
+    """Thompson fragment for a parsed sequence: (start, end)."""
+    C = _sre_c
+    start = cur = nfa.state()
+    for op, av in items:
+        icase = bool(flags & _sre_c.SRE_FLAG_IGNORECASE)
+        if op in (C.LITERAL, C.NOT_LITERAL, C.ANY, C.IN):
+            nxt = nfa.state()
+            nfa.add(cur, "char", frozenset(_charset(op, av, icase)), nxt)
+            cur = nxt
+        elif op is C.SUBPATTERN:
+            _group, add, dele, sub = av
+            s, e = _build(nfa, sub, (flags | add) & ~dele)
+            nfa.add(cur, "eps", None, s)
+            cur = e
+        elif op is C.BRANCH:
+            end = nfa.state()
+            for alt in av[1]:
+                s, e = _build(nfa, alt, flags)
+                nfa.add(cur, "eps", None, s)
+                nfa.add(e, "eps", None, end)
+            cur = end
+        elif op in (C.MAX_REPEAT, C.MIN_REPEAT):
+            lo, hi, sub = av
+            for _ in range(lo):
+                s, e = _build(nfa, sub, flags)
+                nfa.add(cur, "eps", None, s)
+                cur = e
+            if hi == C.MAXREPEAT:
+                s, e = _build(nfa, sub, flags)
+                loop = nfa.state()
+                nfa.add(cur, "eps", None, loop)
+                nfa.add(loop, "eps", None, s)
+                nfa.add(e, "eps", None, loop)
+                cur = loop
+            else:
+                end = nfa.state()
+                for _ in range(hi - lo):
+                    s, e = _build(nfa, sub, flags)
+                    nfa.add(cur, "eps", None, end)
+                    nfa.add(cur, "eps", None, s)
+                    cur = e
+                nfa.add(cur, "eps", None, end)
+                cur = end
+        elif op is C.AT:
+            nxt = nfa.state()
+            if av in (C.AT_BEGINNING, C.AT_BEGINNING_STRING):
+                nfa.add(cur, "bol", None, nxt)
+            elif av in (C.AT_END, C.AT_END_STRING):
+                # Go "$" without (?m) is the end of the text; no allowed
+                # path holds a newline, so Python's "before a final
+                # newline" reading never differs here.
+                nfa.add(cur, "eol", None, nxt)
+            else:
+                raise Unsupported("anchor %s" % av)
+            cur = nxt
+        else:
+            raise Unsupported(op)
+    return start, cur
+
+
+def compile_nfa(pattern, search):
+    """(nfa, start, accept) for pattern; search=True wraps it as gitleaks
+    uses path entries (MatchString: anywhere in the path)."""
+    if _sre_p is None:
+        raise Unsupported("this Python has no re._parser")
+    parsed = _sre_p.parse(pattern)
+    flags = parsed.state.flags
+    if flags & (_sre_c.SRE_FLAG_MULTILINE | _sre_c.SRE_FLAG_DOTALL | _sre_c.SRE_FLAG_VERBOSE):
+        raise Unsupported("flags %r" % flags)
+    nfa = _NFA()
+    s, e = _build(nfa, list(parsed), flags)
+    if not search:
+        return nfa, s, e
+    pre, post = nfa.state(), nfa.state()
+    anyc = frozenset(ALPHABET)
+    nfa.add(pre, "char", anyc, pre)
+    nfa.add(pre, "eps", None, s)
+    nfa.add(e, "eps", None, post)
+    nfa.add(post, "char", anyc, post)
+    return nfa, pre, post
+
+
+def _closure(nfa, states, at_start, at_end):
+    out, todo = set(states), list(states)
+    while todo:
+        q = todo.pop()
+        for kind, _d, t in nfa.edges[q]:
+            if t in out:
+                continue
+            if kind == "eps" or (kind == "bol" and at_start) or (kind == "eol" and at_end):
+                out.add(t)
+                todo.append(t)
+    return out
+
+
+def _step(nfa, states, ch):
+    return frozenset(t for q in states for kind, d, t in nfa.edges[q]
+                     if kind == "char" and ch in d)
+
+
+def witness(allowed, refused_names, entry, prefix=""):
+    """A string that allowed fully matches, whose last path part is not in
+    refused_names, and in which entry (with prefix put first) matches
+    anywhere; or None if there is none."""
+    la, ls, lacc = allowed
+    ea, es, eacc = entry
+    e0 = frozenset([es])
+    for k, ch in enumerate(prefix):
+        e0 = _step(ea, _closure(ea, e0, k == 0, False), ch)
+    e_start0 = not prefix
+    stems = {n[:k] for n in refused_names for k in range(len(n) + 1)}
+    first = (frozenset([ls]), e0, "", True)
+    seen, todo = {first: ""}, [first]
+    while todo:
+        state = todo.pop(0)
+        lset, eset, stem, at0 = state
+        text = seen[state]
+        if lacc in _closure(la, lset, at0, True) and \
+                eacc in _closure(ea, eset, at0 and e_start0, True) and stem not in refused_names:
+            return prefix + text
+        lc = _closure(la, lset, at0, False)
+        ec = _closure(ea, eset, at0 and e_start0, False)
+        for ch in ALPHABET:
+            nl = _step(la, lc, ch)
+            if not nl:
+                continue
+            ne = _step(ea, ec, ch)
+            ns = "" if ch == "/" else (stem + ch if stem is not None and stem + ch in stems
+                                       else None)
+            nxt = (nl, ne, ns, False)
+            if nxt not in seen:
+                seen[nxt] = text + ch
+                todo.append(nxt)
+    return None
+
+
+class DefaultPathAllowList(unittest.TestCase):
+    """B1 (PR #12 review and red team): no path the forms scan writes at its
+    repo path, and no allowed vector file name, matches an entry of the
+    pinned gitleaks' default global path allow-list."""
+
+    @classmethod
+    def setUpClass(cls):
+        binary = shutil.which("gitleaks")
+        if not binary:
+            raise AssertionError("gitleaks is not on PATH: sh tools/install-gitleaks.sh <folder>")
+        out = subprocess.run((binary, "version"), stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE).stdout.decode().strip()
+        if out.lstrip("v") != pinned_gitleaks_version():
+            raise AssertionError("gitleaks %r on PATH is not the pinned %s"
+                                 % (out, pinned_gitleaks_version()))
+        cls.paths = default_global_paths(default_config_from_binary(binary))
+        cls.allowed = compile_nfa(hook.VECTOR_PATH.pattern, search=False)
+
+    def test_list_read_from_the_binary(self):
+        # Not vacuous: the list is the real one (entries the hook's history
+        # has met), and big enough to be the whole list.
+        self.assertIn(r"gitleaks\.toml", self.paths)
+        self.assertIn("Database.refactorlog", self.paths)
+        self.assertGreater(len(self.paths), 20)
+
+    def test_no_allowed_vector_path_matches_a_default_entry(self):
+        found = {}
+        for p in self.paths:
+            try:
+                entry = compile_nfa(p, search=True)
+            except (Unsupported, re.error) as e:
+                self.fail("cannot model default path entry %r (%s): review it by hand "
+                          "and extend the model" % (p, e))
+            for prefix in ("", "./"):
+                w = witness(self.allowed, hook.VECTOR_NAMES_REFUSED, entry, prefix)
+                if w is not None:
+                    found[p] = w
+        self.assertEqual(found, {}, "allowed vector paths that a default entry skips")
+
+    def test_refused_names_are_all_needed(self):
+        # Each refused name is there because a default entry matches it.
+        for name in hook.VECTOR_NAMES_REFUSED:
+            others = hook.VECTOR_NAMES_REFUSED - {name}
+            hits = []
+            for p in self.paths:
+                if witness(self.allowed, others, compile_nfa(p, search=True)) is not None:
+                    hits.append(p)
+            self.assertTrue(hits, name)
+
+    def test_model_finds_the_b1_bypass(self):
+        # The old VECTOR_PATH (capitals allowed) fits "Database.refactorlog":
+        # the model must find a path, and Python's own re must agree.
+        old = compile_nfa(r"^core/zaru/tests/vectors/(?:rfc8452|wycheproof|nist-cavp)/"
+                          r"[A-Za-z0-9_-]+\.(?:json|txt|rsp)\Z", search=False)
+        w = witness(old, hook.VECTOR_NAMES_REFUSED,
+                    compile_nfa("Database.refactorlog", search=True))
+        self.assertIsNotNone(w)
+        self.assertTrue(re.search("Database.refactorlog", w), w)
+        # And every lower-case name the refused list removes is caught.
+        w = witness(self.allowed, frozenset(),
+                    compile_nfa(r"(?:^|/)javascript\.json$", search=True))
+        self.assertEqual(w.rsplit("/", 1)[-1], "javascript.json")
+
+    def test_policy_refuses_names_outside_the_pattern(self):
+        for path in ("core/zaru/tests/vectors/wycheproof/Database_refactorlog.json",
+                     "core/zaru/tests/vectors/wycheproof/xDatabase-refactorlog.txt",
+                     "core/zaru/tests/vectors/nist-cavp/SHAKE256ShortMsg.rsp",
+                     "core/zaru/tests/vectors/README.md",
+                     "core/zaru/tests/vectors/wycheproof/a.b.json",
+                     "core/zaru/tests/vectors/wycheproof/package-lock.json",
+                     "Core/Zaru/Tests/Vectors/wycheproof/A.json",
+                     "core/zaru/tests/vectors/x/a.JSON"):
+            self.assertTrue(hook.vector_name_refused(path), path)
+        for path in ("core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/nist-cavp/shake256shortmsg.rsp",
+                     "core/zaru/tests/vectors/rfc8452/appendix-c2-c3.txt",
+                     "docs/Database_refactorlog.json", "README.md"):
+            self.assertFalse(hook.vector_name_refused(path), path)
+
+
 def _have_gitleaks():
     return shutil.which("gitleaks") is not None
 
@@ -342,6 +726,147 @@ class Repo(unittest.TestCase):
     def test_range_allow_list_is_narrow(self):
         self.commit("docs/audit.md", 'api_key = "libcrux-' + 'secrets9Xk2Lq7Vw3Rt8Zp4Jm6Hn"\n')
         self.assertEqual(self.range_exit(), 1)
+
+    # Test vectors (card E1.4): the reviewed allow-list entries for the key
+    # fields of core/zaru/tests/vectors/rfc8452/ and wycheproof/ files, and
+    # only there.
+    def default_only_config(self):
+        path = os.path.join(self.dir, "default-only.toml")
+        with open(path, "w") as f:
+            f.write("[extend]\nuseDefault = true\n")
+        return path
+
+    def test_range_vector_hex_keys_allowed(self):
+        self.commit(WYCHE, '{\n' + VEC_JSON_LINE + '}\n')
+        self.commit(RFC8452, VEC_RFC_LINE + "   Key =                       "
+                    + VEC_HEX[:32] + "\n   Record authentication key = " + VEC_HEX[32:] + "\n")
+        r = self.range_run()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # Not vacuous: without the entry, gitleaks flags the same commits
+        # in both scans (history and normalised forms).
+        r = self.range_run("--config", self.default_only_config())
+        self.assertEqual(r.returncode, 1)
+        out = r.stdout.decode()
+        self.assertIn("secret (gitleaks rule generic-api-key)", out)
+        self.assertIn("secret (gitleaks rule generic-api-key, after normalisation)", out)
+
+    def test_range_vector_hex_key_outside_vector_paths_fails(self):
+        for path in ("docs/a.json", "core/zaru/src/aes_gcm_siv_test.json",
+                     "core/zaru/tests/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/wycheproof/deeper/aes_gcm_siv_test.json",
+                     "x/core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json",
+                     "services/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json",
+                     "core/node_modules/tests/vectors/wycheproof/aes_gcm_siv_test.json",
+                     "core/other/tests/vectors/wycheproof/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/other-source/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/wycheproof/node_modules/a.json",
+                     "core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.md",
+                     "core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json.txt.md",
+                     "core/zaru/tests/vectors/Wycheproof/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/wycheproof/aes gcm.json",
+                     # Shapes gitleaks' default path allow-list names: the
+                     # history scan skips them, the forms scan must not.
+                     "core/zaru/tests/vectors/vendor/modules.txt",
+                     "core/zaru/tests/vectors/wycheproof/package-lock.json",
+                     "core/zaru/tests/vectors/wycheproof/npm-shrinkwrap.json",
+                     "core/zaru/tests/vectors/wycheproof/javascript.json",
+                     "core/zaru/tests/vectors/wycheproof/gitleaks.toml.json",
+                     # B1 (PR #12): names the unanchored default entry
+                     # "Database.refactorlog" fits; refused by name.
+                     "core/zaru/tests/vectors/wycheproof/Database_refactorlog.json",
+                     "core/zaru/tests/vectors/wycheproof/Database-refactorlog.txt",
+                     "core/zaru/tests/vectors/nist-cavp/xDatabaseXrefactorlogY.rsp",
+                     # nist-cavp has no entry: SHAKE files hold no key.
+                     CAVP):
+            self.git("reset", "-q", "--hard", self.base)
+            self.commit(path, VEC_JSON_LINE)
+            self.assertEqual(self.range_exit(), 1, path)
+
+    def test_range_vector_entry_is_narrow(self):
+        # S1 (PR #12 red team): only the sources' own key fields, 32 or 64
+        # lower-case hex digits, on a line of their own.
+        cases = [(WYCHE, '"' + k + '": "' + VEC_HEX + '",\n')
+                 for k in ("private_key", "secret_key_base", "password", "api_key", "keys",
+                           "Key", "aes_key")]
+        cases += [(WYCHE, '"key": "' + h + '",\n')
+                  for h in (VEC_HEX.upper(), VEC_HEX[:48], VEC_HEX[:40], VEC_HEX + VEC_HEX)]
+        cases += [(WYCHE, '"key": "' + VEC_HEX + '", "password": "' + VEC_HEX + '",\n'),
+                  # review nit 2: hex, a space, then a token
+                  (WYCHE, '"key": "' + VEC_HEX + ' ' + FAKE_PAT + '",\n'),
+                  (RFC8452, '   Key = ' + VEC_HEX.upper() + '\n'),
+                  (RFC8452, '   Private key = ' + VEC_HEX + '\n'),
+                  (RFC8452, '   Record authentication key = ' + VEC_HEX[:48] + '\n'),
+                  (RFC8452, VEC_JSON_LINE), (WYCHE, VEC_RFC_LINE)]
+        for path, line in cases:
+            self.git("reset", "-q", "--hard", self.base)
+            self.commit(path, line)
+            self.assertEqual(self.range_exit(), 1, (path, line))
+
+    def test_range_vector_name_policy(self):
+        # B1 class (PR #12): any file under core/zaru/tests/vectors/ with a
+        # name outside the pattern is refused, whatever it holds.
+        for path in ("core/zaru/tests/vectors/README.md",
+                     "core/zaru/tests/vectors/nist-cavp/SHAKE256ShortMsg.rsp",
+                     "core/zaru/tests/vectors/wycheproof/Database_refactorlog.json",
+                     "core/zaru/tests/vectors/other/a.b.txt"):
+            self.git("reset", "-q", "--hard", self.base)
+            self.commit(path, "plain text\n")
+            r = self.range_run()
+            self.assertEqual(r.returncode, 1, path)
+            self.assertIn(b"test-vector file name not allowed", r.stdout)
+        self.git("reset", "-q", "--hard", self.base)
+        self.commit("core/zaru/tests/vectors/other/a_b-1.txt", "plain text\n")
+        self.assertEqual(self.range_exit(), 0)
+
+    def test_range_real_token_in_vector_path_fails(self):
+        for path in (WYCHE, RFC8452, CAVP):
+            for line in (VEC_TOKEN_LINE, SECRET_LINE + "\n",
+                         # hex then a non-hex tail: the whole value counts
+                         '"key": "' + VEC_HEX + 'zQ",\n',
+                         # encoded: caught after normalisation
+                         '"key": "\\u0061' + VEC_TOKEN[1:] + '",\n'):
+                self.git("reset", "-q", "--hard", self.base)
+                self.commit(path, VEC_JSON_LINE + line)
+                self.assertEqual(self.range_exit(), 1, (path, line))
+
+    def test_range_vector_forms_in_several_layers(self):
+        # A line with an escape has several forms of one path, and a path
+        # seen in two commits is in the scan twice: each goes in its own
+        # layer at the repo path, so the entry still applies, and a token in
+        # any of them is still found and placed.
+        self.commit(WYCHE, '"comment": "\\u0041\\/x",\n' + VEC_JSON_LINE)
+        self.commit(WYCHE, '"comment": "\\u0041\\/x",\n' + VEC_JSON_LINE + VEC_JSON_LINE)
+        # Names that differ only in case cannot both be vector files any
+        # more (capitals are refused), but _place still folds case.
+        self.commit("core/zaru/tests/vectors/wycheproof/a_test.json", VEC_JSON_LINE)
+        self.assertEqual(self.range_exit(), 0)
+        self.commit(WYCHE, '"comment": "\\u0041",\n' + VEC_TOKEN_LINE)
+        r = self.range_run()
+        self.assertEqual(r.returncode, 1)
+        out = r.stdout.decode()
+        self.assertIn(WYCHE + ":", out)
+        self.assertIn("after normalisation", out)
+        self.assert_masked(r, VEC_TOKEN)
+
+    def test_staged_vector_hex_keys(self):
+        self.write(WYCHE, VEC_JSON_LINE)
+        self.git("add", "-A")
+        self.assertEqual(self.run_hook().returncode, 0)
+        self.write("docs/a.json", VEC_JSON_LINE)
+        self.git("add", "-A")
+        self.assertEqual(self.run_hook().returncode, 1)
+
+    def test_pre_push_vector_hex_keys(self):
+        self.commit(WYCHE, VEC_JSON_LINE)
+        head = self.rev("HEAD")
+        stdin = ("refs/heads/x %s refs/heads/x %s\n" % (head, "0" * 64)).encode()
+        r = self.run_hook("origin", "url", argv0=self.install("pre-push"), stdin=stdin)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.commit("docs/a.json", VEC_JSON_LINE)
+        stdin = ("refs/heads/x %s refs/heads/x %s\n" % (self.rev("HEAD"), "0" * 64)).encode()
+        r = self.run_hook("origin", "url", argv0=self.install("pre-push"), stdin=stdin)
+        self.assertEqual(r.returncode, 1)
 
     def test_range_local_path_and_email_in_file(self):
         for text in ("built in " + LOCAL + "\n", "contact " + PERSONAL + "\n"):
