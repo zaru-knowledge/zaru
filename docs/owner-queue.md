@@ -152,6 +152,7 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - KMS-wrapped keys: the KMS encrypts the SLH-DSA key and signing runs in an isolated workload. Pro: managed key storage. Con: the private key leaves the KMS in use, which weakens "keys never leave KMS" (E5.5).
   - Wait for providers to add support. Pro: matches D-020 as written. Con: unknown timeline; blocks E4.1 in production.
 - **Recommendation:** none yet. This is a security trade-off. Ask the PQ/protocol consultant (H4) for input, then decide; E15.2 records the result as an ADR. Details in `docs/owner/H2-cloud-accounts.md`.
+- **Status, 2026-12-10:** no consultant is retained (HAG-82, D-048), so the input comes from a research note under the D-048 review instead; the decision stays with the owner.
 
 ### H4-1 · May one firm both consult (H4) and audit (H5)?
 - **Date:** 2026-12-09

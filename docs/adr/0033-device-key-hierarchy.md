@@ -1,6 +1,6 @@
 # ADR-0033: Keys on the device
 
-- **Status:** Proposed. Records `architecture.md` as edited on 2026-12-09 to match the owner's answers (docs sync 1 and docs sync 2). It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile. The derivation of the device secret is still open (OP-1).
+- **Status:** Proposed. Records `architecture.md` as edited on 2026-12-09 to match the owner's answers (docs sync 1 and docs sync 2). It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0054](0054-status-of-restating-adrs.md)). *Note, 2026-12-10: consultant review is replaced by the D-048 review (HAG-82); read "the consultants" here as that review.* `architecture.md` binds meanwhile. The derivation of the device secret is still open (OP-1).
 - **Date:** 2026-12-08; re-synced 2026-12-09 (docs sync 2)
 - **Source:** [docs/architecture.md](../architecture.md), Keys on the device. Seeded by task E0.6.
 
