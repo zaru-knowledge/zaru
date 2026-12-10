@@ -1,0 +1,351 @@
+# Zaru crypto attack checklist
+
+Each item is a question to answer *applies / does not apply / cannot tell*.
+"Source" names the primary source to open; full entries are in `sources.md`
+under the tag in brackets. Zaru rows (D-xxx, ADR-xxxx, OP-x) say why the item
+matters here. Read every number from the source, never from this file.
+
+## 1. Primitive set and the floor
+
+1.1 **Banned math.** Does anything load-bearing use RSA, finite-field or
+elliptic-curve DH or DSA, pairings, Groth16, KZG, BBS+ or a trusted setup,
+including as a second layer, inside a library default, or in a test path that
+can reach production? Zaru: D-004, ADR-0046, ADR-0076, architecture "Banned".
+Watch HPKE (its standard KEMs are DH-based, [RFC9180] §7.1) and TLS (hygiene
+only, D-010).
+
+1.2 **Off-list primitive.** Is every primitive on the approved list? HQC,
+FrodoKEM, BIKE, ML-DSA (registered id only, not built: D-008), SHA-2, HKDF,
+HMAC-SHA-256, ChaCha20-Poly1305 and X25519 are all off the list. Source:
+D-005 to D-009; architecture "Cryptographic baseline".
+
+1.3 **Parameter set and the floor.** Is the exact parameter set pinned and
+named: ML-KEM-1024 [FIPS203] §8 Table 2; mceliece6960119 or mceliece6688128
+[MCE-SPEC]; SLH-DSA-SHAKE-256s [FIPS205] §11 Table 2; AES with 256-bit keys
+[RFC8452]? Is every stated level counted against a quantum attacker (D-036)?
+The floor's number is set by E0.9 (D-036, D-045); until then report any
+parameter below the NIST category of the approved sets ([NIST-CFP] §4.A.5
+defines the categories) as a finding for E0.9, and never offer a weaker
+option to developers (D-045).
+
+1.4 **Hand-rolled code.** Is any primitive implemented in-repo instead of
+wrapped from the crates pinned in ADR-0079? Is the pinned version the one in
+`Cargo.lock`? CLAUDE.md non-negotiables.
+
+## 2. ML-KEM-1024
+
+2.1 **Input checks.** Are the encapsulation-key check (modulus check) and
+the decapsulation-key check (hash check) done where [FIPS203] §7.2 and §7.3
+require them, and do failures abort without leaking which check failed?
+
+2.2 **Implicit rejection.** Does decapsulation return the implicit-rejection
+key on a bad ciphertext, in constant time, with no separate error path, log
+line or timing difference? [FIPS203] §6.3 (ML-KEM.Decaps_internal).
+
+2.3 **Binding.** ML-KEM's shared key is not bound to the encapsulation key
+against a malicious key generator [SCHMIEG24], [CDM24]. Does every use that
+needs that binding hash the public key and the ciphertext into the session
+key or transcript? Zaru: the combiner (section 4).
+
+2.4 **Seeds and randomness.** Are `d`, `z` and the encapsulation randomness
+drawn from an approved RBG, never reused, never derived from public data?
+[FIPS203] §3.3. Is the stored decapsulation key the seed form or the expanded
+form, and is the choice consistent across platforms?
+
+2.5 **Known timing bugs.** Is the pinned implementation free of the division
+timing leak [KYBERSLASH] and of compiler-introduced branches [CLANGOVER] on
+every shipped target (ADR-0079 covers aarch64 and x86_64 only)?
+
+## 3. Classic McEliece
+
+3.1 **Variant pinned.** Which of the specification's variants (plain or `f`)
+and which parameter set? Do client and server agree, and does the algorithm
+id say it? [MCE-SPEC]; D-007; ADR-0079 (KEM pins wait on H4-2).
+
+3.2 **Constant-time decoding.** Are syndrome computation, Berlekamp-Massey
+and root finding constant time? Decoding is the classical leak in code-based
+KEMs [MCBITS]. Is key generation's retry loop free of secret-dependent
+timing that a co-located attacker can see?
+
+3.3 **Implicit rejection and re-encryption.** Does decapsulation of an
+invalid ciphertext return the specified pseudorandom key without an error
+path? [MCE-SPEC] (decapsulation).
+
+3.4 **Public-key size handling.** The ~1 MB key travels by OHTTP and the
+rendezvous mailbox (architecture "Pairing"). Is it authenticated end to end
+(QR commitment, D-040 chain, or log) before use, and is truncation or a
+substituted key detected before any secret is encapsulated to it?
+
+## 4. KEM combiner and transcript binding
+
+4.1 **Combiner inputs.** Does the SHAKE256 combiner take both shared secrets
+*and* both ciphertexts (D-007), and also both public keys or a hash of them
+where binding is needed [CDM24], [SCHMIEG24]? Generic results: [GHP18]
+(combiners), [BBFGS19] (hybrid KEM and AKE); NIST guidance: [SP800-227]. Omitting a ciphertext is safe
+only under the conditions of [XWING]; Zaru keeps both (D-007).
+
+4.2 **Unambiguous encoding.** Is every input length-prefixed or fixed-length,
+so two different input tuples cannot hash to the same string? Concatenation
+with `‖` of variable-length fields is ambiguous. [SP800-185] §2.3 (encodings:
+`encode_string`, `left_encode`) and its TupleHash show the method; whether
+Zaru adopts cSHAKE or TupleHash is a design choice for E0.9 (D-028).
+
+4.3 **Transcript coverage.** Does the final key or the proof bind the whole
+transcript: algorithm ids, both public keys, both ciphertexts, the backend
+key chain (D-040), the challenge, `app_id`, and the channel the proof is tied
+to (ADR-0048)? An element left out is a candidate for substitution or
+downgrade [BBFGKZ16].
+
+4.4 **Both families every time.** Does every renewal use both families (D-041,
+HAG-65 Q2 "Always both")? Is there any path that falls back to one?
+
+## 5. Domain separation and hashing
+
+5.1 **Distinct labels.** Does every SHAKE256 use carry a unique, fixed label
+("sub", "nf", "leaf", "addr", "rev" in architecture), with no label a prefix
+of another after encoding? Are labels registered in one place?
+
+5.2 **Output length.** 512-bit outputs for long-lived commitments and Merkle
+trees (D-005; open conflict with architecture, ADR-0072, owner-queue
+E0.6-26 (b)). Is each output length justified against quantum collision and
+preimage search (D-036)? [FIPS202] §A.1 gives SHAKE256's security strengths.
+
+5.3 **Merkle trees.** Are leaves and inner nodes domain-separated, so a node
+cannot pass as a leaf (second-preimage on the tree)? [RFC9162] §2.1.1 uses
+distinct prefixes for leaves and nodes.
+
+5.4 **Key separation.** Is one key ever used for two jobs (encryption and
+derivation, two record classes, two apps)? Each derived key needs its own
+label and context.
+
+## 6. AEAD: AES-256-GCM-SIV
+
+6.1 **Nonce.** 96-bit nonce [RFC8452] §6 (N_MIN = N_MAX). Random or counter? Nonce reuse with
+GCM-SIV leaks only equality of identical (nonce, AAD, plaintext) triples
+[RFC8452] §9, but that equality is itself a linkability leak for vault records
+(G3, G4). Is it acceptable for this use, and is it stated?
+
+6.2 **Usage limits.** Is the number of messages and bytes per key below the
+limits of [RFC8452] §6 (P_MAX, A_MAX) and §9, and the multi-user bounds of
+[BHT18] and [IS17]? Who counts, and what happens at the limit (D-042 renewals)?
+
+6.3 **AAD coverage.** Does the AAD bind the suite id, the record address,
+epoch, collection and version, so a ciphertext cannot be moved to another
+address, epoch or app and still decrypt?
+
+6.4 **Key commitment.** GCM-SIV is not key-committing. Where a ciphertext can
+be tried under more than one key (shared collections, kit passphrase, record
+re-locking, multi-recipient), can an attacker build one ciphertext that
+decrypts under two keys [LGR21], [DGRW18]? If yes, a committing construction
+is a design question for E0.9.
+
+6.5 **Error behaviour.** Is decryption failure a single, constant-time error,
+with no plaintext released before the tag check?
+
+## 7. Signatures: SLH-DSA-SHAKE-256s
+
+7.1 **One variant.** Pure SLH-DSA or HashSLH-DSA (pre-hash), and is the choice
+the same for every job? [FIPS205] §10. Is the context string used and
+distinct per job (log heads, policy list, releases, witnesses)? [FIPS205]
+§10.2.
+
+7.2 **Randomness.** Hedged (fresh `opt_rand`) or deterministic signing?
+[FIPS205] §9.2. Deterministic signing on a faultable device widens fault
+attacks [CMP18], [GKPM18].
+
+7.3 **Signature budget.** Is the number of signatures per key bounded below
+the design limit of the parameter set? Read the limit from [FIPS205] §11.
+
+7.4 **Verification.** Is the full signature length checked, and is
+verification done before any field of the signed object is used? Is the
+public key pinned (D-010) or logged (D-019), never taken from the message?
+
+7.5 **No per-handshake signature.** The backend proves itself by
+decapsulating, not by signing each handshake (D-008, gate from plan review 1;
+`research/backend-key-vouching.md` §4). A design that adds one changes D-008.
+
+## 8. Randomness
+
+8.1 **Source.** OS CSPRNG only (`getrandom` in Rust, `SecRandomCopyBytes`,
+Android `SecureRandom`, `crypto.getRandomValues` on web), never Dart
+`Random()`, time, or a user-space PRNG seeded from them. [SP800-90A],
+[SP800-90B], [SP800-90C] for what an approved RBG is.
+
+8.2 **Reuse after fork, snapshot or restore.** Can a VM snapshot, an app
+backup restore or a process fork replay RBG state, so two devices or two
+sessions draw the same nonce or key? Recovery (architecture "Recovery") and
+pairing are the places to check.
+
+8.3 **Failure.** Does an RBG failure abort, never fall back?
+
+## 9. Side channels and constant time
+
+9.1 **Secret-dependent branches, indexes and divisions** in Rust code and in
+generated assembly on each shipped target. Tools: dudect-style statistical
+testing [DUDECT] (plan E13.2), valgrind-based secret tracking, binary
+analysis (ADR-0079 "Terms"). Check the compiler output, not only the source
+[CLANGOVER].
+
+9.2 **Comparison of secrets** (tags, MACs, nullifiers, hashes of secrets):
+constant-time equality only.
+
+9.3 **Frequency and power.** Constant-time code can still leak through
+frequency scaling [HERTZBLEED]. Note it as residual where the threat model has
+a co-located or local attacker (threat-model §5.5, §5.6).
+
+9.4 **Errors and logs.** Do error messages, log lines or metrics reveal which
+check failed, a secret length, an identifier, a nullifier, a pseudonym, an IP
+or per-user timing? Logging any of these is a non-negotiable violation
+(CLAUDE.md).
+
+## 10. Zeroization and secret lifetime
+
+10.1 **Intermediate values destroyed.** [FIPS203] §3.3 requires destruction
+of intermediate values; check [FIPS205]'s implementation requirements for
+the same. Are secret buffers wiped on drop
+(Rust `zeroize`), and is the wipe kept by the compiler (a plain memset can be
+removed as a dead store)?
+
+10.2 **Copies.** Do secrets get copied by `Clone`, `Vec` growth, `String`
+formatting, FFI marshalling into Dart, logging, panics or crash dumps? Dart's
+heap cannot be wiped reliably: does any secret cross into Dart, and does the
+design accept that (D-046 security-chip mode says `k_id` is unsealed in the
+app's process while in use)?
+
+10.3 **At rest.** Every key at rest is sealed under a hardware-bound symmetric
+key (D-011); none sits in plain preferences, files or backups.
+
+## 11. Downgrade and algorithm agility (D-044)
+
+11.1 **Suite id everywhere.** Does every ciphertext, proof and key carry its
+suite id (architecture "Crypto agility"), and is the id inside the
+authenticated data or transcript, not beside it?
+
+11.2 **Policy list.** Does the client reject any suite missing from the
+SLH-DSA-signed policy list in the log? Can an old, still-valid list be
+replayed to re-enable a removed suite (rollback of the policy itself)?
+[RFC7696] §2 and §3.
+
+11.3 **Negotiation.** Can a network or server attacker force a weaker or
+different suite, or one family only? [BBFGKZ16] gives the definitions;
+[LOGJAM] and [SMACK] (FREAK) are the classic examples.
+
+11.4 **Registered but unbuilt ids** (ML-DSA-87): is there any code path that
+accepts them?
+
+## 12. Zero-knowledge proofs
+
+12.1 **Proven soundness ≥128 bits** (D-006): computed with a proven bound for
+the low-degree test, not a conjectured one, from the pinned prover's actual
+parameters (field, blowup, queries, grinding). Sources: [BCIKS20] (proximity
+gaps), [ETHSTARK] (proven versus conjectured regimes), [HABOCK22] (FRI
+summary). Grinding bits count only as the analysis allows.
+
+12.2 **Quantum soundness.** The non-interactive argument must stay sound
+against a quantum prover (D-036): [CMS19] gives the BCS transform's security
+in the quantum random oracle model. Check that the Fiat-Shamir hash is
+modelled as that analysis needs.
+
+12.3 **Fiat-Shamir transcript.** Every public input, the statement, the
+parameters and every commitment are absorbed before each challenge is drawn.
+Missing items enable weak Fiat-Shamir forgeries [DMWG23].
+
+12.4 **Under-constrained circuits.** Does every witness value the statement
+needs have a constraint? Check range checks, bit decompositions, hash gadget
+completeness, Merkle path direction bits and selector logic [CHALIASOS24].
+Witness mutation and differential testing per plan E13.3.
+
+12.5 **Hiding.** Is the proof system configured to be zero-knowledge, not
+only succinct? Several STARK stacks ship without hiding by default; check the
+pinned library's documentation and code. Without hiding, G1 fails.
+
+12.6 **Statement completeness.** Does the statement tie `k_id` to the leaf
+(ADR-0040)? Does it include revocation non-membership (OP-1, E2.3)? Is `R`
+checked against a log-consistent root (D-019)?
+
+## 13. Linkability: nullifiers, pseudonyms, attributes
+
+13.1 **Nullifier design.** `N = SHAKE256("nf" ‖ s_d ‖ challenge)` as written
+lets a verifier who repeats a challenge link sessions, and two backends that
+share one link a user across apps (ADR-0045). Does the change follow the
+owner's direction in ADR-0045 (the verifier cannot force two nullifiers to
+match, across apps too)?
+
+13.2 **Pseudonym oracle.** `P = SHAKE256("sub" ‖ k_id ‖ app_id)`. Can a
+hostile app or backend get the device to prove under another app's `app_id`
+and so learn the user's pseudonym there (ADR-0061)? The device must bind
+`app_id` to the backend key it verified (D-040) and to the calling app.
+
+13.3 **Attribute proofs** (D-043, ADR-0077): can the issuing backend link a
+proof to a user through per-user attribute values, issuance timing, tree
+position or a group smaller than the minimum size?
+
+13.4 **Metadata.** Are proof sizes, request sizes and timings uniform through
+OHTTP (E14.3)? Does any field vary per user (padding bucket, epoch, version)?
+Statistical indistinguishability of transcripts is the test (E13.4).
+
+13.5 **Unlinkability claims need an equivalence proof**, not a reachability
+lemma (`formal-models.md` §4).
+
+## 14. Replay, rollback and split view
+
+14.1 **Replay.** Is each challenge single-use and stored (F-09; E12.3), each
+nullifier stored by the backend (architecture "Sign-in" step 4), each key
+renewal and pairing message bound to fresh values? Is there a window between
+check and store?
+
+14.2 **Rollback.** Can a server serve an older log head, an older policy list,
+an older backend key or older records (D-037 freshness window W: default 15
+minutes, ceiling 24 hours)? Does the device keep high-water marks and refuse
+to move back?
+
+14.3 **Split view.** Does the client keep the last verified head, require
+consistency proofs [RFC9162] §2.1.4, and refuse roots it cannot link (D-019,
+E4.2)? Before M4, does the two-endpoint cross-check hold? After M4, are
+witness cosignatures SLH-DSA only (D-008) and checked against a pinned
+witness set? Related designs: [CONIKS], [SYTA16], [C2SP-TLOG].
+
+14.4 **Log time as a clock.** Can a compromised log make valid backend keys
+look expired (architecture residual risks)? That is denial of service, not
+impersonation; check that it stays so.
+
+## 15. Key custody and device keys
+
+15.1 **Cryptographic biometric gating.** Unlock must release a key from
+hardware (iOS Keychain `biometryCurrentSet`, Android Keystore with user
+authentication through `CryptoObject`), never a `local_auth` yes or no
+(D-011, E8.8). [APPLE-ACL], [ANDROID-KS]. A runtime hook that flips a boolean
+must not unlock anything [MASTG].
+
+15.2 **Custody mode stated.** Which D-046 mode applies, and does the code
+match what that mode promises (security chip: sealing and wrapping keys stay
+in hardware; `k_id` unsealed in process while in use)?
+
+15.3 **Key hierarchy.** Do `k_data` epochs come from fresh randomness after
+removal, compromise and recovery (D-042)? Do keys handed to another device
+also depend on a secret that never crosses the network (D-009, ADR-0057)?
+
+15.4 **Backend key chain** (D-040): three offline master keys, any two sign
+each medium-term key and every master-key change; short-lived keys signed by
+the medium-term key. Can one stolen master key do anything? Is there any
+"trust on first use" path (banned, D-040, D-045)?
+
+15.5 **Pairing.** Is the QR commitment checked against the key received
+through the mailbox, the short authentication string compared by the user,
+and the QR secret mixed into the key that wraps `k_id` and `k_data`
+(architecture "Pairing", ADR-0057, ADR-0064)? [VAUDENAY05] for SAS bounds.
+
+15.6 **Recovery kit.** Argon2id parameters and salt per [RFC9106] §4; does an
+old kit open only data from before the renewal (D-015)? Can a kit holder
+lock out the owner (ADR-0060)?
+
+## 16. Traffic and server learning
+
+16.1 **OHTTP.** Is every client request encapsulated ([RFC9458]) with HPKE
+over the hybrid KEM, gateway keys pinned and checked against the log (E14.1)?
+Is the HPKE sequence number bounded ([RFC9180] §5.2)? HPKE's Auth modes need
+a DH-style KEM; none is available here.
+
+16.2 **What the server learns.** Compare the change against architecture
+"What each component learns". Any new field the server sees is a finding
+unless the docs list it.
