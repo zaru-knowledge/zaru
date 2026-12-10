@@ -317,7 +317,10 @@ different suite, or one family only? [BBFGKZ16] gives the definitions;
 11.4 **Registered but unbuilt or non-final ids** (ML-DSA-87, Classic
 McEliece, any pre-final HQC id, any single-KEM id such as ML-KEM alone): is
 there any code path that accepts them, in negotiation, the policy list or a
-test configuration that can reach a release?
+test configuration that can reach a release? A single-KEM id is a finding
+whenever a production release can accept it. Until FIPS 207 is final, a
+development or beta build that uses ML-KEM-1024 alone, clearly marked, is
+allowed and is not a finding by itself; production must refuse it (D-007).
 
 ## 12. Zero-knowledge proofs
 

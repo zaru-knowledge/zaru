@@ -28,3 +28,12 @@ Sizes and standard status come from `docs/research/mceliece-h4-2.md`. Claim to v
 | `formal-models.md:29` | KEM is ML-KEM-1024, HQC-5 (`1890495`) |
 | `sources.md:36-38` | [FIPS207], [HQC-SPEC], [HQC-TIMING] added (`1890495`); this fix records HQC spec v5.1 and its SHA-256 as read by the red team |
 | (combiner, RT-4) | `checklist.md` 4.1 now asks for both public keys, fixed order and encoding, own label and the hybrid id, and says why the HQC ciphertext input is load-bearing, matching D-007 as fixed on PR #16 |
+
+## Follow-up: checklist 11.4 matches the D-007 test-build rule (PR from main `d4aa87f`)
+
+| Change | Where |
+|---|---|
+| 11.4: a single-KEM id is a finding whenever a production release can accept it; until FIPS 207 is final, a clearly marked development or beta build using ML-KEM-1024 alone is allowed and not a finding by itself; production must refuse it. Cites D-007 only (owner answer on HAG-18, "Yes, test builds only"), not the plan's agent-reading mechanics. | `.claude/skills/crypto-redteam/references/checklist.md:317` |
+| Plan E1.2: the "ML-KEM half and the combiner proceed now" marker now reads "agent reading of the HAG-18 answer, pending review" | `docs/implementation-plan.md:97` |
+
+Skill change: review and crypto red team before merge (HAG-82).
