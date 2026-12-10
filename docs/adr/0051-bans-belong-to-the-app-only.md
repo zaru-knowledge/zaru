@@ -30,5 +30,5 @@ It matches option A of the entry.
 
 - Zaru never bans. A ban per pseudonym (D-003(3)) is applied by the app, which knows the pseudonym.
 - Vault abuse is bounded by quota alone. Nothing new is built, and Zaru stays blind, as the option says.
-- Entry E0.6-26 (c) (whether `architecture.md` gains the ban that D-003(3) names) stays open; this answer says who applies a ban, not which doc's wording is corrected.
+- Entry E0.6-26 (c) (whether `architecture.md` gains the ban that D-003(3) names) stays open; this answer says who applies a ban, not which doc's wording is corrected. *Note: (c) settled 2026-12-10 when D-003 was approved on HAG-79.*
 - The quota bounds one account; how many accounts exist is [ADR-0050](0050-one-account-per-device-goal-for-e0-9.md).
