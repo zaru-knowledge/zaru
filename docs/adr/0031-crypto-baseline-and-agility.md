@@ -18,7 +18,7 @@ D-005 to D-009 choose the hash, proof system, key exchange, signatures and symme
 |---|---|---|---|
 | Hash, commitments, Merkle trees, KDF | SHAKE256, 512-bit outputs for long-lived values (conflict with D-005 open: ADR-0072, owner-queue E0.6-26 (b)) | FIPS 202 | Yes |
 | Zero-knowledge proofs | STARK with Keccak commitments; ≥128-bit proven soundness | Transparent, no trusted setup | Yes (hashes + Reed–Solomon proximity) |
-| Key exchange | ML-KEM-1024 + Classic McEliece, SHAKE256 combiner | FIPS 203; ISO/IEC 18033-2 (2026) | Yes |
+| Key exchange | ML-KEM-1024 + HQC-5, SHAKE256 combiner, one hybrid id (D-007 as changed on HAG-18; wording pending owner approval); Classic McEliece registered, not built | FIPS 203; FIPS 207 (not final; the HQC half waits for it) | Yes |
 | Signatures (every one Zaru makes, and log witnesses) | SLH-DSA-SHAKE-256s only (D-008). ML-DSA-87 keeps a registered algorithm id and is not built | FIPS 205 | Yes (hash only) |
 | Symmetric encryption | AES-256-GCM-SIV | RFC 8452 | Yes |
 | Passphrase hardening (kit only) | Argon2id | RFC 9106 | Yes |
@@ -32,7 +32,7 @@ D-005 to D-009 choose the hash, proof system, key exchange, signatures and symme
 **Security floor:** every stated level counts against the D-004 attacker (D-036). Developers choose among options per use case, but every option the SDK offers meets the floor; weaker ones are never offered (D-045).
 
 **Sizes, accepted per D-026:**
-- McEliece public keys are ~1 MB; ciphertexts are ~200 bytes.
+- HQC-5 public keys are 7,237 bytes; ciphertexts are 14,421 bytes (D-007 as changed on HAG-18; wording pending owner approval).
 - SLH-DSA-256s signatures are ~30 KB.
 - STARK proofs are expected at 0.2–1 MB.
 
