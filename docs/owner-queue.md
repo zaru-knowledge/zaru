@@ -14,9 +14,9 @@ Each entry needs:
 
 ## Open
 
-Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38 and PLAN-3 to PLAN-8 are open. E0.6-39 was answered "No" on 2026-12-09 (card HAG-70) and is under "Answered". E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". E1.1-1 to E1.1-10 come from task E1.1 ([ADR-0079](adr/0079-crypto-library-selection.md)); the owner answered all ten on 2026-12-09 (card HAG-74, "Approve all 10"), and they are under "Answered". E1.1-11 records the owner's confirmation, on the same card, of how that answer's note is enforced; it is under "Answered" too. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`. E0.2-1 and E0.2-2 come from task E0.2 (CI, branch `e0.2-ci`); both were answered on 2026-12-09 (card HAG-73) and are under "Answered". E0.2-3 comes from the second review of E0.2 (B3); it was answered on 2026-12-09 (card HAG-73, third question) and is under "Answered".
+Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b) and stays open for (c) and (d). E0.6-37, E0.6-38 and PLAN-3 to PLAN-8 were answered on 2026-12-09 (cards HAG-67 and HAG-70) and are under "Answered"; so is H1-2 (card HAG-17, "Free for now"). E0.6-34 to E0.6-36, E0.6-16 and PLAN-2 carry the owner's follow-up answers (cards HAG-58, HAG-63, HAG-64, HAG-65, HAG-70). OTK-1 records card HAG-75 (one-time keys), which had no entry. All of these were recorded by docs sync 1 ([reviews/docs-sync-1/0-change.md](reviews/docs-sync-1/0-change.md)). E0.6-39 was answered "No" on 2026-12-09 (card HAG-70) and is under "Answered". E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". E1.1-1 to E1.1-10 come from task E1.1 ([ADR-0079](adr/0079-crypto-library-selection.md)); the owner answered all ten on 2026-12-09 (card HAG-74, "Approve all 10"), and they are under "Answered". E1.1-11 records the owner's confirmation, on the same card, of how that answer's note is enforced; it is under "Answered" too. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `edb7400`. E0.2-1 and E0.2-2 come from task E0.2 (CI, branch `e0.2-ci`); both were answered on 2026-12-09 (card HAG-73) and are under "Answered". E0.2-3 comes from the second review of E0.2 (B3); it was answered on 2026-12-09 (card HAG-73, third question) and is under "Answered".
 
-**Most urgent:** E0.6-26 blocks E0.1 and E0.2 (the protected-path list and the required checks) as well as E0.9.
+**Most urgent:** E0.6-26 parts (c) and (d) bear on E0.9. E0.1 and E0.2 (the protected-path list and the required checks) merged on 2026-12-09 without them; whether (d) is now moot under "protected by default" is for the owner.
 
 ### E0.6-26 — Four places where the docs disagree: which wording is right?
 
@@ -127,197 +127,8 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 
   The answer is free text and names no option. Agent reading (in ADR-0072): it sets two tests, the strongest security and room for the developer to decide; E0.9 and the consultants propose a table of lengths with a floor, and the D-005 wording comes to the owner with it. Part (b) is settled as a direction.
 
+- **Docs sync 1 on (c):** the proposed batch in `decisions.md` words D-003 limit (3) as "banned per pseudonym by the app", following HAG-29 ("Bans belong to the app only", ADR-0051), and `architecture.md` now names the app ban. Approving that row would settle (c); until then it stays open.
 - **Still open:** parts (c) and (d). Bearing on (d), since `main` was merged in: `CLAUDE.md`'s Merge policy now names `CLAUDE.md` and `docs/decisions.md` and points to `.github/protected-paths` as the full list, and the owner chose "Flip: protected by default" on E0.1-12 (under "Answered" below). Whether that settles (d), with the plan's list corrected to match, is for the owner to confirm; no answer to (d) is assumed here.
-
-### E0.6-37 — Does the MVP non-goal on withheld records also cover their secrecy effects?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification (a security trade-off). From the E0.6 red team at `1c166fb`, finding S8. Follows [ADR-0056](adr/0056-integrity-rollback-availability-non-goal-for-mvp.md).
-- **Question:** The owner made it a non-goal for the MVP that records may be "withheld, rolled back or lost" by a malicious server or relay. Withholding can also hurt secrecy: a server that withholds the record announcing a `k_data` rotation (E3.2), or revocation state, keeps honest devices writing new data under keys a thief already holds. Does the non-goal cover those secrecy effects too?
-- **Why it is open:** The answer speaks of integrity, rollback and availability. It does not say whether withholding that lets a thief keep reading new data is waived with them. Read broadly, the non-goal could be cited to wave away a secrecy loss as "availability".
-- **Blocks:** E3.2 (rotating `k_data` after a compromise), E7.2 (revocation), E0.9 (OP-3).
-- **Options:**
-  - **A. Availability only.** The non-goal covers lost, withheld or stale records as an availability matter. Their secrecy effects are not waived: E0.9 must show, under OP-3, how a device learns of a rotation or revocation it must not miss. *Pros:* keeps G5 honest after a compromise. *Cons:* more E0.9 design work; may need a part of rollback detection in the MVP.
-  - **B. The non-goal covers them too, stated plainly.** The docs say that after a compromise, a malicious server can keep a thief reading new data until the user rotates from a device that sees the rotation. *Pros:* no new work. *Cons:* weakens what rotating `k_data` buys.
-  - **C. Ask E0.9 and the consultants first,** together with the rollback-detection question already on E0.9. *Pros:* one study. *Cons:* E3.2 waits.
-- **Recommendation:** A. The red team's fix is wording that keeps the secrecy effects out of the non-goal; nothing the owner said waives secrecy.
-- **Meanwhile:** no task cites the ADR-0056 non-goal for these secrecy effects (ADR-0056, threat model S-13).
-- **Answer:** _open_
-
-### E0.6-38 — May a restating ADR become Accepted while an owner answer has changed its section?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification (process). From the E0.6 red team at `1c166fb`, blocker B1.
-- **Question:** Under the owner's answer "Keep the split" ([ADR-0054](adr/0054-status-of-restating-adrs.md)), records 0030 to 0038 become Accepted once their pull request merges and the consultants have reviewed them. Several now carry "Changed by" lines because later owner answers changed their sections, while `architecture.md`, which they restate, is not yet edited. May such a record become Accepted before `architecture.md` is edited?
-- **Why it is open:** ADR-0054 does not cover the case. If accepted as they stand, they would be Accepted while still describing designs the owner overruled.
-- **Blocks:** the status of ADR-0030, 0031, 0032, 0033, 0034, 0035, 0036 and 0037.
-- **Options:**
-  - **A. Not until `architecture.md` is edited and the record is updated to match.** *Pros:* no Accepted record describes an overruled design. *Cons:* those records wait on the protected-path edit.
-  - **B. Accepted as the rule says, with the "Changed by" lines.** *Pros:* no new rule. *Cons:* an Accepted record and a later answer differ until the edit; stop condition 10 handles each case.
-- **Recommendation:** A.
-- **Answer:** _open_
-
-### PLAN-3 — Compatibility mode: drop for good, or leave room for a later post-quantum path?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 3, binding decisions (D-003, D-008, D-012, D-025). From plan review 1 (card HAG-67, Q1; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q1.
-- **Question, as the card asked it:**
-
-  > **Compatibility mode: drop for good, or leave room for a later quantum-safe version?** Plan review: `docs/research/plan-simplification.md` (branch `plan-review-1`). Your answer removed the elliptic-curve token. A standard-shaped token signed only with a post-quantum signature could come back later if verifier libraries support it. Decisions touched: D-003(1), D-008, D-012, D-025.
-
-- **Options, as the card showed them:**
-
-  Option 1 (the card recommended it):
-
-  > **Strict only now, room for a later post-quantum compatibility path**
-  >
-  > D-012 is reworded; nothing is built for it in the MVP (M3).
-
-  Option 2:
-
-  > **Drop compatibility mode for good**
-  >
-  > D-012 is removed.
-
-- **Rows touched (agent list):** D-003(1), D-008 ("such as tokens"), D-012, D-025; consistent with D-017 (the server SDK becomes mandatory) and D-019 (the OIDC key in the log goes; `architecture.md` names it).
-- **Blocks:** the wording of D-012, D-003 limit (1) and D-025 ("both modes"; plan task E9.1 already says strict mode is the only mode in the MVP); whether deferred rows E5.2 and E5.4 stay or go.
-- **Recommendation:** option 1. It keeps D-004 whole today and leaves room, behind the same interface, for a later path that uses only post-quantum signatures.
-- **Answer:** _open_
-
-### PLAN-4 — One signature scheme (SLH-DSA only) instead of two?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 3, binding decisions (D-008, D-020). From plan review 1 (card HAG-67, Q2; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q2.
-- **Question, as the card asked it:**
-
-  > **One signature scheme instead of two?** With the elliptic-curve token gone, nothing needs ML-DSA-87. Zaru could use SLH-DSA (hash-based, the most conservative) for every signature. ML-DSA would stay a registered option, not built. Needs the backend to prove itself with its certified key-exchange key, and a home for SLH-DSA keys (H2-1). Changes D-008, D-020.
-
-- **Options, as the card showed them:**
-
-  Option 1 (the card recommended it):
-
-  > **SLH-DSA only; ML-DSA registered, not built**
-  >
-  > Simpler, one scheme to audit; SLH-DSA signatures are larger and slower.
-
-  Option 2:
-
-  > **Keep both**
-  >
-  > No change to D-008.
-
-- **Rows touched (agent list):** D-008, D-020; tied to owner-queue entry H2-1 and to the strict-channel research ([ADR-0074](adr/0074-strict-mode-backend-key-research-first.md)).
-- **Blocks:** whether E1.3 builds ML-DSA-87; E15.2 and H2-1 (key custody).
-- **Recommendation:** option 1, applied only once its gate holds (agent text, red team of plan review 1): the strict-mode channel must authenticate the backend by decapsulating with its certified key-exchange (KEM) key, which is still a research candidate under ADR-0074. If that research settles on a per-handshake signature instead, this question comes back to you before anything changes. E10.1 must then prove implicit authentication, resistance to key-compromise impersonation and forward secrecy for that channel.
-- **Answer:** _open_
-
-### PLAN-5 — Web release timing: M4 with signed bundles, or signed bundles pulled into M3?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 3, binding decisions (D-016; D-032 as approved, changed by [ADR-0078](adr/0078-no-web-release-until-signed-bundles.md)). From plan review 1 (card HAG-67, Q3; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q3.
-- **Question, as the card asked it:**
-
-  > **Web release timing.** You chose no web release until signed bundles exist. The plan puts the web SDK release with signed bundles (E12.11) at launch (M4) and rewords D-016.
-
-- **Options, as the card showed them:**
-
-  Option 1 (the card recommended it):
-
-  > **Web at M4 with signed bundles; reword D-016**
-  >
-  > MVP (M3) ships iOS and Android.
-
-  Option 2:
-
-  > **Pull signed bundles into M3**
-  >
-  > Web in the MVP; more work before M3.
-
-- **Rows touched (agent list):** D-016, D-032 (approved on HAG-51, not yet in the file), D-010.
-- **Blocks:** the wording of D-016 and D-032; the milestone of E12.11 and of the web release (E8.10, E12.4).
-- **Recommendation:** option 1. It is what the owner's chosen option on HAG-51 described ("This moves web out of the first release").
-- **Answer:** _open_
-
-### PLAN-6 — Zero-knowledge authorization: who may issue attributes in the MVP?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification (scope and a security trade-off). From plan review 1 (card HAG-67, Q4; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q4.
-- **Question, as the card asked it:**
-
-  > **Zero-knowledge authorization: who may issue the attributes a user proves (for example "is a paying member")?** The review found it fits the MVP (M3) if kept narrow. Estimated cost: 8-12 agent-weeks for the new tasks (15-22 including design, formal model and red team) and about a quarter to a third more audit scope for the circuits.
-
-- **Options, as the card showed them:**
-
-  Option 1 (the card recommended it):
-
-  > **Only the app`s own backend, in the MVP**
-  >
-  > Narrow and fits M3; other issuers later. Cost the red team found: the backend that issues the attribute also checks the proof, so a weak design could let it link a proof to the user (few users per group, tiny attribute sets, the same session). E0.9 must design against that, with a minimum group size.
-
-  Option 2:
-
-  > **Any issuer**
-  >
-  > More flexible; larger design and audit; risks M3.
-
-- **Rows touched (agent list):** D-002, D-003(2), D-006, D-030 (approved, not yet in the file); D-019 if E0.9 puts issuer roots in the log.
-- **Blocks:** E0.9 part 4, E2.7, E5.8 and E8.12 (scope); the plan's issuer statements, which read "per the owner's answer to Q4 (open)" until answered.
-- **Recommendation:** option 1, with the cost the card states: the backend that issues the attribute also checks the proof, so E0.9 must design against linking (published, rate-limited issuer roots, a minimum group size per attribute value, challenge and nullifier rules, and a transport that does not tie the proof to the signed-in session). Whether zero-knowledge authorization is built in M3 at all is asked separately on hive card HAG-70 (last question, open).
-- **Answer:** _open_
-
-### PLAN-7 — May the PIR spike cost a whole-shard download option?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification (scope of E11.1; D-013 only if the option later becomes the default). From plan review 1 (card HAG-67, Q5; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q5.
-- **Question, as the card asked it:**
-
-  > **May we cost a simpler private-read option?** Today private reads use PIR (private information retrieval, lattice-based). Without it Zaru would learn which records each user reads. A whole-shard download hides that with no lattice assumption, at a bandwidth cost. Costing only; you decide after.
-
-- **Options, as the card showed them:**
-
-  Option 1 (the card recommended it):
-
-  > **Yes, cost it in E11.1, decide after**
-  >
-  > PIR stays the plan meanwhile.
-
-  Option 2:
-
-  > **No**
-  >
-  > Keep PIR only.
-
-- **Rows touched (agent list):** D-013 ("lattice-based") only if the option later becomes the default; none now. Relates to [ADR-0063](adr/0063-pir-second-assumption-question.md).
-- **Blocks:** the scope of E11.1.
-- **Recommendation:** option 1. Costing changes nothing; PIR stays the plan.
-- **Answer:** _open_
-
-### PLAN-8 — Developer choices: only options at or above the security floor?
-
-- **Date:** 2026-12-09
-- **Stop condition:** 1, clarification (a security trade-off and developer experience). From plan review 1 (card HAG-67, Q6; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q6.
-- **Question, as the card asked it:**
-
-  > **Developer choices: only options at or above the security floor?** Developers choose per use case among options; may they pick ones below the floor E0.9 sets (for example "trust the first key you see"), clearly labelled?
-
-- **Options, as the card showed them:**
-
-  Option 1 (the card recommended it):
-
-  > **Only at or above the floor**
-  >
-  > Every option meets the minimum; weaker ones are never offered.
-
-  Option 2:
-
-  > **Allow weaker options, labelled**
-  >
-  > More flexible; SDK shows a warning.
-
-- **Rows touched (agent list):** none reworded. Bears on [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) and proposed D-036 (fix report 2).
-- **Blocks:** the floor E0.9 sets for every developer-selectable option; E1.5 (algorithm registry), E9.4 (console choices) and the research candidates `BackendTrust` and `KeyCustody`.
-- **Recommendation:** option 1. One floor everywhere; the strict-channel research recommends the same (no trust on first use).
-- **Answer:** _open_
 
 ### H1-1 · How to hold the crates.io `zaru` and pub.dev `zaru_flutter` names
 - **Date:** 2026-12-09
@@ -329,17 +140,6 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - Minimal genuine early release. Pro: holds the names sooner. Con: public before H6, and it may look like squatting.
   - Placeholders. Pro: immediate. Con: violates both policies, and it is a public stub.
 - **Recommendation:** wait. Details in `docs/owner/H1-registrations.md`.
-
-### H1-2 · Paid plans for Docker Hub and GitHub
-- **Date:** 2026-12-09
-- **Stop condition:** 6 (money).
-- **Question:** A Docker Hub organization needs at least the Team plan ($15 per user per month annual, $16 monthly; https://www.docker.com/pricing/; a minimum seat count is UNVERIFIED). GitHub rulesets and protected branches on private repos need GitHub Team ($4 per user per month; https://github.com/pricing). Approve both now, GitHub only now, or neither?
-- **Blocks:** the Docker Hub namespace `zaruknowledge` (H1); merge-policy enforcement on the private repo (E0.2).
-- **Options:**
-  - Both now. Pro: all handles held in week 1. Con: Docker spend before any image exists.
-  - GitHub now, Docker later. Pro: no early Docker spend. Con: the namespace is not held.
-  - Neither. Pro: no spend. Con: E0.2 enforcement impossible while private; no Docker namespace.
-- **Recommendation:** both now. Details in `docs/owner/H1-registrations.md`.
 
 ### H2-1 · No managed KMS supports SLH-DSA-SHAKE-256s
 - **Date:** 2026-12-09
@@ -407,6 +207,521 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 ## Answered
 
 The owner gave these answers on the hive ASK board on 2026-12-09. Each is recorded word for word from the card, with the question as the card asked it where a card asked more than once, and with the ADR that records it. Where an answer chose an option, that option is quoted as the card showed it; text that comes from the entry and not from the card is labelled as entry text. Where an answer is free text, any reading of it is in the ADR under "How it is applied (agent reading, not owner words)".
+
+### E0.6-37 — Does the MVP non-goal on withheld records also cover their secrecy effects?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off). From the E0.6 red team at `1c166fb`, finding S8. Follows [ADR-0056](adr/0056-integrity-rollback-availability-non-goal-for-mvp.md).
+- **Question:** The owner made it a non-goal for the MVP that records may be "withheld, rolled back or lost" by a malicious server or relay. Withholding can also hurt secrecy: a server that withholds the record announcing a `k_data` rotation (E3.2), or revocation state, keeps honest devices writing new data under keys a thief already holds. Does the non-goal cover those secrecy effects too?
+- **Why it is open:** The answer speaks of integrity, rollback and availability. It does not say whether withholding that lets a thief keep reading new data is waived with them. Read broadly, the non-goal could be cited to wave away a secrecy loss as "availability".
+- **Blocks:** E3.2 (rotating `k_data` after a compromise), E7.2 (revocation), E0.9 (OP-3).
+- **Options:**
+  - **A. Availability only.** The non-goal covers lost, withheld or stale records as an availability matter. Their secrecy effects are not waived: E0.9 must show, under OP-3, how a device learns of a rotation or revocation it must not miss. *Pros:* keeps G5 honest after a compromise. *Cons:* more E0.9 design work; may need a part of rollback detection in the MVP.
+  - **B. The non-goal covers them too, stated plainly.** The docs say that after a compromise, a malicious server can keep a thief reading new data until the user rotates from a device that sees the rotation. *Pros:* no new work. *Cons:* weakens what rotating `k_data` buys.
+  - **C. Ask E0.9 and the consultants first,** together with the rollback-detection question already on E0.9. *Pros:* one study. *Cons:* E3.2 waits.
+- **Recommendation:** A. The red team's fix is wording that keeps the secrecy effects out of the non-goal; nothing the owner said waives secrecy.
+- **Meanwhile:** no task cites the ADR-0056 non-goal for these secrecy effects (ADR-0056, threat model S-13).
+- **Answer (2026-12-09, recorded by docs sync 1):**
+
+- **First answer** (card HAG-70, asked 2026-12-09T18:58:07.918Z, answered 2026-12-09T21:16:19.273Z). The question as the card asked it:
+
+  > **Rogue or rolled-back records: is only availability excused?** The MVP (M3) does not promise to stop a server from withholding or rolling back records. Does that also excuse a *secrecy* loss, for example a hidden key rotation that lets a thief keep reading new data?
+
+  The owner's answer, word for word:
+
+  > Do some additional research to determine how to have higher availability with data while maintaining superior privacy and authentication.
+
+  Free text; names no option.
+
+- **Q1** (card HAG-70, asked 2026-12-09T21:32:25.484Z, answered 2026-12-09T21:36:33.487Z). The question as the card asked it:
+
+  > **Q1. Rolled-back records: is only availability excused?** Research (`docs/research/availability-rollback.md`): each key change leaves an anonymous mark in Zaru`s public log, and a device uploads only after checking the log is recent.
+  >
+  > Caveats of option 1: after a key change, other devices hold new writes locally until re-paired (MVP); before outside checkers (M4) a server singling out one device could hide a key change from it for a while.
+
+  Chosen option(s): "Availability only".
+
+  The owner's answer, word for word:
+
+  > Availability only
+
+- **Q2** (card HAG-70, asked 2026-12-09T21:32:25.484Z, answered 2026-12-09T21:34:41.421Z). The question as the card asked it:
+
+  > **Q2. May Zaru`s public log carry anonymous key-change marks, and later one fingerprint of the whole vault?** Each mark shows only that *some* account changed keys. Needs a change to D-019`s list.
+
+  The owner's answer, word for word:
+
+  > This seems complicated, break this down further
+
+  Free text; names no option.
+
+- **Q2a** (card HAG-70, asked 2026-12-09T21:34:58.043Z, answered 2026-12-09T21:36:16.669Z). The question as the card asked it:
+
+  > **Q2a. Key-change marks (first release).** Example: a user removes a stolen phone; the app makes new keys and posts a random-looking number to Zaru`s public log. The user`s other devices look for it. If the server hides the key change so the thief`s phone keeps reading, the devices notice, because nobody can edit the public log.
+  >
+  > Outsiders see only "some account changed keys at 14:02". This is one of the three pieces behind "availability only" (Q1).
+
+  Chosen option(s): "Yes, add key-change marks".
+
+  The owner's answer, word for word:
+
+  > Yes, add key-change marks
+
+- **Q2b** (card HAG-70, asked 2026-12-09T21:34:58.043Z, answered 2026-12-09T21:35:53.552Z). The question as the card asked it:
+
+  > **Q2b. Vault fingerprint (later, M4).** Each device can already spot changes to records it has seen. A fingerprint is one short number summing up all of a user`s records, posted to the log now and then. It lets a device prove the server deleted or rolled back records it never saw itself (e.g. written on another phone).
+  >
+  > Outsiders learn roughly how often some vault changes, never what is in it.
+
+  Chosen option(s): "Yes, plan it for M4".
+
+  The owner's answer, word for word:
+
+  > Yes, plan it for M4
+  >
+  > Note: This can be implemented but this is also up to external app developer's desired implementation
+
+- **Q3** (card HAG-70, asked 2026-12-09T21:32:25.484Z, answered 2026-12-09T21:33:43.526Z). The question as the card asked it:
+
+  > **Q3. How old may a log check be before a device stops uploading?** Writes wait on the device meanwhile, not lost.
+
+  Chosen option(s): "Developer chooses under a ceiling you set".
+
+  The owner's answer, word for word:
+
+  > Developer chooses under a ceiling you set
+
+- **Q3 follow-up** (card HAG-70, asked 2026-12-09T21:33:52.724Z, answered 2026-12-09T21:34:08.895Z). The question as the card asked it:
+
+  > **What ceiling should developers be held under for the log-check age, and what default if they set nothing?** The ceiling is the most a thief could read after a hidden key change. Shorter means more checks: more battery and data, and writes wait sooner while offline (they are not lost).
+
+  Chosen option(s): "Ceiling 24 hours, default 15 minutes".
+
+  The owner's answer, word for word:
+
+  > Ceiling 24 hours, default 15 minutes
+
+- **Q4** (card HAG-70, asked 2026-12-09T21:32:25.484Z, answered 2026-12-09T21:33:22.214Z). The question as the card asked it:
+
+  > **Q4. May an app offer users an encrypted copy of their data stored where they choose (e.g. their own cloud drive)?** D-015 says the printed kit is the only MVP backup.
+
+  Chosen option(s): "Not in the MVP".
+
+  The owner's answer, word for word:
+
+  > Not in the MVP
+
+- **Q5** (card HAG-70, asked 2026-12-09T21:32:25.484Z, answered 2026-12-09T21:33:02.946Z). The question as the card asked it:
+
+  > **Q5. Plan copies at independent storage operators after launch?** Protects against Zaru itself losing or hiding data; needs outside organizations and money, each approved by you separately.
+
+  Chosen option(s): "Plan it for after M4".
+
+  The owner's answer, word for word:
+
+  > Plan it for after M4
+
+- **Effect:** Reading for the docs: availability only, with the M3 set (research D1 to D5, D8(a)); W developer-set, default 15 minutes, ceiling 24 hours; key-change marks in M3 and a vault fingerprint planned for M4 as a developer option (both change D-019); no user-held export in the MVP; independent operators planned after M4. Proposed rows D-037, D-019, D-015, D-047 in `decisions.md` (docs sync 1).
+
+### E0.6-38 — May a restating ADR become Accepted while an owner answer has changed its section?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (process). From the E0.6 red team at `1c166fb`, blocker B1.
+- **Question:** Under the owner's answer "Keep the split" ([ADR-0054](adr/0054-status-of-restating-adrs.md)), records 0030 to 0038 become Accepted once their pull request merges and the consultants have reviewed them. Several now carry "Changed by" lines because later owner answers changed their sections, while `architecture.md`, which they restate, is not yet edited. May such a record become Accepted before `architecture.md` is edited?
+- **Why it is open:** ADR-0054 does not cover the case. If accepted as they stand, they would be Accepted while still describing designs the owner overruled.
+- **Blocks:** the status of ADR-0030, 0031, 0032, 0033, 0034, 0035, 0036 and 0037.
+- **Options:**
+  - **A. Not until `architecture.md` is edited and the record is updated to match.** *Pros:* no Accepted record describes an overruled design. *Cons:* those records wait on the protected-path edit.
+  - **B. Accepted as the rule says, with the "Changed by" lines.** *Pros:* no new rule. *Cons:* an Accepted record and a later answer differ until the edit; stop condition 10 handles each case.
+- **Recommendation:** A.
+- **Answer (2026-12-09, recorded by docs sync 1):**
+
+- **Question** (card HAG-70, asked 2026-12-09T18:58:07.918Z, answered 2026-12-09T21:15:31.623Z). The question as the card asked it:
+
+  > **May ADRs 0030 to 0037 be marked Accepted before `docs/architecture.md` is updated?** These ADRs restate the architecture, and your later answers changed parts of them.
+
+  Chosen option(s): "Not until architecture.md is edited".
+
+  The owner's answer, word for word:
+
+  > Not until architecture.md is edited
+
+- **Effect:** ADR-0030 to ADR-0037 stay Proposed until this `architecture.md` edit (docs sync 1) is reviewed and merged.
+
+### PLAN-3 — Compatibility mode: drop for good, or leave room for a later post-quantum path?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 3, binding decisions (D-003, D-008, D-012, D-025). From plan review 1 (card HAG-67, Q1; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q1.
+- **Question, as the card asked it:**
+
+  > **Compatibility mode: drop for good, or leave room for a later quantum-safe version?** Plan review: `docs/research/plan-simplification.md` (branch `plan-review-1`). Your answer removed the elliptic-curve token. A standard-shaped token signed only with a post-quantum signature could come back later if verifier libraries support it. Decisions touched: D-003(1), D-008, D-012, D-025.
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **Strict only now, room for a later post-quantum compatibility path**
+  >
+  > D-012 is reworded; nothing is built for it in the MVP (M3).
+
+  Option 2:
+
+  > **Drop compatibility mode for good**
+  >
+  > D-012 is removed.
+
+- **Rows touched (agent list):** D-003(1), D-008 ("such as tokens"), D-012, D-025; consistent with D-017 (the server SDK becomes mandatory) and D-019 (the OIDC key in the log goes; `architecture.md` names it).
+- **Blocks:** the wording of D-012, D-003 limit (1) and D-025 ("both modes"; plan task E9.1 already says strict mode is the only mode in the MVP); whether deferred rows E5.2 and E5.4 stay or go.
+- **Recommendation:** option 1. It keeps D-004 whole today and leaves room, behind the same interface, for a later path that uses only post-quantum signatures.
+- **Answer (2026-12-09, recorded by docs sync 1):**
+
+- **Question** (card HAG-67, asked 2026-12-09T19:06:14.704Z, answered 2026-12-09T20:19:56.709Z). The question as the card asked it:
+
+  > **Compatibility mode: drop for good, or leave room for a later quantum-safe version?** Plan review: `docs/research/plan-simplification.md` (branch `plan-review-1`). Your answer removed the elliptic-curve token. A standard-shaped token signed only with a post-quantum signature could come back later if verifier libraries support it. Decisions touched: D-003(1), D-008, D-012, D-025.
+
+  Chosen option(s): "Drop compatibility mode for good".
+
+  The owner's answer, word for word:
+
+  > Drop compatibility mode for good
+
+- **Effect:** Proposed: D-012 removed, D-003 limit (1) removed, D-025 strict only (docs sync 1).
+
+### PLAN-4 — One signature scheme (SLH-DSA only) instead of two?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 3, binding decisions (D-008, D-020). From plan review 1 (card HAG-67, Q2; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q2.
+- **Question, as the card asked it:**
+
+  > **One signature scheme instead of two?** With the elliptic-curve token gone, nothing needs ML-DSA-87. Zaru could use SLH-DSA (hash-based, the most conservative) for every signature. ML-DSA would stay a registered option, not built. Needs the backend to prove itself with its certified key-exchange key, and a home for SLH-DSA keys (H2-1). Changes D-008, D-020.
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **SLH-DSA only; ML-DSA registered, not built**
+  >
+  > Simpler, one scheme to audit; SLH-DSA signatures are larger and slower.
+
+  Option 2:
+
+  > **Keep both**
+  >
+  > No change to D-008.
+
+- **Rows touched (agent list):** D-008, D-020; tied to owner-queue entry H2-1 and to the strict-channel research ([ADR-0074](adr/0074-strict-mode-backend-key-research-first.md)).
+- **Blocks:** whether E1.3 builds ML-DSA-87; E15.2 and H2-1 (key custody).
+- **Recommendation:** option 1, applied only once its gate holds (agent text, red team of plan review 1): the strict-mode channel must authenticate the backend by decapsulating with its certified key-exchange (KEM) key, which is still a research candidate under ADR-0074. If that research settles on a per-handshake signature instead, this question comes back to you before anything changes. E10.1 must then prove implicit authentication, resistance to key-compromise impersonation and forward secrecy for that channel.
+- **Answer (2026-12-09, recorded by docs sync 1):**
+
+- **First answer** (card HAG-67, asked 2026-12-09T19:06:14.704Z, answered 2026-12-09T20:14:52.594Z). The question as the card asked it:
+
+  > **One signature scheme instead of two?** With the elliptic-curve token gone, nothing needs ML-DSA-87. Zaru could use SLH-DSA (hash-based, the most conservative) for every signature. ML-DSA would stay a registered option, not built. Needs the backend to prove itself with its certified key-exchange key, and a home for SLH-DSA keys (H2-1). Changes D-008, D-020.
+
+  The owner's answer, word for word:
+
+  > what was the planned signature scheme and why would this be better than or worse than the one signature scheme?
+
+  Free text; names no option.
+
+- **Re-asked with the explanation** (card HAG-67, asked 2026-12-09T20:15:08.470Z, answered 2026-12-09T20:18:44.472Z). The question as the card asked it:
+
+  > **One signature scheme or two? (answering your question)**
+  >
+  > **Planned today (D-008):** two schemes. **SLH-DSA** signs anything long-lived: the public log, the algorithm list, releases. **ML-DSA-87** signs only where size matters: it was for the login token, which is now gone with compatibility mode.
+  >
+  > - **SLH-DSA** rests only on hash functions, the most trusted building block. Signatures are big (about 30 KB) and slow to make.
+  > - **ML-DSA-87** rests on lattice math (newer, also quantum-safe). Signatures are smaller (about 4.6 KB) and fast; cloud key vaults support it today.
+  >
+  > **SLH-DSA only:** better: one less thing to build, test and audit, and every signature rests on hashes alone. Worse: bigger, slower signatures, and no cloud key vault holds SLH-DSA keys yet (your key-storage question H2-1). It applies only once the backend-key research shows the backend can prove itself without a signature.
+  >
+  > **Keep both:** better: fast small signatures if a future use needs them, cloud vault support. Worse: a second scheme with nothing to sign today.
+
+  The owner's answer, word for word:
+
+  > if SLH-DSA is quantum resistant, then let's go with SLH-DSA as one signature
+
+  Free text; names no option.
+
+- **Effect:** The condition holds: SLH-DSA is a NIST post-quantum standard (FIPS 205) resting on hashes only. Proposed D-008, D-020 (docs sync 1).
+
+### PLAN-5 — Web release timing: M4 with signed bundles, or signed bundles pulled into M3?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 3, binding decisions (D-016; D-032 as approved, changed by [ADR-0078](adr/0078-no-web-release-until-signed-bundles.md)). From plan review 1 (card HAG-67, Q3; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q3.
+- **Question, as the card asked it:**
+
+  > **Web release timing.** You chose no web release until signed bundles exist. The plan puts the web SDK release with signed bundles (E12.11) at launch (M4) and rewords D-016.
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **Web at M4 with signed bundles; reword D-016**
+  >
+  > MVP (M3) ships iOS and Android.
+
+  Option 2:
+
+  > **Pull signed bundles into M3**
+  >
+  > Web in the MVP; more work before M3.
+
+- **Rows touched (agent list):** D-016, D-032 (approved on HAG-51, not yet in the file), D-010.
+- **Blocks:** the wording of D-016 and D-032; the milestone of E12.11 and of the web release (E8.10, E12.4).
+- **Recommendation:** option 1. It is what the owner's chosen option on HAG-51 described ("This moves web out of the first release").
+- **Answer (2026-12-09, recorded by docs sync 1):**
+
+- **Question** (card HAG-67, asked 2026-12-09T19:06:14.704Z, answered 2026-12-09T20:13:58.988Z). The question as the card asked it:
+
+  > **Web release timing.** You chose no web release until signed bundles exist. The plan puts the web SDK release with signed bundles (E12.11) at launch (M4) and rewords D-016.
+
+  Chosen option(s): "Web at M4 with signed bundles; reword D-016".
+
+  The owner's answer, word for word:
+
+  > Web at M4 with signed bundles; reword D-016
+
+- **Effect:** Proposed D-016 and D-032 (docs sync 1).
+
+### PLAN-6 — Zero-knowledge authorization: who may issue attributes in the MVP?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (scope and a security trade-off). From plan review 1 (card HAG-67, Q4; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q4.
+- **Question, as the card asked it:**
+
+  > **Zero-knowledge authorization: who may issue the attributes a user proves (for example "is a paying member")?** The review found it fits the MVP (M3) if kept narrow. Estimated cost: 8-12 agent-weeks for the new tasks (15-22 including design, formal model and red team) and about a quarter to a third more audit scope for the circuits.
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **Only the app`s own backend, in the MVP**
+  >
+  > Narrow and fits M3; other issuers later. Cost the red team found: the backend that issues the attribute also checks the proof, so a weak design could let it link a proof to the user (few users per group, tiny attribute sets, the same session). E0.9 must design against that, with a minimum group size.
+
+  Option 2:
+
+  > **Any issuer**
+  >
+  > More flexible; larger design and audit; risks M3.
+
+- **Rows touched (agent list):** D-002, D-003(2), D-006, D-030 (approved, not yet in the file); D-019 if E0.9 puts issuer roots in the log.
+- **Blocks:** E0.9 part 4, E2.7, E5.8 and E8.12 (scope); the plan's issuer statements, which read "per the owner's answer to Q4 (open)" until answered.
+- **Recommendation:** option 1, with the cost the card states: the backend that issues the attribute also checks the proof, so E0.9 must design against linking (published, rate-limited issuer roots, a minimum group size per attribute value, challenge and nullifier rules, and a transport that does not tie the proof to the signed-in session). Whether zero-knowledge authorization is built in M3 at all is asked separately on hive card HAG-70 (last question, open).
+- **Answer (2026-12-09, recorded by docs sync 1):**
+
+- **Question** (card HAG-67, asked 2026-12-09T19:06:14.704Z, answered 2026-12-09T20:13:47.168Z). The question as the card asked it:
+
+  > **Zero-knowledge authorization: who may issue the attributes a user proves (for example "is a paying member")?** The review found it fits the MVP (M3) if kept narrow. Estimated cost: 8-12 agent-weeks for the new tasks (15-22 including design, formal model and red team) and about a quarter to a third more audit scope for the circuits.
+
+  Chosen option(s): "Only the app`s own backend, in the MVP".
+
+  The owner's answer, word for word:
+
+  > Only the app`s own backend, in the MVP
+
+- **Effect:** Proposed D-043 (docs sync 1).
+
+### PLAN-7 — May the PIR spike cost a whole-shard download option?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (scope of E11.1; D-013 only if the option later becomes the default). From plan review 1 (card HAG-67, Q5; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q5.
+- **Question, as the card asked it:**
+
+  > **May we cost a simpler private-read option?** Today private reads use PIR (private information retrieval, lattice-based). Without it Zaru would learn which records each user reads. A whole-shard download hides that with no lattice assumption, at a bandwidth cost. Costing only; you decide after.
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **Yes, cost it in E11.1, decide after**
+  >
+  > PIR stays the plan meanwhile.
+
+  Option 2:
+
+  > **No**
+  >
+  > Keep PIR only.
+
+- **Rows touched (agent list):** D-013 ("lattice-based") only if the option later becomes the default; none now. Relates to [ADR-0063](adr/0063-pir-second-assumption-question.md).
+- **Blocks:** the scope of E11.1.
+- **Recommendation:** option 1. Costing changes nothing; PIR stays the plan.
+- **Answer (2026-12-09, recorded by docs sync 1):**
+
+- **First answer** (card HAG-67, asked 2026-12-09T19:06:14.704Z, answered 2026-12-09T20:12:38.206Z). The question as the card asked it:
+
+  > **May we cost a simpler private-read option?** Today private reads use PIR (private information retrieval, lattice-based). Without it Zaru would learn which records each user reads. A whole-shard download hides that with no lattice assumption, at a bandwidth cost. Costing only; you decide after.
+
+  The owner's answer, word for word:
+
+  > reword the question, i dont understand
+
+  Free text; names no option.
+
+- **Reworded question** (card HAG-67, asked 2026-12-09T20:12:49.139Z, answered 2026-12-09T20:13:23.616Z). The question as the card asked it:
+
+  > **Reworded: when a user opens their saved data, should we also price out a simpler way to hide *which* data they open?**
+  >
+  > Today the plan hides it with a special lookup method (PIR). The server answers without learning which item was asked for. It works well, but it is complex and rests on one family of math (lattices).
+  >
+  > The simpler way: the app downloads a whole batch of items and picks what it needs on the phone. The server cannot tell which one was wanted. It costs more data per read, but the protection rests on nothing beyond the encryption Zaru already uses.
+  >
+  > This only asks for a cost estimate (data use, speed, build time); you choose later.
+
+  Chosen option(s): "Yes, estimate the simpler way too".
+
+  The owner's answer, word for word:
+
+  > Yes, estimate the simpler way too
+  >
+  > Note: it's essentially up to the developer, but both options sound good
+
+- **Effect:** E11.1 costs the whole-batch download beside PIR; PIR stays the plan until the owner chooses.
+
+### PLAN-8 — Developer choices: only options at or above the security floor?
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (a security trade-off and developer experience). From plan review 1 (card HAG-67, Q6; asked 2026-12-09T19:06:14.704Z). Reasons and the pros and cons of each option: [research/plan-simplification.md](research/plan-simplification.md), section 8, Q6.
+- **Question, as the card asked it:**
+
+  > **Developer choices: only options at or above the security floor?** Developers choose per use case among options; may they pick ones below the floor E0.9 sets (for example "trust the first key you see"), clearly labelled?
+
+- **Options, as the card showed them:**
+
+  Option 1 (the card recommended it):
+
+  > **Only at or above the floor**
+  >
+  > Every option meets the minimum; weaker ones are never offered.
+
+  Option 2:
+
+  > **Allow weaker options, labelled**
+  >
+  > More flexible; SDK shows a warning.
+
+- **Rows touched (agent list):** none reworded. Bears on [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) and proposed D-036 (fix report 2).
+- **Blocks:** the floor E0.9 sets for every developer-selectable option; E1.5 (algorithm registry), E9.4 (console choices) and the research candidates `BackendTrust` and `KeyCustody`.
+- **Recommendation:** option 1. One floor everywhere; the strict-channel research recommends the same (no trust on first use).
+- **Answer (2026-12-09, recorded by docs sync 1):**
+
+- **Question** (card HAG-67, asked 2026-12-09T19:06:14.704Z, answered 2026-12-09T20:11:48.231Z). The question as the card asked it:
+
+  > **Developer choices: only options at or above the security floor?** Developers choose per use case among options; may they pick ones below the floor E0.9 sets (for example "trust the first key you see"), clearly labelled?
+
+  Chosen option(s): "Only at or above the floor".
+
+  The owner's answer, word for word:
+
+  > Only at or above the floor
+
+- **Effect:** Proposed D-045 (docs sync 1). Same intent as HAG-64's "No" to a trust-first-key option.
+
+### H1-2 · Paid plans for Docker Hub and GitHub
+- **Date:** 2026-12-09
+- **Stop condition:** 6 (money).
+- **Question:** A Docker Hub organization needs at least the Team plan ($15 per user per month annual, $16 monthly; https://www.docker.com/pricing/; a minimum seat count is UNVERIFIED). GitHub rulesets and protected branches on private repos need GitHub Team ($4 per user per month; https://github.com/pricing). Approve both now, GitHub only now, or neither?
+- **Blocks:** the Docker Hub namespace `zaruknowledge` (H1); merge-policy enforcement on the private repo (E0.2).
+- **Options:**
+  - Both now. Pro: all handles held in week 1. Con: Docker spend before any image exists.
+  - GitHub now, Docker later. Pro: no early Docker spend. Con: the namespace is not held.
+  - Neither. Pro: no spend. Con: E0.2 enforcement impossible while private; no Docker namespace.
+- **Recommendation:** both now. Details in `docs/owner/H1-registrations.md`.
+- **Answer (2026-12-09, recorded by docs sync 1):**
+
+- **First answer** (card HAG-17, asked 2026-12-09T13:56:25Z, answered 2026-12-09T14:23:46.435Z). The question as the card asked it:
+
+  > **Do you approve paid plans for GitHub and Docker Hub?** Checked at the source by an independent reviewer:
+  >
+  > - GitHub Team is $4 per user per month, and rulesets on a private repo need a paid plan (Pro, Team or Enterprise). Without it the merge policy cannot be enforced while the repo is private.
+  > - A Docker Hub organization needs the Team plan or higher: $15 per user per month billed yearly, $16 monthly. The earlier "at least 2 seats" is not on the Docker pricing page and is unverified.
+
+  The owner's answer, word for word:
+
+  > How many users do we need for GitHub? I'm the only Human in the loop. How about for Docker Hub? Do we need these right now for development efficiency with agents?
+
+  Free text; names no option.
+
+- **Second ask** (card HAG-17, asked 2026-12-09T14:25:49.199Z, answered 2026-12-09T14:29:08.960Z). The question as the card asked it:
+
+  > **Do you approve GitHub Team for one seat once the repo is pushed, and leave Docker Hub for later?** Answers to your questions:
+  >
+  > - **GitHub seats:** GitHub bills per organization member. You are the only member, and agents push with your token, so that is one seat: about `$4` a month. Not checked at the source: whether one seat is the minimum. The checkout page shows it before you pay.
+  > - **Docker Hub seats:** `$15` per user per month, so one seat if you are the only member. A seat minimum is unverified.
+  > - **Needed now?** Neither makes agents faster. GitHub Team lets GitHub itself refuse a merge that skips review on a private repo; until then only the agents' stand-in checks (HAG-7) hold the policy. It starts to matter when the repo is pushed and CI (E0.2) is set up. Docker Hub is needed only when the first container image is published (infra, E0.3 or later).
+
+  The owner's answer, word for word:
+
+  > Is it possible to do things for free for now? Would that just create some minor bottlenecks?
+
+  Free text; names no option.
+
+- **Third ask** (card HAG-17, asked 2026-12-09T14:29:51.950Z, answered 2026-12-09T14:30:09.799Z). The question as the card asked it:
+
+  > **Shall we stay on the free plans for now?** Yes, it is possible, and it slows nothing down.
+  >
+  > - **What you lose on free GitHub with a private repo:** GitHub will not block a merge that skips review, and `CODEOWNERS` is not enforced. CI still runs and reports, but as information only. The merge policy then rests on the agents following it (HAG-7) and on me being the only one who merges.
+  > - **How much the paid plan would add today:** little. Agents push with your token, and that token can change repo settings, so a ruleset would not stop whoever holds it. This is my understanding, not checked at the source.
+  > - **When it starts to matter:** when a second person joins, or outside pull requests arrive. Once the repo is public (H12) rulesets are free.
+  > - **Docker Hub:** nothing needs it until the first container image is published.
+
+  Chosen option(s): "Free for now".
+
+  The owner's answer, word for word:
+
+  > Free for now
+
+- **Effect:** Free plans for now. Card HAG-76 (GitHub does not enforce reviews on the private free repo) asked this again: on its second question the owner chose "Go public now, after a history scan for secrets" (2026-12-09T23:38:04Z). Going public is pending; its third question is unanswered.
+
+### OTK-1 — One-time keys: four questions (research `docs/research/one-time-keys.md`)
+
+- **Date:** 2026-12-09
+- **Stop condition:** 1, clarification (security trade-offs). Card HAG-75; recorded here by docs sync 1 because no queue entry existed.
+- **Answer (2026-12-09):**
+
+- **Q1** (card HAG-75, asked 2026-12-09T21:27:16.662Z, answered 2026-12-09T21:38:08.460Z). The question as the card asked it:
+
+  > **Q1. New keys vs the paper recovery kit.** If Zaru makes new data keys after a phone is lost or removed, the old printed kit no longer opens anything written afterwards (per app). What should happen?
+
+  Chosen option(s): "Prompt a new kit after each re-key".
+
+  The owner's answer, word for word:
+
+  > Prompt a new kit after each re-key
+
+- **Q2** (card HAG-75, asked 2026-12-09T21:27:16.662Z, answered 2026-12-09T21:37:31.140Z). The question as the card asked it:
+
+  > **Q2. Old data after a re-key:** re-lock older records under the new keys?
+
+  Chosen option(s): "Yes, slowly in the background".
+
+  The owner's answer, word for word:
+
+  > Yes, slowly in the background
+
+- **Q3** (card HAG-75, asked 2026-12-09T21:27:16.662Z, answered 2026-12-09T21:36:58.209Z). The question as the card asked it:
+
+  > **Q3. Delete that truly destroys.** For apps that chose "erase everything" deletes (HAG-49), give each record its own key that is destroyed on delete?
+
+  Chosen option(s): "Yes".
+
+  The owner's answer, word for word:
+
+  > Yes
+
+- **Q4** (card HAG-75, asked 2026-12-09T21:27:16.662Z, answered 2026-12-09T21:36:45.265Z). The question as the card asked it:
+
+  > **Q4. Should an app`s user identifier change over time?** The app is meant to know its user; apps already cannot link users to each other; a changing id breaks bans.
+
+  Chosen option(s): "No rotation".
+
+  The owner's answer, word for word:
+
+  > No rotation
+
+- **Effect:** proposed D-042 and D-015; plan rows E3.5, E6.7; E0.9 parts 1 and 2.
 
 ### E0.6-1 — Is the ban on RSA and elliptic curves absolute?
 
@@ -863,6 +1178,30 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   > A 256-bit secret travels only in the QR code and is mixed in with SHAKE256. A recording is useless without the code. D-009 is read as 'never through a key exchange alone'; I bring you the exact wording.
 
   The first answer asked for more work, and an investigation followed ([docs/research/pairing-k-data.md](research/pairing-k-data.md)). The second answer chose an option of the card's second ask; that ask's options are not this entry's options. The option says the exact wording for D-009 is brought to the owner; `decisions.md` has not been changed. How the answers are applied, as an agent reading and not owner words, is in the ADR.
+
+- **Follow-up answers (recorded by docs sync 1):**
+
+- **D-009 wording** (card HAG-58, asked 2026-12-09T14:38:42.223Z, answered 2026-12-09T14:39:11.812Z). The question as the card asked it:
+
+  > **Do you approve this new wording for D-009 in `docs/decisions.md`?** Your pairing answer reads D-009 as "never through a key exchange alone", so the row should say that.
+  >
+  > Today:
+  >
+  > > **Symmetric: AES-256-GCM-SIV.** KDFs are built on SHAKE256. A user's own data is encrypted with symmetric keys only, never through a KEM.
+  >
+  > Proposed:
+  >
+  > > **Symmetric: AES-256-GCM-SIV.** KDFs are built on SHAKE256. A user's own data is encrypted with symmetric keys only. Those keys never rest on a KEM alone: when they are handed to another device, the key that protects them also depends on a high-entropy secret that never crosses the network, and no path may skip that secret.
+  >
+  > The secret's length is left to the protocol spec (E0.9), under your rule that every level counts against the D-004 attacker.
+
+  Chosen option(s): "Approve as proposed".
+
+  The owner's answer, word for word:
+
+  > Approve as proposed
+
+- **Effect:** D-009 text in the proposed batch of `decisions.md`, for the table edit under review.
 
 ### E0.6-17 — Should E0.9 take these ten smaller threats as named items?
 
@@ -1372,6 +1711,42 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   The answer is free text and names no option: research first. The research runs separately and its options come back to the owner. Until then the docs make no claim either way.
 
+- **Follow-up answers (recorded by docs sync 1):**
+
+- **Default** (card HAG-63, asked 2026-12-09T19:00:31.510Z, answered 2026-12-09T20:27:42.071Z). The question as the card asked it:
+
+  > **Default: may an app read its own users` keys and data inside that app (and nothing in other apps)?** Research: `docs/research/host-app-trust.md` (branch `research-host-app-trust`). Finding: no published design hides keys from the app that shows the data unless the keys move out of that app. This default is easiest for developers and works on iPhone, Android and web. If yes, the limit is written into the binding decisions with wording you approve.
+
+  The owner's answer, word for word:
+
+  > seems to be a developer optional feature, so both are good
+
+  Free text; names no option.
+
+- **Stronger options** (card HAG-63, asked 2026-12-09T19:00:31.510Z, answered 2026-12-09T20:20:45.897Z). The question as the card asked it:
+
+  > **Which stronger options should ship first?** Pick any.
+
+  Chosen option(s): "Keys stay in the phone`s security chip"; "A separate Zaru app".
+
+  The owner's answer, word for word:
+
+  > Keys stay in the phone`s security chip; A separate Zaru app
+  >
+  > Note: How does a separate Zaru app work and what data does the Zaru app contain? is this secure and useful?
+
+- **Apple post-quantum keys** (card HAG-63, asked 2026-12-09T19:00:31.510Z, answered 2026-12-09T20:20:01.834Z). The question as the card asked it:
+
+  > **May we test Apple`s new post-quantum keys in the iPhone security chip?** Announced 2025; strength level not confirmed, and Apple`s example mixes in an elliptic curve we would not use. Test only, no commitment.
+
+  Chosen option(s): "Yes, test it".
+
+  The owner's answer, word for word:
+
+  > Yes, test it
+
+- **Effect:** Proposed D-003 (4) and D-046; plan rows E3.6 to E3.8. Where the Zaru app sits (MVP or later) is owner question DS-3.
+
 ### E0.6-35 — How does a strict-mode client learn its backend's key?
 
 - **Date:** 2026-12-09
@@ -1408,6 +1783,171 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   > Using red team's findings, do more research to determine what the best answer is for a secure means of public key handling; is this something that is modular that the developer can determine how to handle? Is this something easy to just encrypt and have a specific ZK handshake?
 
   The answer is free text and names no option: research first. The research runs separately and its options come back to the owner. Until then the docs make no claim either way.
+
+- **Follow-up answers (recorded by docs sync 1):**
+
+- **Question** (card HAG-64, asked 2026-12-09T18:59:18.181Z, answered 2026-12-09T20:37:24.535Z). The question as the card asked it:
+
+  > **Who vouches for a backend server`s key?** The app must know it is talking to the real backend. Research: `docs/research/strict-channel.md` (branch `research-strict-channel-key`). The reviewer found that if Zaru alone vouches, anyone who controls Zaru`s signing key could pose as any backend, and until outside log witnesses exist (launch, M4) that could stay hidden.
+
+  The owner's answer, word for word:
+
+  > investigate more on which would be the most secure and maintainable while also being private and not so controlling
+
+  Free text; names no option.
+
+- **Question** (card HAG-64, asked 2026-12-09T18:59:18.181Z, answered 2026-12-09T20:34:31.797Z). The question as the card asked it:
+
+  > **May developers pick a weaker option such as "trust the first key you see"?** It is easier to set up but an attacker present on first contact wins.
+
+  Chosen option(s): "No".
+
+  The owner's answer, word for word:
+
+  > No
+
+- **Question** (card HAG-64, asked 2026-12-09T18:59:18.181Z, answered 2026-12-09T20:33:31.768Z). The question as the card asked it:
+
+  > **Is a public list of which apps have a backend acceptable?** Zaru would keep a public list naming apps (never users) that run their own backend. Does this fit your earlier ruling on what Zaru may learn (HAG-23)?
+
+  The owner's answer, word for word:
+
+  > is this something that can be similar to Zcash of a feature of optional transparency and optional privacy? so the developer can choose I suppose?
+
+  Free text; names no option.
+
+- **Question** (card HAG-64, asked 2026-12-09T18:59:18.181Z, answered 2026-12-09T20:28:04.275Z). The question as the card asked it:
+
+  > **Accept the finding that no encrypted or zero-knowledge handshake can replace a key the app already trusts?** A handshake moves trust, it does not create it; something the app trusts beforehand is always needed.
+
+  The owner's answer, word for word:
+
+  > explain more
+
+  Free text; names no option.
+
+- **Question** (card HAG-64, asked 2026-12-09T20:28:30.094Z, answered 2026-12-09T20:33:03.937Z). The question as the card asked it:
+
+  > **Explained: why a handshake cannot replace a key the app already trusts.**
+  >
+  > When the app first connects, it must be sure it is talking to *your* backend and not an impostor in the middle.
+  >
+  > Any handshake, encrypted or zero-knowledge, works the same way: the other side proves it holds a certain key. That only helps if the app already knows *which* key is the right one. An impostor can run the same handshake perfectly with *its own* key. The math checks out, and the app is fooled.
+  >
+  > So something must tell the app the right key in advance: a key built into the app, or a public log it trusts (the options in question 1). A zero-knowledge proof adds nothing here, because nothing about the backend`s key is secret; the only question is whose key it is.
+  >
+  > Accepting this means the design always starts from one of the trusted-key options above, as every secure messaging system does today.
+
+  Chosen option(s): "Accept".
+
+  The owner's answer, word for word:
+
+  > Accept
+
+- **Question** (card HAG-64, asked 2026-12-09T20:33:43.294Z, answered 2026-12-09T20:34:00.162Z). The question as the card asked it:
+
+  > **Yes, it can work like Zcash`s optional transparency: the developer chooses.**
+  >
+  > - **Listed:** Zaru vouches for the backend`s key and records it in the public log, so the app`s name appears there (never its users). Anyone can check the key; this pairs with the developer`s own built-in key.
+  > - **Unlisted:** the developer builds their own backend key into the app and Zaru vouches for nothing, so the app appears in no public list. Equally strong against impostors; the cost is that the developer alone guards that key, and replacing it needs an app update.
+  >
+  > Both meet the security floor. Which should be the default when a developer does not choose?
+
+  Chosen option(s): "Unlisted by default, listed on request".
+
+  The owner's answer, word for word:
+
+  > Unlisted by default, listed on request
+
+- **Question** (card HAG-64, asked 2026-12-09T20:47:22.816Z, answered 2026-12-09T21:03:46.552Z). The question as the card asked it:
+
+  > **Listed apps: should Zaru only record the backend`s key in its public log, or also sign (certify) it?** Research: `docs/research/backend-key-vouching.md` (branch `research-backend-key-vouching`), reviewed. Recommended setup: the developer holds offline master keys that sign the backend`s short-lived keys; Zaru is not involved for unlisted apps, with one limit: apps check Zaru`s log time as a clock, so a hacked Zaru could make keys look expired (a denial of service, not impersonation); the protocol design bounds this.
+
+  Chosen option(s): "Record only".
+
+  The owner's answer, word for word:
+
+  > Record only
+
+- **Question** (card HAG-64, asked 2026-12-09T20:47:22.816Z, answered 2026-12-09T21:03:06.770Z). The question as the card asked it:
+
+  > **How many offline master keys should a developer keep?** These keys vouch for the backend. Losing or having one stolen is the main risk.
+
+  The owner's answer, word for word:
+
+  > One seems like a risk. What are the security concerns of Two and Three?
+
+  Free text; names no option.
+
+- **Question** (card HAG-64, asked 2026-12-09T20:47:22.816Z, answered 2026-12-09T21:00:41.690Z). The question as the card asked it:
+
+  > **May the independent log checkers (witnesses) use ML-DSA?** Witnesses are outside organizations that co-sign Zaru`s public log from launch (M4), so no single party controls it. All witnesses today use ML-DSA (quantum-safe) or elliptic curves. Zaru itself still signs only with SLH-DSA.
+
+  The owner's answer, word for word:
+
+  > Give me a scenario of who this independent log checker is and what do you mean they may use ML-DSA?
+
+  Free text; names no option.
+
+- **Question** (card HAG-64, asked 2026-12-09T21:01:34.793Z, answered 2026-12-09T21:02:45.461Z). The question as the card asked it:
+
+  > **Explained: who a log checker (witness) is, and what "may use ML-DSA" means.**
+  >
+  > Zaru keeps a public log of backend keys. Risk: Zaru (or a thief of its key) shows your app one version of the log and everyone else another, hiding a fake key.
+  >
+  > **Scenario:** a university security lab and a nonprofit each run a small free server. Every few minutes it fetches Zaru`s log, checks nothing old was changed, and signs "I saw this version". Your app accepts a log version only with Zaru`s signature **plus** two such co-signatures, so Zaru alone cannot lie.
+  >
+  > Each checker signs with its own key. Existing checkers (they serve other public logs today) use ML-DSA, a quantum-safe signature, or older elliptic curves. **The question:** accept their ML-DSA signatures, or require SLH-DSA, which few support yet?
+
+  The owner's answer, word for word:
+
+  > I'm still not sure why we accept their signatures, are you saying they are an outside observing attempting to do a 'read' request and Zaru must confirm if they're authorized?
+
+  Free text; names no option.
+
+- **Question** (card HAG-64, asked 2026-12-09T21:04:08.201Z, answered 2026-12-09T21:05:44.778Z). The question as the card asked it:
+
+  > **Checkers do not ask Zaru for anything and see no user data. Should apps require their co-signature?**
+  >
+  > A checker only reads Zaru`s public list of backend keys (public keys, not secrets). It signs "I saw this list". Your app checks that signature itself, offline. Purpose: catch Zaru (or a thief of Zaru`s servers) showing one app a fake backend key while showing everyone else the real list.
+  >
+  > Without checkers the developer`s master key still blocks fake keys; checkers add a second line if a master key is stolen.
+
+  The owner's answer, word for word:
+
+  > what happens if we allow both ML-DSA and SLH-DSA over just SLH-DSA?
+
+  Free text; names no option.
+
+- **Question** (card HAG-64, asked 2026-12-09T21:04:08.201Z, answered 2026-12-09T21:04:33.065Z). The question as the card asked it:
+
+  > **Master keys: two or three?** Both store the keys offline (for example a hardware key in a safe).
+  >
+  > - **Two, either one signs:** lose one, you still work. But a thief with just one can vouch for a fake backend.
+  > - **Two, both must sign:** a thief with one can do nothing. But lose one and you can never change backend keys again; users must re-enroll.
+  > - **Three, any two sign:** lose one, still work; a thief with one can do nothing. Cost: three safe places, two people or trips per change.
+
+  Chosen option(s): "Three, any two sign".
+
+  The owner's answer, word for word:
+
+  > Three, any two sign
+
+- **Question** (card HAG-64, asked 2026-12-09T21:06:07.973Z, answered 2026-12-09T21:12:54.357Z). The question as the card asked it:
+
+  > **Checkers: accept the standard checker signature (ML-DSA-44), or require SLH-DSA?** Spec: `C2SP tlog-cosignature` ("Witnesses SHOULD use ML-DSA-44").
+  >
+  > ML-DSA-44 is quantum safe but at strength level 2, below Zaru`s level 5 floor. It guards only the second line; your master keys (SLH-DSA, level 5) still block fake keys. An attacker must break ML-DSA **and** steal two master keys.
+  >
+  > Apps carry one extra small checker routine (verify only; Zaru never signs with ML-DSA).
+
+  Chosen option(s): "SLH-DSA only".
+
+  The owner's answer, word for word:
+
+  > SLH-DSA only
+
+- **Effect:** Proposed D-040 ("Three, any two sign"; what the keys sign is owner question DS-2, pending), D-045; D-008 and D-019 (witnesses "SLH-DSA only"); plan rows E5.9, E4.3.
 
 ### E0.6-36 — May strict-mode traffic rest on the key exchange alone?
 
@@ -1447,6 +1987,46 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   > Do the research to come up with an optimal solution to prevent hackers from accessing or decoding/reading. Determine a road-map for how the flow of this data can best be exchanged for security.
 
   The answer is free text and names no option: research first. The research runs separately and its options come back to the owner. Until then the docs make no claim either way.
+
+- **Follow-up answers (recorded by docs sync 1):**
+
+- **Traffic** (card HAG-65, asked 2026-12-09T18:59:18.181Z, answered 2026-12-09T21:15:13.890Z). The question as the card asked it:
+
+  > **How should app traffic be protected against someone who records it now to decrypt later?** Research: same doc, part B. Finding: at first contact, only a secret carried outside the network adds protection beyond the two quantum-safe key exchanges.
+
+  Chosen option(s): "Fresh key per session + vault + optional in-person secret".
+
+  The owner's answer, word for word:
+
+  > Fresh key per session + vault + optional in-person secret
+  >
+  > Note: I believe ZCash does an operation where keys are thrown away and re-issued on certain operations, we could do the same for Zaru and its end users.
+
+- **Renewals** (card HAG-65, asked 2026-12-09T18:59:18.181Z, answered 2026-12-09T21:14:02.653Z). The question as the card asked it:
+
+  > **May session renewal steps use one key-exchange family instead of both?** Decision D-007 requires both families together. Using one for renewals is faster but weaker.
+
+  The owner's answer, word for word:
+
+  > Are these keys when used essentially automatic for the end user if deciding to use two?
+
+  Free text; names no option.
+
+- **Renewals, re-asked** (card HAG-65, asked 2026-12-09T21:14:22.601Z, answered 2026-12-09T21:14:41.138Z). The question as the card asked it:
+
+  > **Yes, fully automatic either way: the app library makes and renews these keys in the background; the end user never sees or handles them.**
+  >
+  > So: may renewals inside a long session use one family (ML-KEM) instead of both?
+  >
+  > The only difference is cost: a renewal with both needs a fresh Classic McEliece key (slow to make, about 1 MB), so more phone CPU, battery and data on long sessions. One family is cheaper but, for those renewals, a break of ML-KEM alone would expose them.
+
+  Chosen option(s): "Always both".
+
+  The owner's answer, word for word:
+
+  > Always both
+
+- **Effect:** Proposed D-041.
 
 ### E0.6-39 — Is a record about ★ work itself a ★ record that needs consultant review?
 
@@ -1580,6 +2160,22 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   > zero knowledge is important to be to get correct earlier
 
   Both answers are free text and name no option. Recorded in [ADR-0077](adr/0077-zero-knowledge-authorization-early.md). Agent reading (in the ADR, not owner words): zero-knowledge authorization is designed in E0.9 and built inside the MVP (M3). The plan edit is in the [second fix report](reviews/e0.6-threat-model/4-fix-report-2.md).
+
+- **Follow-up answers (recorded by docs sync 1):**
+
+- **M3 confirmation** (card HAG-70, asked 2026-12-09T18:58:07.918Z, answered 2026-12-09T21:05:56.913Z). The question as the card asked it:
+
+  > **Confirm: zero-knowledge authorization is built inside the MVP (M3).** From your answer "zero-knowledge is important to me as an earlier step to get correct" I read: design it in E0.9, build it in M3 beside the sign-in proof, not at M6. The plan review will report the added size before the plan changes.
+
+  The card's question paraphrases the owner: the owner's words on HAG-69 were "zero knowledge is important to be to get correct earlier" (ADR-0077).
+
+  Chosen option(s): "Yes, M3".
+
+  The owner's answer, word for word:
+
+  > Yes, M3
+
+- **Effect:** Proposed D-043; plan rows E2.7, E5.8, E8.12 no longer say pending.
 
 ### E1.1-1 — Accept these libraries?
 

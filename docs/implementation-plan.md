@@ -2,7 +2,9 @@
 
 2026-12-08 · Tony Nghieu · v1. It replaces v0 (`docs/archive/`). Decisions are in [decisions.md](decisions.md), design in [architecture.md](architecture.md), product in [product.md](product.md).
 
-**Plan review 1 (2026-12-09).** Edited on the owner's request to simplify the plan while keeping every security promise (card HAG-67). Reasons, the decision rows each change touches, and the open owner questions (Q1 to Q6) are in [research/plan-simplification.md](research/plan-simplification.md). In short: compatibility mode leaves the MVP (ADR-0076); zero-knowledge authorization joins it (agent reading of ADR-0077, pending the owner's confirmation on hive card HAG-70, last question); the web releases only with signed bundles ([ADR-0078](adr/0078-no-web-release-until-signed-bundles.md)); E10.5 joins M3 (ADR-0070). Q1 to Q6 are owner-queue entries PLAN-3 to PLAN-8. Where a `decisions.md` row still says otherwise (D-003(1), D-008, D-012, D-016, D-025, and D-032 as approved), its new wording is the owner's to approve and the row is listed in that doc.
+**Plan review 1 (2026-12-09).** Edited on the owner's request to simplify the plan while keeping every security promise (card HAG-67). Reasons, the decision rows each change touches, and the owner questions (Q1 to Q6) are in [research/plan-simplification.md](research/plan-simplification.md). In short: compatibility mode leaves the MVP (ADR-0076); zero-knowledge authorization joins it (ADR-0077; confirmed "Yes, M3" on hive card HAG-70); the web releases only with signed bundles ([ADR-0078](adr/0078-no-web-release-until-signed-bundles.md)); E10.5 joins M3 (ADR-0070). Q1 to Q6 are owner-queue entries PLAN-3 to PLAN-8; the owner answered all six on 2026-12-09 and they are under "Answered".
+
+**Docs sync 1 (2026-12-09).** Applies the owner's later answers (cards HAG-63, 64, 65, 67, 70, 75): zero-knowledge authorization confirmed in M3 with the app's own backend as the only issuer; new M3 work for availability against a withholding server (E4.4, E6.6; 7–11 agent-weeks), one-time data keys (E3.5, E6.7; 7–10 agent-weeks) and the backend key chain (E5.9; 5–8 agent-weeks unlisted, 2–4 more for listed); SLH-DSA-only witnesses and a vault fingerprint at M4; independent storage operators after M4. Every new D-entry these rest on is in the proposed batch in `decisions.md`, not yet approved; until it is, the binding row wins and agents ask. Sizes are estimates from the research notes, not measurements; red team and consultant review come on top unless a row says otherwise. Change list: [reviews/docs-sync-1/0-change.md](reviews/docs-sync-1/0-change.md).
 
 ## Goal and definition of done
 
@@ -13,7 +15,10 @@ The MVP is done when a developer can take an existing Flutter app, add one packa
 - [ ] `flutter pub add zaru_flutter` works on iOS and Android. Web is built and tested on the same schedule but released only with signed bundles (E12.11, M4; ADR-0078). Until then web builds carry the lower-assurance statement (ADR-0068)
 - [ ] `ZaruSignInButton` signs a user in with biometric unlock and a background STARK proof; Zaru can't tell which user
 - [ ] Strict mode: a backend verifies sign-in with the Rust or Node server SDK, and Zaru isn't contacted
-- [ ] Zero-knowledge authorization: a backend checks with the server SDK that a user holds a role or attribute, without learning which user (agent reading of ADR-0077, pending the owner's confirmation on hive card HAG-70)
+- [ ] Zero-knowledge authorization: a backend checks with the server SDK that a user holds a role or attribute it issued, without learning which user (ADR-0077; HAG-70 "Yes, M3"; issuer is the app's own backend, PLAN-6)
+- [ ] A server that withholds or rolls back records can delay data but cannot make new data readable to a thief, apart from three stated residual risks: uploads within W of a key change; before M4, a split view aimed at one device until witnesses arrive; and a thief holding every account key, met by detection plus re-pairing only. Freshness window W (default 15 minutes, developer-set up to 24 hours), key-change marks in the log, alarm on a mismatched key (proposed D-037)
+- [ ] After a device is removed or compromised, or after recovery, the app renews the data key, re-locks older records in the background and prompts a new kit; erase-everything deletes destroy the record's key (proposed D-042)
+- [ ] An app trusts its backend's key through the developer's three master keys (any two sign; what they sign: owner question DS-2, pending), unlisted by default and listed on request (proposed D-040)
 - [ ] `Zaru.vault` stores and reads records in three lines; writes are anonymous and rate-limited, reads use PIR
 - [ ] All client traffic goes through OHTTP with post-quantum HPKE
 - [ ] A second device pairs by QR; a printed recovery kit restores the account on a new device and revokes the old ones
@@ -25,7 +30,7 @@ The MVP is done when a developer can take an existing Flutter app, add one packa
 - [ ] External audits of the core, circuits, protocol and services have passed, with all high findings fixed
 - [ ] Three outside testers go from zero to signed-in on a sample app in under 60 minutes
 
-**Out of MVP scope** (tracked below): compatibility mode (E5.2, E5.4; deferred until the owner words D-012, ADR-0076), the web release (E12.11, M4; ADR-0078), sharing (E6.5), guardians and recovery operators (E7.3, E7.4), ORAM (E11.3), attribute issuers beyond those allowed by the owner's answer to Q4 (open; owner-queue PLAN-6), migration bridges (E5.7, E8.11), the developer console (E9.4), other client SDKs (E12.4+), FIPS mode, and the second cloud (E15.5, required by M4).
+**Out of MVP scope** (tracked below): compatibility mode (E5.2, E5.4; dropped for good, PLAN-3), the web release (E12.11, M4; ADR-0078), sharing (E6.5), guardians and recovery operators (E7.3, E7.4), ORAM (E11.3), attribute issuers other than the app's own backend (PLAN-6), user-held data export (HAG-70), the vault fingerprint (E4.5, M4), copies at independent storage operators (E16.2, after M4), migration bridges (E5.7, E8.11), the developer console (E9.4), other client SDKs (E12.4+), FIPS mode, and the second cloud (E15.5, required by M4).
 
 **Reading the tables.** Each task has an ID such as E5.3. **Depends on** lists tasks that must be finished first. **Size:** S is up to 1 week, M is 2–3 weeks, L is 4 weeks or more, for one agent-assisted engineer. ★ marks a high-risk task: it gets the red-team protocol and consultant review (see "Agent operating model"). 👤 marks a task only the owner can do.
 
@@ -36,8 +41,8 @@ The MVP is done when a developer can take an existing Flutter app, add one packa
 | **M0 · Walking skeleton** | The regression app signs in and stores records against the emulator with stubbed crypto. The API is frozen | E0.5, E0.7, E0.8, E8.1, E8.2a, E9.1 (v0) |
 | **M1 · Anonymous sign-in, local** | Real STARK sign-in in strict mode against the emulator, on iOS, Android and Web, over OHTTP | E0.9, E1.7a, E1.7b, E2.6, E3.2, E4.2, E5.3, E8.4, E12.3, E13.1, E14.2 |
 | **M2 · Private vault, hosted beta** | Anonymous writes and PIR reads, hosted on cloud A, with production signing keys in custody | E5.6, E6.3, E8.5, E8.6, E9.2, E11.2, E15.1, E15.2, E15.3 |
-| **M3 · MVP** | Definition of done above | E2.7, E3.3, E5.8, E6.4, E7.2, E8.7, E8.8, E8.9, E8.10, E8.12, E9.3, E9.6, E10.1, E10.2, E10.5, E13.2, E13.3, E13.4, E13.5, E14.3, E15.4, E15.6 |
-| **M4 · Public launch** | Independent relay and witnesses, second cloud, pentest, bounty, signed web bundles and the web release, TypeScript and React SDKs | E4.3, E9.4, E10.3, E10.4, E12.2, E12.4, E12.5, E12.11, E14.4, E15.5 |
+| **M3 · MVP** | Definition of done above | E2.7, E3.3, E3.5, E4.4, E5.8, E5.9, E6.4, E6.6, E6.7, E7.2, E8.7, E8.8, E8.9, E8.10, E8.12, E9.3, E9.6, E10.1, E10.2, E10.5, E13.2, E13.3, E13.4, E13.5, E14.3, E15.4, E15.6 |
+| **M4 · Public launch** | Independent relay and SLH-DSA witnesses, vault fingerprint (developer option), second cloud, pentest, bounty, signed web bundles and the web release, TypeScript and React SDKs | E4.3, E4.5, E9.4, E10.3, E10.4, E12.2, E12.4, E12.5, E12.11, E14.4, E15.5 |
 | **M5 · More frameworks** | React Native, Swift, Kotlin, Vue, Angular, Next.js; Python, Go and Java server SDKs; migration bridges | E5.7, E8.11, E12.6, E12.7, E12.8, E12.9, E12.10 |
 | **M6 · Extended privacy** | Sharing, guardians, recovery operators, ORAM (ZK attribute policies moved into M3 as E2.7, E5.8, E8.12) | E6.5, E7.3, E7.4, E11.3 |
 
@@ -80,7 +85,7 @@ Repositories, pipelines, cloud-neutral scaffolding, the protocol spec, and the s
 | E0.6 | Threat model and ADR log, seeded from `decisions.md` and `architecture.md` | — | `docs/adr/0001…`; threat model including the D-004 attacker | S |
 | E0.7 | Stub services: fake enroll, sign-in, vault and log endpoints. A build flag excludes them from production, and production servers refuse stub requests | E0.5, E8.1 | Stubs the regression app runs against | S |
 | E0.8 | Stub core crate: the frozen API with fake crypto, bound for Dart and WASM | E8.1 | SDK work can start before E1 | S |
-| E0.9 ★ | **Protocol specification:** enrollment, sign-in (strict mode, the only mode, ADR-0076), the strict-mode channel, anonymous writes and deletes, pairing, recovery, revocation, zero-knowledge authorization (ADR-0077); resolves OP-1 to OP-7 | E0.6, E1.1, H4 | Spec in `docs/spec/`, signed off by consultants; input to E10.1 and every E2–E7 task. Delivered in four parts that consultants can review in parallel: (1) enrollment, sign-in, devices, revocation and recovery; (2) vault writes, deletes, quotas and reads; (3) the strict-mode channel and how the client learns the backend's key; (4) zero-knowledge authorization: issuer model, statement, revocation, unlinkability, preferring a design with no signature check inside the circuit. Part 4 carries the sign-in findings over to attribute trees: the attribute leaf is bound to the enrolled account (as F-08), how the challenge and nullifier scope are formed (as F-09), how often issuer roots are published and which root a client uses (as F-10), and a minimum anonymity set per attribute value | L |
+| E0.9 ★ | **Protocol specification:** enrollment, sign-in (strict mode, the only mode, ADR-0076), the strict-mode channel, anonymous writes and deletes, pairing, recovery, revocation, zero-knowledge authorization (ADR-0077); resolves OP-1 to OP-7 | E0.6, E1.1, H4 | Spec in `docs/spec/`, signed off by consultants; input to E10.1 and every E2–E7 task. Delivered in four parts that consultants can review in parallel: (1) enrollment, sign-in, devices, revocation and recovery; (2) vault writes, deletes, quotas and reads; (3) the strict-mode channel and how the client learns the backend's key; (4) zero-knowledge authorization: issuer model, statement, revocation, unlinkability, preferring a design with no signature check inside the circuit; in the MVP the issuer is the app's own backend only (PLAN-6), so part 4 designs against that backend linking a proof to a user. Part 4 carries the sign-in findings over to attribute trees: the attribute leaf is bound to the enrolled account (as F-08), how the challenge and nullifier scope are formed (as F-09), how often issuer roots are published and which root a client uses (as F-10), and a minimum anonymity set per attribute value. Requirements from docs sync 1 (proposed rows, owner answers on the cards named): part 1 gains data-key epochs from fresh randomness, delivered to remaining devices without resting on the key exchange alone, with lazy re-lock and a kit epoch (D-042, HAG-75; 1.5–2 agent-weeks), and anonymous key-change marks plus the freshness window W (D-037, HAG-70); part 2 gains version vectors in records and destroyable per-record keys for erase-everything deletes (D-042, OP-5; 1 agent-week); part 3 gains the backend key chain (three developer master keys, any two sign, scope per owner question DS-2; medium-term and short-lived backend keys; listed apps recorded in the log, record only; clock floor from log time, bounded) and the channel (fresh D-007 exchange per session, renewals with both families, optional out-of-band secret) (D-040, D-041, HAG-64, HAG-65) | L |
 
 ## E1 — Crypto core (Rust)
 
@@ -90,7 +95,7 @@ One library every client and service uses. It wraps proven implementations and n
 |---|---|---|---|---|
 | E1.1 | Library selection ADR: ML-KEM-1024, ML-DSA-87, SLH-DSA-SHAKE-256s, Classic McEliece (6960119 or 6688128), SHAKE256, AES-256-GCM-SIV, Argon2id. Records constant-time evidence, licences, versions | E0.6 | ADR with pinned versions | S |
 | E1.2 ★ | Hybrid KEM: ML-KEM-1024 + Classic McEliece with a SHAKE256 combiner over both secrets and ciphertexts | E1.1 | `zaru::kem` with known-answer tests | M |
-| E1.3 ★ | Signatures: SLH-DSA-SHAKE-256s primary, ML-DSA-87 for size-bound uses | E1.1 | `zaru::sig` with known-answer tests | M |
+| E1.3 ★ | Signatures: SLH-DSA-SHAKE-256s only (PLAN-4; proposed D-008). ML-DSA-87 is a registered algorithm id in E1.5 and is not built | E1.1 | `zaru::sig` with known-answer tests | M |
 | E1.4 | AEAD, KDF and padding: AES-256-GCM-SIV, SHAKE256 KDF, size buckets | E1.1 | `zaru::aead`, `zaru::kdf`, `zaru::pad` | S |
 | E1.5 | Suite IDs and the SLH-DSA-signed policy list; downgrade rejection. Also the algorithm registry: every swappable function (hash, KDF, AEAD, KEM, signature, proof, PIR, OHTTP suite, attribute proof) has an algorithm id behind one interface; the MVP registers one default per function, so later options are added without API changes | E1.2, E1.3 | Versioned envelope format; algorithm registry | M |
 | E1.6 | Envelope API: symmetric record sealing; KEM-based sealing for channels | E1.2, E1.4, E1.5 | `seal()` and `open()` | M |
@@ -121,6 +126,10 @@ The STARK that proves "I'm an enrolled, non-revoked user, and this is my pseudon
 | E3.2 ★ | Account key hierarchy: `k_id`, `k_data`, device secrets, derivations, rotation (OP-3) | E3.1, E1.6, E0.9 | `AccountKeys` with create, seal, unseal, rotate | M |
 | E3.3 ★ | QR pairing: commitment and rendezvous in the QR code, hybrid KEM over OHTTP, short authentication string | E3.2, E14.1 | Phone-to-phone and phone-to-web pairing | M |
 | E3.4 | App PIN, idle lock, timed hold on risky actions | E3.2 | Stolen-device protections | M |
+| E3.5 ★ | Data-key epochs (proposed D-042, HAG-75 Q1, Q2): `AccountKeys.rotate` draws a new `k_data` from fresh randomness after device removal, suspected compromise and recovery; epoch-tagged records; lazy background re-lock spread out in time; new-kit prompt; delivery to remaining devices per E0.9 part 1 | E3.2, E6.2, E0.9 | Rotation in the core and Dart SDK; regression scenarios (D-025) | M (2–3 agent-weeks; with E0.9 spec, E6.7 and red team the one-time-keys set is 7–10) |
+| E3.6 | Spike: Apple's post-quantum keys in the iPhone security chip. Test only; reports strength level and fit with D-007 and D-009; nothing ships without the owner (HAG-63 Q3, card HAG-72) | E3.1 | Spike report | S |
+| E3.7 ★ | Key custody option "security chip": the sealing and wrapping keys stay in device hardware with face or fingerprint per use; `k_id` and the `k_data` derivations are unsealed in the app's process while in use, because the chip runs only AES and HMAC (`research/host-app-trust.md` §3, option B); phones only (proposed D-046, HAG-63 Q2) | E3.1, E3.2, E8.1 | `KeyCustody` mode with regression scenarios | Size and milestone: owner question DS-3 |
+| E3.8 ★ | Key custody option "separate Zaru app": the Zaru app holds keys and asks the user before an app uses them (proposed D-046, HAG-63 Q2; reverses "no new component", HAG-13) | E3.2, E8.1, E0.9 | Zaru app for iOS and Android; SDK hand-off | Size and milestone: owner question DS-3 |
 
 ## E4 — Transparency log
 
@@ -128,20 +137,23 @@ The STARK that proves "I'm an enrolled, non-revoked user, and this is my pseudon
 |---|---|---|---|---|
 | E4.1 | Merkle log service with SLH-DSA-signed heads, carrying membership roots, revocation roots, server keys, the policy list and release hashes | E1.3, E0.4 | API: append, inclusion proof, consistency proof | L |
 | E4.2 ★ | Client verification: store the last head, require consistency proofs, refuse roots that aren't consistent (split-view defense); cross-check through two endpoints | E4.1, E1.7a, E1.7b | `zaru::log::verify` | M |
-| E4.3 | Witness protocol and a reference witness | E4.1, H10 | Heads co-signed by ≥2 independent witnesses | M |
+| E4.3 | Witness protocol and a reference witness. Witnesses sign with SLH-DSA-SHAKE-256s only (HAG-64; proposed D-008); few do today, so the task includes a reference witness outside organizations can run as-is, and Zaru may need to recruit or fund them (owner question DS-5) | E4.1, H10 | Heads co-signed by ≥2 independent witnesses, each with SLH-DSA | M (3–5 agent-weeks, agent estimate: no research note sizes it) |
+| E4.4 ★ | Freshness window and key-change marks (proposed D-037; research D3, D4): new log entry type for anonymous marks; every client downloads the same marker delta; a device uploads only with a head no older than W (default 15 minutes, developer-set up to 24 hours), otherwise queues writes encrypted on the device; marks appended on data-key renewal (E3.5) and revocation (E7.2) | E4.1, E4.2, E0.9 | Log and client support; regression scenarios for a hidden mark and a stale head | M (3–5 agent-weeks) |
+| E4.5 ★ | Vault fingerprint (M4, developer option; proposed D-037, HAG-70 Q2b; research D7): a committed root over the vault logged per epoch, with write receipts, so a device can prove rollback of records it never saw | E4.4, E6.1, E11.2 | Optional per app; red team covers it | L (6–10 agent-weeks); scope question DS-4 |
 
 ## E5 — Anonymous identity service
 
 | ID | Task | Depends on | Deliverable | Size |
 |---|---|---|---|---|
 | E5.1 ★ | Enrollment: anonymous leaf insertion over OHTTP, authorized per OP-2; tree roots published to the log | E2.2, E3.2, E4.1, E14.2 | `enroll` endpoint | M |
-| E5.2 ★ | Compat sign-in: app-layer challenge, proof verification, nullifier store. **Deferred, not in the MVP:** compatibility mode waits for the owner's D-012 wording (ADR-0076); in strict mode the backend stores the nullifier | E2.5, E5.1 | `challenge` and `signin` endpoints | M |
+| E5.2 ★ | Compat sign-in. **Dropped for good** (PLAN-3: "Drop compatibility mode for good"); in strict mode the backend stores the nullifier | — | — | — |
 | E5.3 ★ | Strict-mode protocol: backend-issued challenge, proof verified against a log-consistent root; Zaru not contacted | E2.5, E4.2 | Protocol implemented in the core and documented for server SDKs | M |
-| E5.4 | OIDC provider (compat). **Deferred, not in the MVP, and cannot be built as first written:** no ES256 signer may be built (ADR-0076). What a compatibility path may use, if any, waits for the owner's D-012 wording | E5.2 | Defined once D-012 is reworded | L |
+| E5.4 | OIDC provider (compat). **Dropped for good** (PLAN-3) | — | — | — |
 | E5.5 | **Merged into E15.2** (plan review 1): signing-key custody and the rotation runbook now sit with the KMS adapters. With no ES256 key (ADR-0076), what remains to sign is log heads, the policy list, releases and, per E0.9, issuer roots | — | See E15.2 | — |
 | E5.6 | Projects: `app_id` registration and its binding to the app (ADR-0061). API keys only if the E0.9 meter design allows them (ADR-0042, ADR-0068). No mode or redirect URIs: there is one mode | E5.1 | Project config. M1 uses a static stub config | M |
 | E5.7 | Passkey, social and password migration bridges (post-MVP) | E5.1 | Migration paths from product.md | M |
-| E5.8 ★ | Attribute issuance for zero-knowledge authorization (ADR-0077, agent reading pending HAG-70): the issuer keeps its attribute tree, signs and publishes roots, and revokes, per E0.9 part 4. Issuer per the owner's answer to Q4 (open; owner-queue PLAN-6) | E2.7, E4.1, E12.3 | Issuer library with tests; roots verifiable by clients and server SDKs | M |
+| E5.8 ★ | Attribute issuance for zero-knowledge authorization (ADR-0077, confirmed on HAG-70): the issuer keeps its attribute tree, signs and publishes roots, and revokes, per E0.9 part 4. In the MVP the issuer is the app's own backend only (PLAN-6: "Only the app`s own backend, in the MVP") | E2.7, E4.1, E12.3 | Issuer library with tests; roots verifiable by clients and server SDKs | M |
+| E5.9 ★ | Backend key chain (proposed D-040; HAG-64): offline tooling for the developer's three master keys (any two sign; scope per owner question DS-2), medium-term keys and rotation statements; server SDK renews the backend's D-007 key automatically and presents the chain; client checks signatures, expiries, `app_id` and the bounded clock floor; listed apps also append each key to the log (record only) and the server SDK watches for keys it did not make | E0.9, E5.3, E4.1, E12.3 | Unlisted and listed modes with regression scenarios (rotation, lost master key, expired key, wrong `app_id`, missing log entry) | L (unlisted 5–8 agent-weeks, listed 2–4 more) |
 
 ## E6 — Private vault
 
@@ -152,6 +164,8 @@ The STARK that proves "I'm an enrolled, non-revoked user, and this is my pseudon
 | E6.3 | Private reads through PIR | E6.1, E11.2 | Reads reveal only the shard | M |
 | E6.4 | Basic multi-device sync: walk the address sequence; newest write wins per record (Lamport clocks inside the ciphertext) | E6.2, E6.3, E3.3 | Changes reach every paired device | M |
 | E6.5 | Sharing and revocation through PIR mailboxes (post-MVP) | E6.3 | `share()` and `revoke()` | L |
+| E6.6 ★ | Rollback detection on the device (proposed D-037; research D1, D2, D5, D8(a)): high-water marks per collection; hash-chained version vectors inside records; accept a new data key only if it matches the logged mark, alarm otherwise; each device keeps its encrypted copy and re-uploads lost records, spread out in time | E6.2, E6.4, E4.4 | Regression scenarios for rollback, withholding and a mismatched mark | M (4–6.5 agent-weeks; with E4.4 the availability set is 7–11) |
+| E6.7 ★ | Destroyable per-record keys for erase-everything deletes (proposed D-042, HAG-75 Q3; ADR-0071): random per-record key wrapped under an erasable key, shape chosen by E0.9 and the consultants; the docs say Zaru cannot force a misbehaving server to drop copies | E6.1, E6.2, E0.9 | Delete that destroys the key; tests | M (1.5–2.5 agent-weeks) |
 
 ## E7 — Recovery
 
@@ -189,7 +203,7 @@ The STARK that proves "I'm an enrolled, non-revoked user, and this is my pseudon
 | E9.1 | **Regression app** (D-025): a dummy Flutter app plus a Node test backend that exercises every public API in strict mode, the only mode in the MVP (ADR-0076). v0 runs against the stubs at M0; it grows with each feature and runs in CI on iOS, Android and Web | E8.2a, E0.7 | `apps/regression/`; CI job required on every PR | M, then continuous |
 | E9.2 | Full emulator: every MVP service, OHTTP relay and gateway, PIR, log, test devices | E0.5, E5.1, E5.6, E6.3, E4.1, E14.2 | `docker run zaruknowledge/emulator` matches production APIs | M |
 | E9.3 | CLI: `zaru init`, `zaru project create`, `zaru log verify` | E5.6 | Signed binaries for macOS, Linux, Windows | M |
-| E9.4 | Developer console: projects, usage, ciphertext-only request view; which algorithm and policy choices it offers waits for the owner's answer to Q6 (owner-queue PLAN-8) | E5.6, E6.1 | Web console (M4) | L |
+| E9.4 | Developer console: projects, usage, ciphertext-only request view; it offers only choices at or above the security floor (PLAN-8: "Only at or above the floor") | E5.6, E6.1 | Web console (M4) | L |
 | E9.5 | Docs site at zaruknowledge.com: quickstart, concepts, developer threat model, integration guide | E8.1, H1 | Docs site | M |
 | E9.6 | Usability study: three outside testers, zero to signed-in in under 60 minutes; agents fix every blocker found | E8.10, H8 | Study report with all blockers closed | S |
 
@@ -207,7 +221,7 @@ The STARK that proves "I'm an enrolled, non-revoked user, and this is my pseudon
 
 | ID | Task | Depends on | Deliverable | Size |
 |---|---|---|---|---|
-| E11.1 ★ | PIR spike: YPIR, SimplePIR and Spiral-family costs at target table sizes; sharding against anonymity set (OP-4). Recommends one scheme as the default behind the PIR algorithm id. Also costs whole-shard download (same privacy over a shard, no lattice assumption) for small tables such as the Merkle-path table; adopting it as a default needs the owner (D-013, plan review Q5) | E1.1 | ADR with cost per query and minimum shard size | M |
+| E11.1 ★ | PIR spike: YPIR, SimplePIR and Spiral-family costs at target table sizes; sharding against anonymity set (OP-4). Recommends one scheme as the default behind the PIR algorithm id. Also costs whole-shard download (same privacy over a shard, no lattice assumption) for small tables such as the Merkle-path table; adopting it as a default needs the owner (D-013). Owner on PLAN-7: "Yes, estimate the simpler way too" / note: "it's essentially up to the developer, but both options sound good" | E1.1 | ADR with cost per query and minimum shard size | M |
 | E11.2 | PIR service: sharded, autoscaled, cloud-neutral; serves vault reads and Merkle-path tables | E11.1, E6.1 | PIR query endpoint | L |
 | E11.3 | Path ORAM for hot collections (post-MVP) | E6.4 | Optional ORAM mode per collection | L |
 
@@ -239,7 +253,7 @@ Independent agents try to break what the other agents build. Each ★ task gets 
 | E13.2 ★ | Primitive attacks: NIST ACVP and known-answer vectors, differential tests against independent implementations, timing tests (dudect-style), misuse cases (nonce reuse, wrong suite, truncated ciphertext), fuzzing | E1.6 | Continuous suite; zero open breaks | M |
 | E13.3 ★ | ZK soundness attacks: detect under-constrained circuits, witness mutation, forged proofs, Fiat–Shamir transcript gaps, parameter checks against proven bounds; covers the attribute circuit (E2.7) from its first PR | E2.2 | Continuous suite; zero open breaks | M |
 | E13.4 ★ | Anonymity attacks: cross-session linkability (statistical indistinguishability of transcripts), split-view roots, size and timing correlation through OHTTP, revocation and enrollment leaks, nullifier reuse, linking through attribute proofs | E5.3, E6.3, E14.2 | Continuous suite; zero open breaks | M |
-| E13.5 ★ | Protocol attacks: replay, downgrade, pairing man-in-the-middle, recovery-kit misuse, stolen-device scenarios (OP-2, OP-3), backend impersonation on the strict-mode channel, attribute issuance and revocation misuse | E5.3, E3.3, E7.2, E5.8 | Continuous suite; zero open breaks | M |
+| E13.5 ★ | Protocol attacks: replay, downgrade, pairing man-in-the-middle, recovery-kit misuse, stolen-device scenarios (OP-2, OP-3), backend impersonation on the strict-mode channel (including a stolen master key and listed-app refusal), attribute issuance and revocation misuse, hidden key changes and rollback (E4.4, E6.6), data-key renewal and record-key destruction (E3.5, E6.7; 1–1.5 agent-weeks for these briefs) | E5.3, E3.3, E7.2, E5.8 | Continuous suite; zero open breaks | M |
 
 ## E14 — Network privacy
 
@@ -255,7 +269,7 @@ Independent agents try to break what the other agents build. Each ★ task gets 
 | ID | Task | Depends on | Deliverable | Size |
 |---|---|---|---|---|
 | E15.1 | Continuous deployment to cloud A: dev, staging, prod | E0.3, E0.4 | Hosted environments | M |
-| E15.2 | KMS adapter per cloud; ADR confirming ML-DSA-87 and SLH-DSA support per provider. Absorbs E5.5: custody of the production signing keys (log heads, policy list, releases, issuer roots per E0.9) as the owner answers owner-queue entry H2-1, otherwise an ADR, and the rotation runbook | E0.3, E1.3 | `zaru::kms` adapters; private signing keys never leave the custody boundary (KMS per D-020, or what the owner's H2-1 answer sets), with no plaintext export; rotation runbook | M |
+| E15.2 | KMS adapter per cloud; ADR confirming SLH-DSA-SHAKE-256s support per provider (ML-DSA-87 is not built, PLAN-4). Absorbs E5.5: custody of the production signing keys (log heads, policy list, releases, issuer roots per E0.9) as the owner answers owner-queue entry H2-1, otherwise an ADR, and the rotation runbook | E0.3, E1.3 | `zaru::kms` adapters; private signing keys never leave the custody boundary (KMS per D-020, or what the owner's H2-1 answer sets), with no plaintext export; rotation runbook | M |
 | E15.3 | Observability with no identifiers or IPs; SLOs; alerting; incident runbooks agents can follow | E15.1 | Dashboards and runbooks | M |
 | E15.4 | Backups and disaster recovery for the log, membership tree, nullifier store and ciphertext | E15.1 | Restore drill passed | M |
 | E15.5 | Second cloud, active-active | E15.1, E15.2, H2 | Survives the loss of one cloud | L |
@@ -266,6 +280,7 @@ Independent agents try to break what the other agents build. Each ★ task gets 
 | ID | Task | Depends on | Deliverable | Size |
 |---|---|---|---|---|
 | E16.1 | ZK attribute policies. **Merged into the MVP** (ADR-0077, plan review 1) as E2.7, E5.8 and E8.12, all in M3 | — | See E2.7, E5.8, E8.12 | — |
+| E16.2 | Copies at independent storage operators, after M4 (proposed D-047; HAG-70 Q5; research D9). Each operator, contract and cost goes to the owner first (stop condition 6) | E15.5, E4.5 | Client writes to several operators and reads from any | L (3–6 agent-weeks, plus contracts) |
 
 ## Parallel tracks
 
@@ -311,6 +326,8 @@ Standing rules live in `CLAUDE.md`. In brief:
 | Split-view deanonymization before witnesses exist | Two-endpoint cross-check; red-team attack; witnesses at M4 | E4.2, E13.4, E4.3 |
 | No independent relay at beta | Labelled self-run relay until M4; relay contract is an owner task | E14.2, H9 |
 | Audit lead time | Book in week 1 | H5 |
-| ZK authorization grows M3 (agent reading of ADR-0077, pending HAG-70) | Design with no signature check inside the circuit; issuer per the owner's answer to Q4 (open; owner-queue PLAN-6); tell the audit firms the added scope at booking | E0.9, E2.7, H5 |
+| ZK authorization grows M3 (ADR-0077, confirmed on HAG-70; about 15–22 agent-weeks in all) | Design with no signature check inside the circuit; issuer is the app's own backend (PLAN-6), with a minimum group size; tell the audit firms the added scope at booking | E0.9, E2.7, H5 |
+| Docs sync 1 adds about 19–33 agent-weeks to M3 (E3.5, E4.4, E5.9, E6.6, E6.7 and their E0.9 and red-team parts) | Spec parts reviewed in parallel; sizes re-checked once E0.9 lands; audit firms told the added scope | E0.9, H5 |
+| No witness signs with SLH-DSA at M4 | Reference witness outside parties can run; recruiting or funding goes to the owner (DS-5) | E4.3, H10 |
 | Flutter web loads server-delivered code | No web release until signed bundles exist (ADR-0078); web builds before then carry the lower-assurance statement (ADR-0068); signed bundles at M4 | E12.11 |
 | Small early anonymity set | One global tree; published set-size metrics | E5.1 |
