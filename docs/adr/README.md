@@ -63,8 +63,8 @@ Three sections of `architecture.md` have no record: Threat model, Open protocol 
 | [0031](0031-crypto-baseline-and-agility.md) | Cryptographic baseline and crypto agility | Proposed | Cryptographic baseline | — |
 | [0032](0032-components-and-what-each-learns.md) | Components and what each learns | Proposed | Components; What each component learns | — |
 | [0033](0033-device-key-hierarchy.md) | Keys on the device | Proposed | Keys on the device | OP-1, OP-2, OP-3 |
-| [0034](0034-sign-in-design.md) | Sign-in: global membership tree, proof statement and the two flows | Proposed | Sign-in | OP-1, OP-2, OP-6, OP-7 |
-| [0035](0035-vault-design.md) | Vault: write, read, query and sync | Proposed | Vault | OP-4, OP-5 |
+| [0034](0034-sign-in-design.md) | Sign-in: global membership tree, proof statement and strict mode | Proposed | Sign-in | OP-1, OP-2, OP-6, OP-7 |
+| [0035](0035-vault-design.md) | Vault: write, read, query, sync and withholding | Proposed | Vault | OP-4, OP-5 |
 | [0036](0036-pairing-a-second-device.md) | Pairing a second device | Proposed | Pairing a second device | OP-2 |
 | [0037](0037-recovery-flow.md) | Recovery flow from the printed kit | Proposed | Recovery (MVP) | OP-1, OP-3 |
 | [0038](0038-transparency-and-split-view-defence.md) | Transparency log and split-view defence | Proposed | Transparency and split-view defense | — |
