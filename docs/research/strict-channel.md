@@ -1,4 +1,4 @@
-# Research: the strict-mode channel — how the client learns the backend's key, and what protects the traffic
+# Research: the strict-mode channel — how the client learns the backend's key, and what protects the traffic.
 
 2026-12-09 · Research for owner-queue entries E0.6-35 (hive card HAG-64, red-team finding S4) and E0.6-36 (hive card HAG-65, red-team finding S5) · Status: **research only, decides nothing**
 
