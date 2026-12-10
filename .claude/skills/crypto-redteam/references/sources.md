@@ -44,8 +44,10 @@ condition 5).
   (recorded by `docs/reviews/d007-hqc/1-redteam.md`; sizes in Table 9).
 - [HQC-TIMING] Q. Guo, C. Hlauschek, T. Johansson, N. Lahr, A. Nilsson,
   R. L. Schröder, "Don't Reject This: Key-Recovery Timing Attacks Due to
-  Rejection-Sampling in HQC and BIKE", TCHES 2022(3). UNVERIFIED in this
-  edit: read it before citing a section.
+  Rejection-Sampling in HQC and BIKE", IACR ePrint 2021/1485 (title and
+  authors confirmed on the ePrint page by `docs/reviews/skill-hqc/1-redteam.md`);
+  cited as TCHES 2022(3):223-263 by [HQC-SPEC] v5.1 reference [24]. The paper
+  itself is UNVERIFIED: read it before citing a section.
 - [MCE-SPEC] The Classic McEliece team, *Classic McEliece: conservative
   code-based cryptography: cryptosystem specification* (NIST round 4
   submission). Classic McEliece is a registered, unbuilt id since HAG-18;
@@ -83,7 +85,8 @@ condition 5).
 - [SCHMIEG24] S. Schmieg, *Unbindable Kemmy Schmidt: ML-KEM is neither
   MAL-BIND-K-CT nor MAL-BIND-K-PK*, IACR ePrint 2024.
 - [MCBITS] D. J. Bernstein, T. Chou, P. Schwabe, *McBits: Fast Constant-Time
-  Code-Based Cryptography*, CHES 2013.
+  Code-Based Cryptography*, CHES 2013. No checklist item cites it since HAG-18
+  (Classic McEliece is not built); kept for a review that finds McEliece code.
 
 ## Implementation attacks
 

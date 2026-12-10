@@ -48,7 +48,8 @@ red-team briefs are "written without the implementer's notes").
    "Cryptographic baseline"): SHAKE256, Keccak-committed STARKs, ML-KEM-1024
    with HQC-5 (D-007 as changed on HAG-18), SLH-DSA-SHAKE-256s,
    AES-256-GCM-SIV, Argon2id, LWE-based PIR, HPKE with the hybrid KEM. HQC
-   code written before FIPS 207 is final is a finding (D-007). A primitive not
+   code written before FIPS 207 is final, or with a library that has not
+   passed the ADR-0079 checks, is a finding (D-007). A primitive not
    on the list is a finding (for example Classic McEliece or ML-DSA built and
    used, both registered ids only; X25519, ChaCha20-Poly1305, HKDF-SHA-256). A hand-rolled primitive
    is a finding (CLAUDE.md non-negotiables; libraries are pinned in ADR-0079).
