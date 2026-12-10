@@ -19,7 +19,8 @@ tokio = { version = "=1.54.1", default-features = false, features = ["rt-multi-t
 tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["std", "registry"] }
 tower = { version = "=0.5.3", default-features = false, features = ["util"] }
-# For one call, dup2, in zaru-log (silence_std_streams). Already in the graph
+# For three calls in zaru-log: dup2 (silence_std_streams), setrlimit and
+# prctl (harden_process). Already in the graph
 # through tokio, and approved with ADR-0079 (E1.1); same exact version.
 libc = { version = "=0.2.191", default-features = false }
 

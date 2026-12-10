@@ -21,8 +21,9 @@ zaru-log.workspace = true
 [dev-dependencies]
 tower.workspace = true
 
-# An audited crate: the workspace lints at "deny", not "forbid", so its one
-# audited spot (src/net.rs, the accept call) can allow itself. The spots are
+# An audited crate: the workspace lints at "deny", not "forbid", so its two
+# audited spots (src/net.rs, the accept call; src/lib.rs, the runtime's
+# fixed thread name) can allow themselves. The spots are
 # listed in log/tests/structure.rs, which fails on any other allow. A new
 # service uses `[lints] workspace = true`.
 [lints.rust]

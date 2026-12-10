@@ -8,16 +8,33 @@
 //! log line, and the guarantee lives in its types, not in a scan of the
 //! source:
 //!
-//! - **Nothing else can reach the log store (the runtime guarantee).** The
-//!   first thing a service's `main` does, through `zaru_service::run`, is
+//! - **What the runtime guarantee covers.** A service's `main` is one
+//!   call, `zaru_service::run`, and the service's routes and catalogs are
+//!   built inside it, by closures (`log/tests/structure.rs` checks the
+//!   shape of every `main`). `run`'s first act is
 //!   [`silence_std_streams`]: file descriptors 0, 1 and 2 are pointed at
-//!   `/dev/null` before the async runtime or any other code runs. So
-//!   `println!`, a panic message, an allocation-failure or stack-overflow
-//!   message, a thread name, a child process, a `Result` returned from
-//!   `main`, or anything else written to stdin, stdout or stderr goes
-//!   nowhere. This crate writes log lines to one dedicated sink, a Unix
-//!   stream socket named by `ZARU_LOG_SOCKET` ([`sink_from_env`]), and
-//!   nothing else in the workspace opens it.
+//!   `/dev/null` before the async runtime or any code of the service runs.
+//!   So what is *written to those descriptors*, by `println!`, a panic
+//!   message, an allocation-failure or stack-overflow message, a child
+//!   process, a `Result` returned from `main` or anything else, goes
+//!   nowhere. Its second act is [`harden_process`]: no core dump (the core
+//!   size limit is 0, and on Linux the process is not dumpable, which also
+//!   hides `/proc/<pid>` details from other users). This crate writes log
+//!   lines to one dedicated sink, a Unix stream socket named by
+//!   `ZARU_LOG_SOCKET` ([`sink_from_env`]), and nothing else in the
+//!   workspace opens it.
+//! - **What it does not cover.** State the operating system keeps and shows
+//!   without a write to a descriptor: a thread's name (shown by `ps`,
+//!   `/proc` and crash reports), the exit status, and the process's
+//!   arguments and environment (the operator's configuration). Build checks
+//!   refuse the accidental ways to set the first two: clippy refuses naming
+//!   a thread (`std::thread::Builder::name`, tokio's `thread_name` and
+//!   `thread_name_fn`) and ending the process (`std::process::exit`,
+//!   `std::process::abort`), and `run` exits only with fixed codes. Other
+//!   channels a service's code could open on purpose (a socket, syslog, a
+//!   catalog entry chosen from data) are review scope. macOS crash reports
+//!   are a concern of a developer's machine, not of production. ADR-0081
+//!   has the full list.
 //! - **Every line matches a strict schema built only from catalog values.**
 //!   [`Schema::validate`] accepts a line only if it has exactly the shape
 //!   below and every value is an entry of a catalog the service declared
@@ -70,7 +87,7 @@
 use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::io::Write;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use tracing::Subscriber;
@@ -800,8 +817,10 @@ fn push_str_field(out: &mut String, name: &str, value: Option<&str>) {
     out.push('"');
 }
 
-/// Counts events the layer dropped because they did not come from
-/// [`Event::emit`] (a library's events, for example).
+/// Counts log events the layer dropped: events that did not come from
+/// [`Event::emit`] (a library's events, for example), lines that failed
+/// the schema, and lines the sink did not take whole (a failed or partial
+/// write).
 #[derive(Debug, Default)]
 pub struct DropCounter(AtomicU64);
 
@@ -826,6 +845,9 @@ pub struct SchemaLayer {
     drops: Arc<DropCounter>,
     max: MaxLevel,
     schema: Schema,
+    /// The last write stopped part way through a line (changed only while
+    /// the writer's lock is held).
+    torn: AtomicBool,
 }
 
 impl SchemaLayer {
@@ -842,8 +864,38 @@ impl SchemaLayer {
             drops,
             max,
             schema,
+            torn: AtomicBool::new(false),
         }
     }
+}
+
+/// Write `line` (which ends in a newline) to `w`, after a newline first if
+/// `resync`. Returns whether the whole line was written, and whether the
+/// sink is now part way through a line (a fragment, or a resync newline
+/// that never went out).
+fn write_line(w: &mut dyn Write, line: &[u8], resync: bool) -> (bool, bool) {
+    let start = usize::from(resync);
+    let mut buf = Vec::with_capacity(start + line.len());
+    if resync {
+        buf.push(b'\n');
+    }
+    buf.extend_from_slice(line);
+    let mut written = 0;
+    while written < buf.len() {
+        match w.write(&buf[written..]) {
+            Ok(0) => break,
+            Ok(n) => written += n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => break,
+        }
+    }
+    if written == buf.len() {
+        return (w.flush().is_ok(), false);
+    }
+    // Failed part way. The sink is mid-line if a fragment of the line went
+    // out, or if the newline owed from before did not.
+    let torn = (written == 0 && resync) || (written > start && written < buf.len());
+    (false, torn)
 }
 
 impl<S: Subscriber> Layer<S> for SchemaLayer {
@@ -866,11 +918,20 @@ impl<S: Subscriber> Layer<S> for SchemaLayer {
             self.drops.add();
             return;
         }
-        if let Ok(mut w) = self.writer.lock() {
-            // A failed write loses one log line; there is nowhere safe to
-            // report it, so it is dropped.
-            let _ = w.write_all(line.as_bytes());
-            let _ = w.flush();
+        let Ok(mut w) = self.writer.lock() else {
+            self.drops.add();
+            return;
+        };
+        // A failed or partial write loses the line: there is nowhere safe
+        // to report it, so it is counted. After a partial write the sink
+        // holds a fragment with no newline; the next write starts with a
+        // newline, so the collector, which splits on newlines and drops a
+        // line that fails the schema, loses only the fragment.
+        let resync = self.torn.load(Ordering::Relaxed);
+        let (ok, torn) = write_line(&mut *w, line.as_bytes(), resync);
+        self.torn.store(torn, Ordering::Relaxed);
+        if !ok {
+            self.drops.add();
         }
     }
 }
@@ -931,7 +992,13 @@ pub fn no_sink() -> SharedWriter {
 
 /// Connect to the log sink at `path`: a Unix stream socket, one line per
 /// event. The read half is shut: the sink only receives. A write that
-/// blocks for more than a second fails, and that line is lost.
+/// blocks for more than a second fails, and that line is lost and counted
+/// in the [`DropCounter`]. The stream is opened once, at start, and never
+/// reopened: if the collector goes away, every later line is lost (and
+/// counted) until the service restarts. After a partial write the next
+/// line starts with a newline; the collector splits on newlines and drops
+/// any line that fails [`Schema::validate`], so it loses only the
+/// fragment.
 #[cfg(unix)]
 pub fn connect_sink(path: &std::path::Path) -> std::io::Result<SharedWriter> {
     let stream = std::os::unix::net::UnixStream::connect(path)?;
@@ -982,7 +1049,7 @@ pub fn silence_std_streams() -> Result<(), SilenceError> {
 
 /// `dup2(from, to)`: make `to` refer to the file `from` refers to. Whether
 /// it worked.
-// Audited spot (log/tests/structure.rs): the one `unsafe` block in the
+// Audited spot (log/tests/structure.rs): the first `unsafe` block in the
 // services workspace.
 #[cfg(unix)]
 #[allow(unsafe_code)]
@@ -993,6 +1060,61 @@ fn point_fd_at(from: std::os::fd::RawFd, to: std::os::fd::RawFd) -> bool {
     // numbers, not to the files, so they stay valid and now reach
     // `/dev/null`; no Rust object owns 0 to 2 in a way the swap breaks.
     unsafe { libc::dup2(from, to) == to }
+}
+
+/// The process could not be hardened. The service must not start.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HardenError;
+
+/// Make sure a crash leaves no copy of the process's memory: set the core
+/// file size limit (soft and hard) to 0, and on Linux mark the process not
+/// dumpable (`PR_SET_DUMPABLE` 0), which also makes its `/proc/<pid>`
+/// entries, thread names among them, readable only by root, and refuses
+/// `ptrace` by other processes of the same user. `zaru_service::run` calls
+/// it right after [`silence_std_streams`]. A crash (a stack overflow, a
+/// double panic, an allocation failure) still ends the process with a
+/// signal; it writes no core.
+#[cfg(unix)]
+pub fn harden_process() -> Result<(), HardenError> {
+    if forbid_core_dumps() {
+        Ok(())
+    } else {
+        Err(HardenError)
+    }
+}
+
+/// Services run only on Unix.
+#[cfg(not(unix))]
+pub fn harden_process() -> Result<(), HardenError> {
+    Err(HardenError)
+}
+
+/// `setrlimit(RLIMIT_CORE, 0)` and, on Linux, `prctl(PR_SET_DUMPABLE, 0)`.
+/// Whether both worked.
+// Audited spot (log/tests/structure.rs): the second `unsafe` block in the
+// services workspace.
+#[cfg(unix)]
+#[allow(unsafe_code)]
+fn forbid_core_dumps() -> bool {
+    let none = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: `none` is a valid `rlimit` that lives for the call, and
+    // `setrlimit` only reads it. Lowering a limit needs no privilege.
+    let limited = unsafe { libc::setrlimit(libc::RLIMIT_CORE, &none) } == 0;
+    #[cfg(target_os = "linux")]
+    let undumpable = {
+        let zero: libc::c_ulong = 0;
+        // SAFETY: `PR_SET_DUMPABLE` takes one integer argument (0 or 1);
+        // the rest are unused and passed as 0, as prctl(2) asks. It
+        // changes only this process's dumpable flag.
+        let done = unsafe { libc::prctl(libc::PR_SET_DUMPABLE, zero, zero, zero, zero) };
+        done == 0
+    };
+    #[cfg(not(target_os = "linux"))]
+    let undumpable = true;
+    limited && undumpable
 }
 
 /// Replace the panic hook with one that logs a fixed event: no payload and

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The runtime PoC crate's library: what a service's `main` does through
 // `zaru_service::run` before any of its own code, in the same order:
-// silence the standard streams, then start logging to the sink. With
+// silence the standard streams, harden the process, then start logging to
+// the sink. With
 // POC_CONTROL set, the silencing is skipped, to show that each PoC does
 // leak without the runtime guarantee.
 use std::sync::Arc;
@@ -22,6 +23,7 @@ pub const ID: &str = "user-7f3a9c";
 pub fn start() -> String {
     if std::env::var_os("POC_CONTROL").is_none() {
         zaru_log::silence_std_streams().expect("silence");
+        zaru_log::harden_process().expect("harden");
     }
     let sink = zaru_log::sink_from_env().expect("sink");
     let schema = Schema::new().messages::<M>();

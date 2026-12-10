@@ -18,9 +18,11 @@
 //! - logging through the `zaru-log` crate, whose events are typed: no free
 //!   text, no identifiers. This crate does not depend on `tracing`;
 //! - the runtime guarantee: [`run`] first points stdin, stdout and stderr at
-//!   `/dev/null`, so nothing written there reaches a log; log lines go to
-//!   the sink `ZARU_LOG_SOCKET` names, each checked against the service's
-//!   [`Schema`].
+//!   `/dev/null`, so nothing written there reaches a log, then turns off
+//!   core dumps; log lines go to the sink `ZARU_LOG_SOCKET` names, each
+//!   checked against the service's [`Schema`]. What it does not cover
+//!   (thread names, the exit status) is in `zaru_log`'s crate docs and
+//!   ADR-0081.
 //!
 //! The server must never learn identities or IP addresses: nothing here
 //! reads the peer address, and clippy refuses code in the services
@@ -344,22 +346,55 @@ pub fn schema(config: &Config, service: Schema) -> Schema {
         .port(config.admin_listen.port())
 }
 
-/// A service's whole `main`: point stdin, stdout and stderr at `/dev/null`
-/// first, before anything else runs, then install the panic hook, read
-/// `ZARU_LOG` and the configuration, connect the log sink
-/// (`ZARU_LOG_SOCKET`), start logging with the schema of [`schema`], and
-/// serve `routes` on the public listener and the metrics on the admin
-/// listener. `service` holds the service's own log catalogs. Returns the
-/// exit code; failures before logging starts exit with code 2 and print
-/// nothing (there is nowhere to print).
-pub fn run(routes: Router, service: Schema) -> ExitCode {
+/// A service's whole `main`, which is this one call and nothing else
+/// (`log/tests/structure.rs` checks the shape):
+///
+/// ```ignore
+/// fn main() -> ExitCode {
+///     zaru_service::run(my_routes, || Schema::new().messages::<MyMessage>())
+/// }
+/// ```
+///
+/// In order: point stdin, stdout and stderr at `/dev/null`, before
+/// anything else runs; harden the process (no core dump); install the
+/// panic hook; read `ZARU_LOG` and the configuration; connect the log sink
+/// (`ZARU_LOG_SOCKET`); start logging with the schema of [`schema`]; and
+/// serve the public router on the public listener and the metrics on the
+/// admin listener. `routes` builds the service's router and `service` its
+/// log catalogs; both are closures, called only after the streams are
+/// silent and the panic hook is ours, so nothing the service builds can
+/// print. The runtime's threads have one fixed name.
+///
+/// Exit codes are fixed: 0 after a clean shutdown; 1 if the runtime or a
+/// listener failed, or the service's code panicked on the main thread; 2
+/// if the service could not start (the streams, the hardening, the log
+/// level, the sink, logging or the configuration), with nothing printed.
+/// Nothing else in the services workspace ends the process: clippy refuses
+/// `std::process::exit` and `std::process::abort`. A crash that aborts (a
+/// stack overflow, a double panic, an allocation failure) ends it with
+/// SIGABRT and writes no core.
+pub fn run(routes: impl FnOnce() -> Router, service: impl FnOnce() -> Schema) -> ExitCode {
     // First, before the runtime or any other code: nothing written to the
     // standard streams from here on, by any code, reaches a log.
     if zaru_log::silence_std_streams().is_err() {
         return ExitCode::from(2);
     }
+    // Second: a crash writes no core, and /proc shows nothing to others.
+    if zaru_log::harden_process().is_err() {
+        return ExitCode::from(2);
+    }
     // A panic from here on writes no payload.
     zaru_log::install_panic_hook();
+    // A panic in the service's code (its closures, or a future on the main
+    // thread) ends `run` with a fixed code, not std's.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| start(routes, service)))
+        .unwrap_or(ExitCode::FAILURE)
+}
+
+/// The name of every thread of the runtime: fixed, so no data names one.
+pub const RUNTIME_THREAD_NAME: &str = "zaru-worker";
+
+fn start(routes: impl FnOnce() -> Router, service: impl FnOnce() -> Schema) -> ExitCode {
     let Ok(level) = MaxLevel::from_env() else {
         return ExitCode::from(2);
     };
@@ -373,8 +408,8 @@ pub fn run(routes: Router, service: Schema) -> ExitCode {
         }
     };
     let schema = match &config {
-        Ok(config) => schema(config, service),
-        Err(_) => schema(&Config::default(), service),
+        Ok(config) => schema(config, service()),
+        Err(_) => schema(&Config::default(), service()),
     };
     let metrics = Arc::new(Metrics::default());
     if zaru_log::init(level, sink, schema, metrics.log_drop_counter()).is_err() {
@@ -386,10 +421,7 @@ pub fn run(routes: Router, service: Schema) -> ExitCode {
             .emit();
         return ExitCode::from(2);
     };
-    let runtime = match tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-    {
+    let runtime = match runtime() {
         Ok(r) => r,
         Err(_) => {
             Event::error(SkeletonMessage::RuntimeFailed)
@@ -398,7 +430,7 @@ pub fn run(routes: Router, service: Schema) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let public = public_router(routes, metrics.clone());
+    let public = public_router(routes(), metrics.clone());
     let admin = admin_router(metrics);
     match runtime.block_on(serve(config, public, admin)) {
         Ok(()) => ExitCode::SUCCESS,
@@ -409,6 +441,17 @@ pub fn run(routes: Router, service: Schema) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// The async runtime, its threads named [`RUNTIME_THREAD_NAME`].
+// Audited spot (log/tests/structure.rs): the one thread name in the
+// services workspace, a constant.
+#[allow(clippy::disallowed_methods)]
+fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
+    tokio::runtime::Builder::new_multi_thread()
+        .thread_name(RUNTIME_THREAD_NAME)
+        .enable_all()
+        .build()
 }
 
 async fn shutdown_signal() {

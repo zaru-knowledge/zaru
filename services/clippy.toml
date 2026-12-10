@@ -7,7 +7,12 @@
 # - the log stream (stdout, stderr), by macro, by handle or by a child
 #   process that inherits it, or a file opened on it (/dev/stdout);
 # - the panic hook, which zaru-log owns so that a panic writes no payload;
-# - the peer address, so no code can read where a connection comes from.
+# - the peer address, so no code can read where a connection comes from;
+# - a thread's name, which the operating system shows to other processes
+#   (`ps`, /proc) and copies into crash reports, whatever the standard
+#   streams point at; the runtime's threads have one fixed name;
+# - the exit status, which the platform records: only zaru_service::run
+#   ends a service, with fixed codes.
 #
 # The workspace sets each lint to "forbid" (Cargo.toml), so an `#[allow]` in
 # a service is a compile error. The two audited crates (zaru-log and the
@@ -18,8 +23,10 @@
 # protected-path change.
 #
 # These rules catch accidental leaks. The guarantee is at run time: every
-# service points stdin, stdout and stderr at /dev/null first thing, and
-# logs go to one sink in a strict schema (zaru-log; ADR-0081).
+# service points stdin, stdout and stderr at /dev/null first thing, turns
+# off core dumps, and logs go to one sink in a strict schema (zaru-log;
+# ADR-0081). Thread names and the exit status never pass through the
+# streams, so for them these rules are the check (ADR-0081).
 #
 # Clippy matches these paths on what the code resolves to, so a rename
 # (`use std::io::stdout as s`), a re-export or a macro from another crate
@@ -46,6 +53,15 @@ disallowed-methods = [
     # The panic hook belongs to zaru_log: a panic writes no payload.
     { path = "std::panic::set_hook", reason = "zaru_log owns the panic hook" },
     { path = "std::panic::take_hook", reason = "zaru_log owns the panic hook" },
+    # Thread names: the OS shows them to other processes and in crash
+    # reports. The runtime's threads have one fixed name (zaru_service).
+    { path = "std::thread::Builder::name", reason = "a thread name is visible outside the process; leave threads unnamed" },
+    { path = "tokio::runtime::Builder::thread_name", reason = "a thread name is visible outside the process; zaru_service::run names the runtime's threads" },
+    { path = "tokio::runtime::Builder::thread_name_fn", reason = "a thread name is visible outside the process; zaru_service::run names the runtime's threads" },
+    # The exit status is recorded by the platform: zaru_service::run alone
+    # ends a service, with fixed codes.
+    { path = "std::process::exit", reason = "the exit status is recorded outside the log schema; return from zaru_service::run" },
+    { path = "std::process::abort", reason = "ends the process outside zaru_service::run; return from it" },
     # The peer address. The skeleton accepts connections in one audited
     # spot (skeleton/src/net.rs) and drops the address there.
     { path = "axum::serve::Listener::accept", reason = "returns the peer address; serve through zaru_service::serve" },

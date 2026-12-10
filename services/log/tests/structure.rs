@@ -79,12 +79,15 @@ const AUDITED_SPOTS: &[(&str, usize)] = &[
     ("log/tests/structure.rs", 2),
     // The one accept call; the peer address is dropped there.
     ("skeleton/src/net.rs", 1),
+    // The one thread name: the runtime's, a constant.
+    ("skeleton/src/lib.rs", 1),
     // Starts the skeleton binary to check what it writes.
     ("skeleton/tests/run.rs", 1),
 ];
 
-/// The one allow of `unsafe_code`: the dup2 call of `silence_std_streams`.
-const UNSAFE_SPOTS: &[(&str, usize)] = &[("log/src/lib.rs", 1)];
+/// The two allows of `unsafe_code`: the dup2 call of `silence_std_streams`
+/// and the setrlimit and prctl calls of `harden_process`.
+const UNSAFE_SPOTS: &[(&str, usize)] = &[("log/src/lib.rs", 2)];
 
 /// Exactly the rules `clippy.toml` holds, by key. Compared both ways with
 /// the parsed file: a rule missing, commented out or added fails.
@@ -112,6 +115,11 @@ const EXPECTED_RULES: &[(&str, &[&str])] = &[
             "std::fs::copy",
             "std::panic::set_hook",
             "std::panic::take_hook",
+            "std::thread::Builder::name",
+            "tokio::runtime::Builder::thread_name",
+            "tokio::runtime::Builder::thread_name_fn",
+            "std::process::exit",
+            "std::process::abort",
             "axum::serve::Listener::accept",
             "axum::serve::IncomingStream::remote_addr",
             "axum::Router::into_make_service_with_connect_info",
@@ -942,19 +950,118 @@ fn every_source_file_passes_the_scan() {
     }
 }
 
-/// Whether the token stream holds `zaru_service :: run (`.
-fn calls_run(src: &str) -> bool {
+/// Why a binary's source is not one `main` whose body is exactly one call
+/// `zaru_service::run(a, b)`, each argument a closure or a path, or `None`.
+/// That shape means nothing the service builds (its routes, its catalogs)
+/// runs before `run` has silenced the standard streams and installed the
+/// panic hook (review 4, B1: `run(routes(), ..)` built the router first,
+/// and a panic there printed its payload).
+fn main_shape_problem(src: &str) -> Option<String> {
     let t = tokens(src);
-    t.windows(5).any(|w| {
-        w[0] == "zaru_service" && w[1] == ":" && w[2] == ":" && w[3] == "run" && w[4] == "("
-    })
+    let is_word = |s: &str| s.chars().all(|c| c.is_alphanumeric() || c == '_');
+    // `fn main` or `fn r#main`, exactly once.
+    let mains: Vec<usize> = (0..t.len())
+        .filter(|&i| {
+            t[i] == "fn"
+                && (t.get(i + 1).map(String::as_str) == Some("main")
+                    || t[i + 1..]
+                        .iter()
+                        .take(3)
+                        .map(String::as_str)
+                        .eq(["r", "#", "main"]))
+        })
+        .collect();
+    if mains.len() != 1 {
+        return Some(format!("{} definitions of main, not one", mains.len()));
+    }
+    let at = mains[0];
+    if at > 0 && t[at - 1] == "]" {
+        return Some("an attribute on main (it would run code first)".to_owned());
+    }
+    let name_end = if t[at + 1] == "main" { at + 2 } else { at + 4 };
+    let open = name_end + t[name_end..].iter().position(|x| x == "{")?;
+    let signature = t[name_end..open].join(" ");
+    if signature != "( ) - > ExitCode" && signature != "( ) - > std : : process : : ExitCode" {
+        return Some(format!(
+            "main's signature is `{signature}`, not `() -> ExitCode`"
+        ));
+    }
+    // The body, to the matching brace.
+    let mut depth = 0;
+    let mut close = None;
+    for (i, x) in t.iter().enumerate().skip(open) {
+        match x.as_str() {
+            "{" => depth += 1,
+            "}" => {
+                depth -= 1;
+                if depth == 0 {
+                    close = Some(i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let body = &t[open + 1..close?];
+    let head = ["zaru_service", ":", ":", "run", "("];
+    if body.len() < head.len() + 1
+        || !body[..head.len()].iter().map(String::as_str).eq(head)
+        || body.last().map(String::as_str) != Some(")")
+    {
+        return Some(format!(
+            "main's body is `{}`, not one call zaru_service::run(..)",
+            body.join(" ")
+        ));
+    }
+    // The arguments, split at top-level commas; the call's `(` must close
+    // at the body's last token.
+    let inner = &body[head.len()..body.len() - 1];
+    let mut args: Vec<Vec<&str>> = vec![Vec::new()];
+    let mut depth = 0i32;
+    for x in inner {
+        match x.as_str() {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth -= 1,
+            "," if depth == 0 => {
+                args.push(Vec::new());
+                continue;
+            }
+            _ => {}
+        }
+        if depth < 0 {
+            return Some("main's body is more than one call".to_owned());
+        }
+        args.last_mut().unwrap().push(x.as_str());
+    }
+    if args.last().is_some_and(Vec::is_empty) {
+        args.pop();
+    }
+    if args.len() != 2 {
+        return Some(format!(
+            "zaru_service::run takes 2 arguments, not {}",
+            args.len()
+        ));
+    }
+    for arg in &args {
+        let closure = arg.starts_with(&["|", "|"]) || arg.starts_with(&["move", "|", "|"]);
+        let path =
+            !arg.is_empty() && is_word(arg[0]) && arg.iter().all(|x| *x == ":" || is_word(x));
+        if !closure && !path {
+            return Some(format!(
+                "argument `{}` of zaru_service::run is neither a closure nor a path: it would run before the streams are silenced",
+                arg.join(" ")
+            ));
+        }
+    }
+    None
 }
 
 #[test]
-fn every_binary_starts_through_run_and_run_silences_first() {
-    // Every binary of every member goes through `zaru_service::run`, which
-    // applies the runtime guarantee (red team 3, B2: an accidental `main`
-    // of its own would skip it).
+fn every_binary_is_one_call_to_run_and_run_silences_first() {
+    // Every binary of every member is exactly `zaru_service::run(..)` with
+    // closure or path arguments (red team 3, B2: an accidental `main` of
+    // its own would skip the guarantee; review 4, B1: code before the call
+    // or in its arguments ran before it).
     let meta = metadata(&services(), true);
     let mut bins = 0;
     for p in meta.get("packages").unwrap().arr() {
@@ -965,28 +1072,57 @@ fn every_binary_starts_through_run_and_run_silences_first() {
             if t.get("kind").unwrap().arr().contains(&s("bin")) {
                 bins += 1;
                 let src = t.at("src_path").and_then(Value::str).unwrap();
-                assert!(
-                    calls_run(&fs::read_to_string(src).unwrap()),
-                    "{src}: a binary's main calls zaru_service::run"
-                );
+                let problem = main_shape_problem(&fs::read_to_string(src).unwrap());
+                assert_eq!(problem, None, "{src}");
             }
         }
     }
     assert!(bins >= 1);
-    assert!(!calls_run("fn main() { serve() }"));
 
-    // `run`'s first statement silences the standard streams, before the
-    // runtime or any other code.
+    // The check itself: what it accepts and what it refuses.
+    for good in [
+        "fn main() -> ExitCode { zaru_service::run(Router::new, Schema::new) }",
+        "fn main() -> std::process::ExitCode { zaru_service::run(routes, || Schema::new().messages::<M>(),) }",
+        "fn main() -> ExitCode { zaru_service::run(move || build(&CONFIG), || { let s = Schema::new(); s }) }",
+    ] {
+        assert_eq!(main_shape_problem(good), None, "{good}");
+    }
+    for bad in [
+        // Review 4, B1: the router is built (and may panic) before `run`.
+        "fn main() -> ExitCode { zaru_service::run(routes(), Schema::new()) }",
+        "fn main() -> ExitCode { let r = routes(); zaru_service::run(move || r, Schema::new) }",
+        "fn main() -> ExitCode { zaru_service::run({ load(); || r }, Schema::new) }",
+        "fn main() -> ExitCode { zaru_service::run(a, b); zaru_service::run(a, b) }",
+        "fn main() -> ExitCode { zaru_service::run(a, b, c) }",
+        "fn main() -> ExitCode { zaru_service::run(a) }",
+        "fn main() -> ExitCode { return zaru_service::run(a, b); }",
+        "#[tokio::main] fn main() -> ExitCode { zaru_service::run(a, b) }",
+        "fn main() -> Result<(), E> { zaru_service::run(a, b) }",
+        "fn main() { serve() }",
+        "fn r#main() -> ExitCode { zaru_service::run(a, b) } fn main() -> ExitCode { zaru_service::run(a, b) }",
+        "fn other() {}",
+    ] {
+        assert!(main_shape_problem(bad).is_some(), "accepted: {bad}");
+    }
+
+    // `run` silences the standard streams first and hardens the process
+    // second, before the panic hook, the runtime or any service code.
     let lib = tokens(&fs::read_to_string(services().join("skeleton/src/lib.rs")).unwrap());
     let start = lib
         .windows(4)
         .position(|w| w[0] == "pub" && w[1] == "fn" && w[2] == "run" && w[3] == "(")
         .expect("zaru_service::run");
     let body = start + lib[start..].iter().position(|t| t == "{").unwrap() + 1;
+    let first_two = [
+        "if zaru_log : : silence_std_streams ( ) . is_err ( ) { return ExitCode : : from ( 2 ) ; }",
+        "if zaru_log : : harden_process ( ) . is_err ( ) { return ExitCode : : from ( 2 ) ; }",
+    ]
+    .join(" ");
+    let n = first_two.split(' ').count();
     assert_eq!(
-        lib[body..body + 7].join(" "),
-        "if zaru_log : : silence_std_streams ( )",
-        "the first statement of run must be `if zaru_log::silence_std_streams()`"
+        lib[body..body + n].join(" "),
+        first_two,
+        "run must first silence the streams, then harden the process"
     );
 }
 
@@ -1403,7 +1539,9 @@ fn the_runtime_guarantee_silences_every_proof_of_concept() {
         "[package]\nname = \"leak\"\nversion = \"0.0.0\"\nedition.workspace = true\n\
          license.workspace = true\npublish = false\n\n[dependencies]\n\
          tokio = { workspace = true, features = [\"io-std\", \"io-util\", \"process\", \"fs\", \"rt\"] }\n\
-         zaru-log.workspace = true\nrtlog = { path = \"../../poc-run-outside\" }\n",
+         axum.workspace = true\nzaru-log.workspace = true\n\
+         zaru-service-skeleton = { path = \"../skeleton\" }\n\
+         rtlog = { path = \"../../poc-run-outside\" }\n",
     )
     .unwrap();
     fs::copy(dir.join("lib.rs.txt"), krate.join("src/lib.rs")).unwrap();

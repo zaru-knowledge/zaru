@@ -61,7 +61,7 @@ impl Metrics {
                 );
             }
         }
-        out.push_str("# HELP zaru_log_events_dropped_total Log events dropped because they did not come from zaru_log.\n");
+        out.push_str("# HELP zaru_log_events_dropped_total Log events dropped: not from zaru_log, not in the schema, or not taken whole by the sink.\n");
         out.push_str("# TYPE zaru_log_events_dropped_total counter\n");
         let _ = writeln!(
             out,

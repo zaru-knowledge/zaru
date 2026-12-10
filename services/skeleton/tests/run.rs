@@ -90,3 +90,58 @@ fn without_a_sink_the_skeleton_does_not_start_and_prints_nothing() {
     assert_eq!(out.status.code(), Some(2));
     assert!(out.stdout.is_empty() && out.stderr.is_empty());
 }
+
+#[test]
+fn after_hardening_a_crash_leaves_no_core() {
+    // Red team 4, S1. What `run` does second, in this test's own process.
+    zaru_log::harden_process().unwrap();
+    let dir = std::env::temp_dir().join(format!("zcore{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // A child inherits the limit and cannot raise it: it tries, reports
+    // the limit, then aborts, in an empty folder.
+    let child = Command::new("sh")
+        .arg("-c")
+        .arg("ulimit -c unlimited 2>/dev/null; ulimit -c; kill -ABRT $$")
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "0");
+    {
+        use std::os::unix::process::ExitStatusExt;
+        assert_eq!(out.status.signal(), Some(6), "the child aborts");
+    }
+    let left: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
+    assert!(left.is_empty(), "a core file was written: {left:?}");
+    // macOS writes cores to /cores/core.<pid>.
+    assert!(!std::path::Path::new(&format!("/cores/core.{pid}")).exists());
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // Linux: the process is not dumpable, so its /proc entries belong to
+    // root (unless the test itself runs as root, where that proves
+    // nothing).
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let uid = Command::new("id").arg("-u").output().unwrap();
+        if String::from_utf8_lossy(&uid.stdout).trim() != "0" {
+            let owner = std::fs::metadata("/proc/self/status").unwrap().uid();
+            assert_eq!(
+                owner, 0,
+                "/proc/self is not root's: the process is dumpable"
+            );
+        }
+        let limits = std::fs::read_to_string("/proc/self/limits").unwrap();
+        let core = limits
+            .lines()
+            .find(|l| l.starts_with("Max core file size"))
+            .unwrap();
+        let fields: Vec<&str> = core.split_whitespace().collect();
+        assert_eq!(&fields[4..6], ["0", "0"], "{core}");
+    }
+}

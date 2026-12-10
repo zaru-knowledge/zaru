@@ -231,3 +231,93 @@ fn events_that_do_not_come_from_emit_are_dropped() {
     assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(drops, 4);
 }
+
+/// A sink that takes a budget of bytes per write call, as scripted, then
+/// fails; `None` takes the whole call.
+struct Flaky {
+    out: Arc<Mutex<Vec<u8>>>,
+    script: std::collections::VecDeque<Option<usize>>,
+}
+
+impl Write for Flaky {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        match self.script.pop_front().unwrap_or(None) {
+            None => {
+                self.out.lock().unwrap().extend_from_slice(data);
+                Ok(data.len())
+            }
+            Some(0) => Err(std::io::Error::from(std::io::ErrorKind::TimedOut)),
+            Some(n) => {
+                let n = n.min(data.len());
+                self.out.lock().unwrap().extend_from_slice(&data[..n]);
+                Ok(n)
+            }
+        }
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn failed_and_partial_sink_writes_are_counted_and_the_stream_resyncs() {
+    // Review 4, S1 and N1. Line 1 goes out whole. Line 2 fails outright.
+    // Line 3 goes out in part (10 bytes), then the write times out. Line 4
+    // starts with a newline that ends the fragment, then goes out whole.
+    let out = Arc::new(Mutex::new(Vec::new()));
+    let script = [None, Some(0), Some(10), Some(0), None]
+        .into_iter()
+        .collect();
+    let writer: SharedWriter = Arc::new(Mutex::new(Flaky {
+        out: out.clone(),
+        script,
+    }));
+    let drops = Arc::new(DropCounter::default());
+    with_layer(
+        SchemaLayer::new(writer, drops.clone(), MaxLevel::Info, schema()),
+        || {
+            for _ in 0..4 {
+                Event::info(Msg::Listening).emit();
+            }
+        },
+    );
+    let line = r#"{"level":"info","message":"listening"}"#;
+    let text = String::from_utf8(out.lock().unwrap().clone()).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines, [line, &line[..10], line]);
+    // Two lines lost, both counted.
+    assert_eq!(drops.total(), 2);
+    // The collector splits on newlines and keeps what passes the schema:
+    // every whole line, and not the fragment.
+    let kept: Vec<&str> = lines
+        .iter()
+        .copied()
+        .filter(|l| schema().validate(l).is_ok())
+        .collect();
+    assert_eq!(kept, [line, line]);
+}
+
+#[test]
+fn a_resync_newline_that_fails_is_owed_again() {
+    // A partial write, then a write that fails before the resync newline
+    // goes out: the line after that still starts with the newline.
+    let out = Arc::new(Mutex::new(Vec::new()));
+    let script = [Some(5), Some(0), Some(0), None].into_iter().collect();
+    let writer: SharedWriter = Arc::new(Mutex::new(Flaky {
+        out: out.clone(),
+        script,
+    }));
+    let drops = Arc::new(DropCounter::default());
+    with_layer(
+        SchemaLayer::new(writer, drops.clone(), MaxLevel::Info, schema()),
+        || {
+            for _ in 0..3 {
+                Event::info(Msg::Listening).emit();
+            }
+        },
+    );
+    let line = r#"{"level":"info","message":"listening"}"#;
+    let text = String::from_utf8(out.lock().unwrap().clone()).unwrap();
+    assert_eq!(text, format!("{}\n{line}\n", &line[..5]));
+    assert_eq!(drops.total(), 2);
+}
