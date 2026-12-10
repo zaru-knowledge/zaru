@@ -60,6 +60,9 @@ Rules:
    commit (pre-push), or the trusted checkout CI names with --config (the
    base branch; main itself for a push to main), else the BASE commit. A
    head copy is never used.
+   In the forms scan, test-vector files (VECTOR_PATH) are written at their
+   repo path, so the path-scoped entry for them applies there too; every
+   other form is written under a neutral name.
    Inline "gitleaks:allow" comments and .gitleaksignore files are ignored,
    and an added .gitleaksignore file is itself a finding.
 2. Absolute local paths: a "users" or "home" folder (so also "var/home",
@@ -547,7 +550,8 @@ class Scan:
 
     def __init__(self):
         self.findings = []
-        self.items = []      # (label, [line labels], [lines]) for gitleaks dir
+        # (label, [line labels], [lines], repo path or None) for gitleaks dir
+        self.items = []
         self.bad_paths = set()
 
     def add(self, where, kind):
@@ -561,7 +565,8 @@ class Scan:
             self.add(where, kind)
         for form in text_forms(text):
             lines = form.split("\n")
-            self.items.append((where, ["line %d" % (n + 1) for n in range(len(lines))], lines))
+            self.items.append((where, ["line %d" % (n + 1) for n in range(len(lines))],
+                               lines, None))
 
     def shown(self, path):
         """A file path as output may print it: withheld if it has a finding."""
@@ -587,7 +592,7 @@ class Scan:
                 for idx, form in sorted(by_index.items()):
                     lines.append(form)
                     names.append("%s:%d" % (self.shown(path), labels[idx]))
-                self.items.append((where, names, lines))
+                self.items.append((where, names, lines, path))
 
     def names(self, where, names_z):
         paths = sorted(set(p for p in names_z.split("\0") if p))
@@ -609,7 +614,7 @@ class Scan:
                     lines.append(forms[form_k].replace("\n", " "))
             if not lines:
                 break
-            self.items.append((where, ["file name"] * len(lines), lines))
+            self.items.append((where, ["file name"] * len(lines), lines, None))
 
     def blob(self, where, path, data):
         loc = "%s  %s" % (where, self.shown(path))
@@ -623,7 +628,7 @@ class Scan:
             for kind in rule_findings(text):
                 self.add("%s (decoded view %d)" % (loc, v), kind)
             self.items.append(("%s (decoded view %d)" % (loc, v),
-                               ["line %d" % (n + 1) for n in range(len(lines))], lines))
+                               ["line %d" % (n + 1) for n in range(len(lines))], lines, path))
 
     def blobs(self, where, written):
         contents = read_blobs(sorted(set(b for _, b in written)))
@@ -662,9 +667,10 @@ def _gitleaks_bin():
     return found
 
 
-def run_gitleaks(config_bytes, mode_args, source, command="git"):
+def run_gitleaks(config_bytes, mode_args, source, command="git", cwd=None):
     """Run gitleaks. Returns (status, findings): status 0 ran, 2 setup
-    error; findings are the JSON report entries."""
+    error; findings are the JSON report entries. cwd: where gitleaks runs
+    (default its private temporary folder)."""
     binary = _gitleaks_bin()
     if not binary:
         return 2, []
@@ -683,7 +689,7 @@ def run_gitleaks(config_bytes, mode_args, source, command="git"):
         for k in ("GITLEAKS_CONFIG", "GITLEAKS_CONFIG_TOML"):
             env.pop(k, None)
         r = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           cwd=tmp)
+                           cwd=cwd or tmp)
         try:
             with open(report_path, "rb") as f:
                 report = json.loads(f.read().decode() or "[]")
@@ -721,27 +727,86 @@ def gitleaks_history(scan, config_bytes, log_opts):
     return status
 
 
+# Test-vector files (core/<crate>/tests/vectors/, card E1.4) are the only
+# paths the forms scan writes at their own repo path, so the reviewed path
+# entry for them in .github/gitleaks.toml matches there as it does in the
+# history scan. Every other item is written as OTHER_DIR/<n>.txt: writing
+# any repo path would let gitleaks' default path allow-list (node_modules,
+# lock files, .pdf, "gitleaks.toml" anywhere in a name...) skip a form that
+# it scans today. The shape below matches none of those entries: one
+# lower-case source folder that is not "vendor", a file name with no inner
+# dot, a .json, .txt or .rsp extension, and none of the lock-file names the
+# default list names. Keep it in step with the entry in gitleaks.toml.
+VECTOR_PATH = re.compile(
+    r"^core/[a-z0-9_-]+/tests/vectors/(?!vendor/)[a-z0-9][a-z0-9-]*/"
+    r"(?!(?:package-lock|npm-shrinkwrap|javascript)\.json\Z)"
+    r"[A-Za-z0-9_-]+\.(?:json|txt|rsp)\Z")
+OTHER_DIR = "+other"
+
+
+def mirror_path(path):
+    """The relative file name for path in the forms folder, or None."""
+    if path and len(path) <= 512 and VECTOR_PATH.match(path):
+        return path
+    return None
+
+
+def _place(layers, path):
+    """The first layer where path fits: no file of another item at the same
+    name, or at a folder of it, ignoring case."""
+    key = path.lower()
+    parents = set()
+    head = key
+    while "/" in head:
+        head = head.rsplit("/", 1)[0]
+        parents.add(head)
+    for k, (files, dirs) in enumerate(layers):
+        if key in files or key in dirs or parents & files:
+            continue
+        files.add(key)
+        dirs.update(parents)
+        return k
+    layers.append(({key}, set(parents)))
+    return len(layers) - 1
+
+
 def gitleaks_forms(scan, config_bytes):
-    """gitleaks dir over every normalised form collected in scan."""
+    """gitleaks dir over every normalised form collected in scan. An item
+    from a file is written at that file's repo path (one folder, a layer,
+    per clash), and gitleaks runs in each layer on ".", so its report names
+    the repo path."""
     if not scan.items:
         return 0
+    statuses = []
     with tempfile.TemporaryDirectory() as tmp:
-        folder = os.path.join(tmp, "forms")
-        os.mkdir(folder)
-        index = {}
-        for i, (where, labels, lines) in enumerate(scan.items):
-            name = "%d.txt" % i
-            index[name] = (where, labels)
-            with open(os.path.join(folder, name), "wb") as f:
+        layers, placed = [], {}
+        for i, (where, labels, lines, path) in enumerate(scan.items):
+            name = mirror_path(path)
+            if name is None:
+                k, name = 0, "%s/%d.txt" % (OTHER_DIR, i)
+            else:
+                k = _place(layers, name)
+            root = os.path.join(tmp, "forms%d" % k)
+            target = os.path.join(root, *name.split("/"))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "xb") as f:
                 f.write(("\n".join(lines) + "\n").encode("utf-8", "replace"))
-        status, report = run_gitleaks(config_bytes, [], folder, command="dir")
-    for f in report:
-        name = os.path.basename(f.get("File", ""))
-        where, labels = index.get(name, ("?", []))
-        line = f.get("StartLine", 0)
-        label = labels[line - 1] if 0 < line <= len(labels) else "line %s" % line
-        scan.add("%s  %s" % (where, label), "secret (gitleaks rule %s, after normalisation)" % f.get("RuleID", "?"))
-    return status
+            placed.setdefault(k, {})[name] = (where, labels)
+        for k in sorted(placed):
+            index = placed[k]
+            status, report = run_gitleaks(config_bytes, [], ".", command="dir",
+                                          cwd=os.path.join(tmp, "forms%d" % k))
+            statuses.append(status)
+            for f in report:
+                name = f.get("File", "").replace(os.sep, "/")
+                if name.startswith("./"):
+                    name = name[2:]
+                where, labels = index.get(name, ("?", []))
+                line = f.get("StartLine", 0)
+                label = labels[line - 1] if 0 < line <= len(labels) else "line %s" % line
+                scan.add("%s  %s" % (where, label),
+                         "secret (gitleaks rule %s, after normalisation)" % f.get("RuleID", "?"))
+    return 2 if 2 in statuses else 0
 
 
 def finish(scan, statuses, summary=None):

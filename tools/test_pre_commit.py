@@ -54,6 +54,17 @@ SECRET_LINE = "token = " + FAKE_PAT
 LIBCRUX_LINE = ("| `hax-lib` | 0.4.2 | Newest in its semver line; newer line 0.5.0 not "
                 "accepted by libcrux-intrinsics, libcrux-ml-kem, libcrux-" + "secrets, "
                 "libcrux-sha3. |\n")
+# Test-vector lines (card E1.4, PR #9) that gitleaks generic-api-key flags:
+# a Wycheproof JSON key field and an RFC 8452 Appendix C key line, both
+# published hex test keys. VEC_TOKEN is a real-looking non-hex key value.
+VEC_HEX = "dc4dbf811f9509e33a45a8a0743e9391" + "de333f69c56ee4f0fe90ce21c238ee59"
+VEC_JSON_LINE = '          "key": "' + VEC_HEX + '",\n'
+VEC_RFC_LINE = "   Record encryption key =     b914f4742be9e1d7" + "a2f84addbf96dec3\n"
+VEC_TOKEN = "aB3dE5" + "fG7hJ9" + "kL1mN3" + "pQ5rS7" + "tU9vW1" + "xY3z5Aqq"
+VEC_TOKEN_LINE = '          "key": "' + VEC_TOKEN + '",\n'
+WYCHE = "core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json"
+RFC8452 = "core/zaru/tests/vectors/rfc8452/appendix-c2-c3.txt"
+CAVP = "core/zaru/tests/vectors/nist-cavp/SHAKE256ShortMsg.rsp"
 ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t" + AT + "example.invalid",
            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t" + AT + "example.invalid",
            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
@@ -246,6 +257,21 @@ class Patch(unittest.TestCase):
 
 # ------------------------------------------------- end to end, real git
 
+class VectorPath(unittest.TestCase):
+    def test_mirrors_only_vector_files(self):
+        for path in (WYCHE, RFC8452, CAVP, "core/zaru-x/tests/vectors/acvp-ml-kem/k_1.json"):
+            self.assertEqual(hook.mirror_path(path), path)
+        for path in (None, "", "README.md", "docs/a.json", "core/zaru/tests/vectors/README.md",
+                     "core/zaru/tests/vectors/a.json", "/" + WYCHE, "./" + WYCHE,
+                     "core/zaru/tests/vectors/../vectors/w/a.json",
+                     "core/zaru/tests/vectors/w/.gitleaksignore",
+                     "core/zaru/tests/vectors/vendor/modules.txt",
+                     "core/zaru/tests/vectors/w/package-lock.json",
+                     "core/zaru/tests/vectors/w/a.b.json", WYCHE + "\n",
+                     "core/zaru/tests/vectors/w/" + "a" * 600 + ".json"):
+            self.assertIsNone(hook.mirror_path(path), path)
+
+
 def _have_gitleaks():
     return shutil.which("gitleaks") is not None
 
@@ -342,6 +368,108 @@ class Repo(unittest.TestCase):
     def test_range_allow_list_is_narrow(self):
         self.commit("docs/audit.md", 'api_key = "libcrux-' + 'secrets9Xk2Lq7Vw3Rt8Zp4Jm6Hn"\n')
         self.assertEqual(self.range_exit(), 1)
+
+    # Test vectors (card E1.4): the reviewed allow-list entry for hex keys
+    # in core/*/tests/vectors/<source>/ files, and only there.
+    def default_only_config(self):
+        path = os.path.join(self.dir, "default-only.toml")
+        with open(path, "w") as f:
+            f.write("[extend]\nuseDefault = true\n")
+        return path
+
+    def test_range_vector_hex_keys_allowed(self):
+        self.commit(WYCHE, '{\n' + VEC_JSON_LINE + '}\n')
+        self.commit(RFC8452, VEC_RFC_LINE)
+        self.commit(CAVP, "Key = " + VEC_HEX + "\n")
+        r = self.range_run()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # Not vacuous: without the entry, gitleaks flags the same commits
+        # in both scans (history and normalised forms).
+        r = self.range_run("--config", self.default_only_config())
+        self.assertEqual(r.returncode, 1)
+        out = r.stdout.decode()
+        self.assertIn("secret (gitleaks rule generic-api-key)", out)
+        self.assertIn("secret (gitleaks rule generic-api-key, after normalisation)", out)
+
+    def test_range_vector_hex_key_outside_vector_paths_fails(self):
+        for path in ("docs/a.json", "core/zaru/src/aes_gcm_siv_test.json",
+                     "core/zaru/tests/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/wycheproof/deeper/aes_gcm_siv_test.json",
+                     "x/core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json",
+                     "services/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.md",
+                     "core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json.txt.md",
+                     "core/zaru/tests/vectors/Wycheproof/aes_gcm_siv_test.json",
+                     "core/zaru/tests/vectors/wycheproof/aes gcm.json",
+                     # Shapes gitleaks' default path allow-list names: the
+                     # history scan skips them, the forms scan must not.
+                     "core/zaru/tests/vectors/vendor/modules.txt",
+                     "core/zaru/tests/vectors/wycheproof/package-lock.json",
+                     "core/zaru/tests/vectors/wycheproof/npm-shrinkwrap.json",
+                     "core/zaru/tests/vectors/wycheproof/javascript.json",
+                     "core/zaru/tests/vectors/wycheproof/gitleaks.toml.json"):
+            self.git("reset", "-q", "--hard", self.base)
+            self.commit(path, VEC_JSON_LINE)
+            self.assertEqual(self.range_exit(), 1, path)
+
+    def test_range_real_token_in_vector_path_fails(self):
+        for path in (WYCHE, RFC8452, CAVP):
+            for line in (VEC_TOKEN_LINE, SECRET_LINE + "\n",
+                         # hex then a non-hex tail: the whole value counts
+                         '"key": "' + VEC_HEX + 'zQ",\n',
+                         # encoded: caught after normalisation
+                         '"key": "\\u0061' + VEC_TOKEN[1:] + '",\n'):
+                self.git("reset", "-q", "--hard", self.base)
+                self.commit(path, VEC_JSON_LINE + line)
+                self.assertEqual(self.range_exit(), 1, (path, line))
+
+    def test_range_vector_forms_in_several_layers(self):
+        # A line with an escape has several forms of one path, and a path
+        # seen in two commits is in the scan twice: each goes in its own
+        # layer at the repo path, so the entry still applies, and a token in
+        # any of them is still found and placed.
+        self.commit(WYCHE, '"comment": "\\u0041\\/x",\n' + VEC_JSON_LINE)
+        self.commit(WYCHE, '"comment": "\\u0041\\/x",\n' + VEC_JSON_LINE + VEC_JSON_LINE)
+        # Names that differ only in case share a file on a case-insensitive
+        # disk: they too go in separate layers.
+        self.commit("core/zaru/tests/vectors/wycheproof/A_test.json", VEC_JSON_LINE)
+        # Through the index: this disk may itself be case-insensitive.
+        blob = subprocess.run(("git", "hash-object", "-w", "--stdin"), cwd=self.dir, env=ENV,
+                              input=VEC_JSON_LINE.encode(), check=True,
+                              stdout=subprocess.PIPE).stdout.decode().strip()
+        self.git("update-index", "--add", "--cacheinfo",
+                 "100644,%s,core/zaru/tests/vectors/wycheproof/a_test.json" % blob)
+        self.git("commit", "-q", "-m", "docs: add")
+        self.assertIn("core/zaru/tests/vectors/wycheproof/a_test.json",
+                      self.git("ls-files").stdout.decode().split("\n"))
+        self.assertEqual(self.range_exit(), 0)
+        self.commit(WYCHE, '"comment": "\\u0041",\n' + VEC_TOKEN_LINE)
+        r = self.range_run()
+        self.assertEqual(r.returncode, 1)
+        out = r.stdout.decode()
+        self.assertIn(WYCHE + ":", out)
+        self.assertIn("after normalisation", out)
+        self.assert_masked(r, VEC_TOKEN)
+
+    def test_staged_vector_hex_keys(self):
+        self.write(WYCHE, VEC_JSON_LINE)
+        self.git("add", "-A")
+        self.assertEqual(self.run_hook().returncode, 0)
+        self.write("docs/a.json", VEC_JSON_LINE)
+        self.git("add", "-A")
+        self.assertEqual(self.run_hook().returncode, 1)
+
+    def test_pre_push_vector_hex_keys(self):
+        self.commit(WYCHE, VEC_JSON_LINE)
+        head = self.rev("HEAD")
+        stdin = ("refs/heads/x %s refs/heads/x %s\n" % (head, "0" * 64)).encode()
+        r = self.run_hook("origin", "url", argv0=self.install("pre-push"), stdin=stdin)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.commit("docs/a.json", VEC_JSON_LINE)
+        stdin = ("refs/heads/x %s refs/heads/x %s\n" % (self.rev("HEAD"), "0" * 64)).encode()
+        r = self.run_hook("origin", "url", argv0=self.install("pre-push"), stdin=stdin)
+        self.assertEqual(r.returncode, 1)
 
     def test_range_local_path_and_email_in_file(self):
         for text in ("built in " + LOCAL + "\n", "contact " + PERSONAL + "\n"):

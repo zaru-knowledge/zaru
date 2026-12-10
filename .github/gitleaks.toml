@@ -32,3 +32,25 @@ description = "crate name libcrux-secrets followed by another libcrux crate name
 targetRules = ["generic-api-key"]
 regexTarget = "match"
 regexes = ['''^libcrux-secrets[\s,;:='"`]*libcrux-[a-z0-9]+(-[a-z0-9]+)*[.,;]?[\s'"`]*$''']
+
+# Public, official test vectors under core/<crate>/tests/vectors/<source>/
+# (card E1.4, PR #9): RFC 8452 Appendix C (AES-GCM-SIV, the IETF text, in
+# rfc8452/), Project Wycheproof aes_gcm_siv_test.json (C2SP/wycheproof, in
+# wycheproof/) and NIST CAVP SHAKE256 response files (in nist-cavp/).
+# generic-api-key reads their "key" fields as secrets: each value is a
+# published hex test key that protects nothing. Seen in
+# core/zaru/tests/vectors/rfc8452/appendix-c2-c3.txt (50 lines) and
+# core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json (153 lines) on
+# 2026-12-10. Both conditions must hold (AND): the file is a .json, .txt or
+# .rsp file one source folder below a crate's tests/vectors/, and the
+# finding's value is hex digits only. Any other value there (a token shape,
+# base64), and any value anywhere else, still fails. The hook's forms scan
+# writes only paths of this shape (narrower still: VECTOR_PATH in
+# tools/git-hooks/pre-commit) at their repo path; keep the two in step.
+[[allowlists]]
+description = "hex test keys in public test-vector files under core/*/tests/vectors/"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^core/[a-z0-9_-]+/tests/vectors/[a-z0-9][a-z0-9-]*/[A-Za-z0-9_-]+\.(?:json|txt|rsp)$''']
+regexTarget = "secret"
+regexes = ['''^[0-9a-fA-F]+$''']
