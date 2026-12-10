@@ -1,6 +1,6 @@
 # Zaru — Agent Operating Rules
 
-Zaru is an open-source platform for anonymous, zero-knowledge sign-in and private encrypted storage, in which nothing rests on number theory. Flutter (iOS, Android, Web) is the first SDK.
+Zaru is an open-source platform for anonymous, zero-knowledge sign-in and private encrypted storage, in which nothing rests on number theory. Flutter (iOS, Android, Web) is the first SDK. Web is released only with signed bundles at M4 (D-016); web builds before then are for development and testing (D-032).
 
 ## Read first, in order of authority
 
@@ -30,7 +30,7 @@ Zaru is an open-source platform for anonymous, zero-knowledge sign-in and privat
 
 1. Pick a task whose **Depends on** tasks are all done. Prefer tasks on the critical path and the next milestone's gates.
 2. Branch `e<id>-<slug>` (for example `e2.2-membership-circuit`). Use conventional commits.
-3. Write tests first where practical. Every public API change also updates the regression app (`apps/regression/`, D-025), which must stay green on iOS, Android and Web.
+3. Write tests first where practical. Every public API change also updates the regression app (`apps/regression/`, D-025), which must stay green on iOS, Android and Web. The web runs as a development and test build until its release at M4 (D-032).
 4. The PR description states the task ID, how the deliverable is met, and a short threat note: what an attacker could do with this code, and why they can't.
 5. If a design choice isn't covered by the docs, stop and ask the owner (D-028). Once the owner answers, record it as an ADR in `docs/adr/` (next number, short: context, decision, consequences).
 
