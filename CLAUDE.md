@@ -44,7 +44,8 @@ Every change reaches `main` through a pull request on GitHub. `main` is protecte
   - a second independent review.
 - **★ high-risk tasks** (marked in the plan) additionally need:
   - at least 3 independent red-team agents with different attack briefs, written without the implementer's notes;
-  - the D-048 review in place of consultant sign-off: a research note per design question; independent agent review and a red team, with crypto expertise from a Claude Skill or an agent specialised in crypto red-teaming; machine-checked models (Tamarin or ProVerif) for sign-in, channel and pairing, which gate acceptance of the E0.9 ADRs and anything built on them; and the spec published in the public repo for outside comment. An outside audit (H5; runs before M3, D-023) still comes before production launch. *(Agent text; wording awaits owner approval, HAG-82.)*
+  - the D-048 review in place of consultant sign-off: a research note per design question; independent agent review and a red team, with crypto expertise from a Claude Skill or an agent specialised in crypto red-teaming; machine-checked models (Tamarin or ProVerif) for sign-in, channel and pairing, which gate acceptance of the E0.9 ADRs and anything built on them; and the spec published in the public repo for outside comment. An outside audit (H5; runs before M3, D-023) still comes before production launch. (D-048, approved on HAG-82.)
+- **The crypto red-team skill** (`.claude/skills/crypto-redteam/`): any change to it gets the ★ gates above, whatever the task. Owner, HAG-82: "Yes, treat skill changes as high-risk". `tools/protected_paths.py` flags such a change.
 - Any reproducible red-team break blocks the merge. Once fixed, the attack becomes a permanent regression test.
 
 ## Never assume: ask the owner (D-028)
@@ -97,7 +98,7 @@ Stop the affected task, raise a request (see below) and wait for an explicit ans
 9. **Stuck:**
    - the same failure persists after 3 materially different fix attempts;
    - an open problem has no solution after its spike;
-   - agents disagree on the spec, or outside comment on the published spec (D-048) disputes it *(agent text; awaits owner approval, HAG-82)*;
+   - agents disagree on the spec, or outside comment on the published spec (D-048) disputes it (approved on HAG-82);
    - a red-team break has no fix that keeps every guarantee.
 
    Never work around a blocker by weakening a check, skipping a test, adding a stub or narrowing a deliverable.

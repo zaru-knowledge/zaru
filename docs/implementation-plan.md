@@ -314,7 +314,7 @@ Standing rules live in `CLAUDE.md`. In brief:
   - conflicting docs.
 
   All of these pause the affected task and raise an `owner-needed` request with options, pros and cons, and a recommendation. Other unblocked tasks continue. Blockers are never worked around. See `CLAUDE.md`.
-- **The D-048 review** (HAG-82; replaces consultant review) covers E0.9, every ★ ADR and the audit responses: a research note per design question; independent agent review and a red team, with crypto expertise from a Claude Skill or an agent specialised in crypto red-teaming; machine-checked models (Tamarin or ProVerif, E10.1) for sign-in, channel and pairing, which gate acceptance of the E0.9 ADRs and anything built on them; and the spec published for outside comment. The outside audit (H5; runs before M3, D-023) comes before production launch. *(Agent text; wording awaits owner approval, HAG-82.)*
+- **The D-048 review** (HAG-82; replaces consultant review) covers E0.9, every ★ ADR and the audit responses: a research note per design question; independent agent review and a red team, with crypto expertise from a Claude Skill or an agent specialised in crypto red-teaming; machine-checked models (Tamarin or ProVerif, E10.1) for sign-in, channel and pairing, which gate acceptance of the E0.9 ADRs and anything built on them; and the spec published for outside comment. The outside audit (H5; runs before M3, D-023) comes before production launch. Any change to the crypto red-team skill (`.claude/skills/crypto-redteam/`) gets the ★ gates (HAG-82: "Yes, treat skill changes as high-risk"). (Wording approved on HAG-82.)
 
 ## Key risks
 

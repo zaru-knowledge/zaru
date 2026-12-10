@@ -146,6 +146,18 @@ class SafeList(Case):
         self.assertIn("red-team check (E13)", r["review_gates"])
         self.assertIn("second independent review", r["review_gates"])
 
+    def test_crypto_redteam_skill_needs_star_gates(self):
+        r = self.change({b".claude/skills/Crypto-RedTeam/SKILL.md": (R, b"z\n")})
+        self.assertEqual(r["grade"], "protected")
+        self.assertEqual(r["star_paths"], [pp.show(b".claude/skills/Crypto-RedTeam/SKILL.md")])
+        self.assertIn("star gates REQUIRED", pp.render_text(r))
+        self.assertIn("Star gates required", pp.render_markdown(r))
+
+    def test_other_paths_need_no_star_gates(self):
+        r = self.change({b"core/zaru/src/lib.rs": (R, b"x\n")})
+        self.assertEqual(r["star_paths"], [])
+        self.assertNotIn("star gates REQUIRED", pp.render_text(r))
+
     def test_safe_research_notes(self):
         r = self.change({b"docs/research/pq-signatures.md": (R, b"y\n"), NOTE: (R, b"y\n")})
         self.assertEqual(r["grade"], "light")

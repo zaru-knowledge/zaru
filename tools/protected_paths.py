@@ -163,6 +163,15 @@ STAR_GATES = (
     "expertise from a Claude Skill or a crypto red-team agent; Tamarin or "
     "ProVerif models; spec published for outside comment)"
 )
+# Owner, HAG-82: "Yes, treat skill changes as high-risk". A change under this
+# folder (compared without regard to case, like the safe list) gets the star
+# gates whatever the plan says about the task.
+STAR_PATH_PREFIX = ".claude/skills/crypto-redteam/"
+
+
+def star_paths(results: list[dict]) -> list[str]:
+    """Paths of the change that need the star gates on their own (HAG-82)."""
+    return [r["path"] for r in results if r["path"].casefold().startswith(STAR_PATH_PREFIX)]
 
 
 class CheckError(Exception):
@@ -814,6 +823,7 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
         "warnings": warnings,
         "review_gates": REVIEW_GATES[grade],
         "star_gates": STAR_GATES,
+        "star_paths": star_paths(results),
     }
 
 
@@ -838,6 +848,8 @@ def render_text(r: dict) -> str:
         lines.append(f"  warning: {w}")
     lines.append("  review gates: " + "; ".join(r["review_gates"]))
     lines.append("  also: " + r["star_gates"])
+    if r["star_paths"]:
+        lines.append("  star gates REQUIRED (HAG-82, crypto red-team skill changed): " + ", ".join(r["star_paths"]))
     return "\n".join(lines)
 
 
@@ -850,6 +862,9 @@ def render_markdown(r: dict) -> str:
     out += ["", "**Review gates that apply:**", ""]
     out += [f"- {g}" for g in r["review_gates"]]
     out.append(f"- {r['star_gates']}")
+    if r["star_paths"]:
+        out += ["", "**Star gates required:** the change touches the crypto red-team skill (owner, HAG-82: \"Yes, treat skill changes as high-risk\"):", ""]
+        out += [f"- {md_code(p)}" for p in r["star_paths"]]
     if r["banned"]:
         out += ["", "**Entries M11 bans: not a regular file (symlink, submodule, other mode), or .gitmodules / .gitattributes (the check fails; ask the owner for an exception):**", ""]
         out += [f"- {md_code(p)}" for p in r["banned"]]

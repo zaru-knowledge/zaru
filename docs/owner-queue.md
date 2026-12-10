@@ -185,6 +185,17 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 - **Recommendation:** ask the PQ consultant (option 2) before E1.1 pins libraries, then decide under H7.
 - **Status, 2026-12-10:** on HAG-82 the owner chose in-house research instead of consultants: "let's attempt to do our own research to determine the best way to go about this is". H4-2 now rests on agent research, `docs/research/mceliece-h4-2.md` (PR #6), and the owner's decision on it. No KEM code before then.
 
+### HAG82-1 · How long does the published spec stay open for outside comment?
+- **Date:** 2026-12-10
+- **Stop condition:** 1 (clarification). From the red team of PR #10 (N5): D-048 check (4), "the spec published openly in the public repo for outside comment", sets no comment window.
+- **Question asked on HAG-82:** "How long should the published spec stay open for public comment before it is approved?" The owner replied: "What do you mean by this". A plain rewording went to the orchestrator: once the protocol spec is posted publicly, how long do we wait for outside comments before approving it and building on it?
+- **Blocks:** nothing now; E0.9 drafting continues. It sets when an E0.9 part may be approved.
+- **Options:**
+  - No fixed wait: approve once the agent checks pass; fix later comments as they come. Pro: fastest. Con: outside readers may not have looked.
+  - 2 weeks. Pro: a short window for outside readers. Con: small delay per part.
+  - 30 days. Pro: common for public security reviews. Con: about a month per part.
+- **Recommendation:** 2 weeks; the outside audit (H5) still comes before launch.
+
 ### H5-1 · Will external audit reports be published?
 - **Date:** 2026-12-09
 - **Stop condition:** 1 (clarification).
