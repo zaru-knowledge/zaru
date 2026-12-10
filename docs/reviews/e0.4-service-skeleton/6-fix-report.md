@@ -40,3 +40,11 @@ From `services/`, cargo 1.95.0, macOS:
 ## Threat note
 
 An attacker who controls request data, or data a service loads, wants it somewhere an operator or a log shipper reads: the standard streams, the sink, a core dump, the process table or the exit status. After this fix, nothing a service builds runs before the streams are silent and the panic hook is ours. A crash writes no core, and on Linux other users cannot read the process's `/proc` entries. The two channels that bypass file descriptors, thread names and the exit status, cannot be reached by ordinary code, because clippy refuses the calls and `run` sets both to fixed values. What remains is deliberate misuse in Zaru's own code (another socket, a catalog entry chosen from data), which ADR-0081 lists for every review and red team.
+
+## CI on the pushed tip (`7033328`)
+
+Green: `rust (services)`, `rust (core)` (fmt, clippy, tests on ubuntu-24.04, so the Linux branch of `harden_process` and the Linux part of the core test ran), both `cargo audit` jobs, both SBOM jobs, `secret scan`, and within `policy` every commit message, the SPDX check and the tool test suites.
+
+Red: `allowed tree entries (M11)`, `policy` and `review gate`, all for one reason, M11: "the path 'docs/archive/Umbra — Implementation Plan (v0, 2026-12-08).md' holds a non-ASCII byte". `tools/protected_paths.py` checks every commit of the range against each of its parents. `origin/main` renamed that file to an ASCII name in `5ffd387` (HAG-82), after this branch was cut. So the merge of `origin/main` into this branch (`548b4ff`, which the brief asked for) differs from its first parent by that rename, and the old name is non-ASCII. Every branch cut before `5ffd387` that merges main after it hits the same thing. The tree of the tip has no non-ASCII path, and `git diff origin/main..7033328` does not touch the file. `3bd047e`, before the merge, passed every check.
+
+This cannot be fixed by a commit on top, because the merge stays in the range. It needs a history without that commit pair: a squash of the PR's tree onto `origin/main` on a new branch, or a rewrite of this branch (a force push). Or it needs a change to the M11 rule for merge commits (a protected path). Raised to the orchestrator; not done here (no force push, per the brief).
