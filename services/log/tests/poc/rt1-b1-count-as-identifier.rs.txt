@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: expected `CountBucket`, found `u64`
+// Red team 1, B1, against the typed API: an identifier as a count.
+zaru_log::catalog! { pub enum M: MessageText { Done => "done" } }
+pub fn id_as_count(user_id: u64) {
+    zaru_log::Event::info(M::Done).count(user_id).emit();
+}

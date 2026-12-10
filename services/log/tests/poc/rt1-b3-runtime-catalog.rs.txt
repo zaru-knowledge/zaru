@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: cannot call non-const
+// Red team 1, B3, against the typed API: a catalog whose entries are
+// computed at run time.
+#[derive(Clone, Copy)]
+pub struct Leak;
+fn peer() -> &'static str {
+    Box::leak(std::env::var("PEER").unwrap_or_default().into_boxed_str())
+}
+impl zaru_log::Catalog for Leak {
+    const ENTRIES: &'static [&'static str] = &[peer()];
+    fn index(self) -> usize { 0 }
+}
+impl zaru_log::MessageText for Leak {}
+pub fn f() { zaru_log::Event::info(Leak).emit(); }

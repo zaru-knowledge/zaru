@@ -2,7 +2,7 @@
 # workspace and starts from the service skeleton (skeleton/, README.md).
 [workspace]
 resolver = "3"
-members = ["skeleton"]
+members = ["log", "skeleton"]
 
 [workspace.package]
 edition = "2024"
@@ -15,10 +15,23 @@ publish = false
 # (the rule of ADR-0079, E1.1-9). Default features off: only what is used.
 [workspace.dependencies]
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "matched-path"] }
-tokio = { version = "=1.54.1", default-features = false, features = ["rt-multi-thread", "net", "macros", "signal"] }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt-multi-thread", "net", "macros", "signal", "time", "sync"] }
 tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["std", "registry"] }
 tower = { version = "=0.5.3", default-features = false, features = ["util"] }
 
+# The log crate (log/), the only crate that depends on tracing.
+zaru-log = { path = "log" }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# Every crate uses these lints (`[lints] workspace = true`), except the two
+# audited crates, zaru-log and the skeleton, which set them to "deny" so that
+# their audited spots can allow one use each (log/tests/structure.rs lists
+# the spots). "forbid" cannot be lowered by an `#[allow]` in the source: the
+# compiler refuses the allow. clippy.toml lists what each lint refuses.
+[workspace.lints.clippy]
+disallowed_macros = "forbid"
+disallowed_methods = "forbid"
+disallowed_types = "forbid"

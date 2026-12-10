@@ -49,14 +49,14 @@ async fn public_healthz() {
 async fn admin_healthz_and_metrics() {
     let metrics = Arc::new(Metrics::default());
     let admin = admin_router(metrics);
-    let (status, _, body) = call(&admin, "/healthz").await;
+    let admin = admin.router();
+    let (status, _, body) = call(admin, "/healthz").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, HEALTH_BODY);
-    let (status, ct, body) = call(&admin, "/metrics").await;
+    let (status, ct, body) = call(admin, "/metrics").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(ct.as_deref(), Some(METRICS_CONTENT_TYPE));
     assert!(body.contains("# TYPE zaru_http_requests_total counter"));
-    assert!(body.contains("zaru_log_fields_dropped_total 0"));
     assert!(body.contains("zaru_log_events_dropped_total 0"));
 }
 
@@ -82,7 +82,7 @@ async fn requests_are_counted_by_route_template_never_by_path() {
     let (status, _, _) = call(&public, "/no/such/path/carol").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
-    let (_, _, text) = call(&admin, "/metrics").await;
+    let (_, _, text) = call(admin.router(), "/metrics").await;
     assert!(
         text.contains("zaru_http_requests_total{route=\"/v1/items/{id}\",status_class=\"2xx\"} 2")
     );
@@ -100,9 +100,10 @@ async fn requests_are_counted_by_route_template_never_by_path() {
 async fn each_request_is_counted_once() {
     let metrics = Arc::new(Metrics::default());
     let public = public_router(service_routes(), metrics.clone());
+    let admin = admin_router(metrics);
     call(&public, "/healthz").await;
     call(&public, "/nowhere").await;
-    let text = metrics.render();
+    let (_, _, text) = call(admin.router(), "/metrics").await;
     let total: u64 = text
         .lines()
         .filter(|l| l.starts_with("zaru_http_requests_total{"))

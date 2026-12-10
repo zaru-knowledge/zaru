@@ -471,12 +471,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "zaru-log"
+version = "0.0.0"
+dependencies = [
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "zaru-service-skeleton"
 version = "0.0.0"
 dependencies = [
  "axum",
  "tokio",
  "tower",
- "tracing",
- "tracing-subscriber",
+ "zaru-log",
 ]

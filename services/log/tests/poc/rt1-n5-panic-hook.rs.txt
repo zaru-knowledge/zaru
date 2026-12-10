@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: disallowed method `std::panic::set_hook`
+// Red team 1, N5: a service replaces the panic hook.
+pub fn f() {
+    std::panic::set_hook(Box::new(|info| {
+        let _ = info;
+    }));
+}

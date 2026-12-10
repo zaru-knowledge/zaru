@@ -3,26 +3,31 @@
 //! Zaru service skeleton (task E0.4).
 //!
 //! Every Zaru service starts from this crate: it depends on it for the
-//! routers, metrics and the privacy-safe log layer, and copies `main.rs`
-//! for its entry point (see `services/README.md`). What it gives:
+//! routers, metrics and serving, and its `main` calls [`run`] (see
+//! `services/README.md`). What it gives:
 //!
 //! - a public router that adds `GET /healthz` and request counting to the
 //!   service's own routes ([`public_router`]);
 //! - an admin router with `GET /healthz` and `GET /metrics`
 //!   ([`admin_router`]), served on a separate listener that is not exposed
-//!   to clients;
+//!   to clients; its type, [`AdminRouter`], cannot be passed as a public
+//!   router, and only it renders the metrics;
 //! - aggregate metrics with no identifiers ([`metrics`]);
-//! - tracing through a layer that enforces the log schema ([`logging`]).
+//! - serving through [`net::PrivateListener`], which drops the peer address
+//!   and bounds idle connections and the connection count;
+//! - logging through the `zaru-log` crate, whose events are typed: no free
+//!   text, no identifiers. This crate does not depend on `tracing`.
 //!
 //! The server must never learn identities or IP addresses: nothing here
-//! reads the peer address (the routers are served without `ConnectInfo`)
-//! or any forwarding header, and the `log_schema_lint` test refuses code
-//! in the services workspace that does.
+//! reads the peer address, and clippy refuses code in the services
+//! workspace that does (`services/clippy.toml`).
 
-pub mod logging;
 pub mod metrics;
+pub mod net;
 
+use std::future::IntoFuture;
 use std::net::SocketAddr;
+use std::process::ExitCode;
 use std::sync::Arc;
 
 use axum::Router;
@@ -31,8 +36,59 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use zaru_log::{Event, MaxLevel, Port, RouteTemplate};
 
 use crate::metrics::{Metrics, UNMATCHED_ROUTE};
+use crate::net::{Limits, PrivateListener};
+
+zaru_log::catalog! {
+    /// The skeleton's routes. A service declares its own table the same
+    /// way and builds its router from it with `template()`.
+    pub enum SkeletonRoute: RouteTemplate {
+        /// `GET /healthz`, on both listeners.
+        Healthz => "/healthz",
+        /// `GET /metrics`, on the admin listener only.
+        Metrics => "/metrics",
+    }
+}
+
+zaru_log::catalog! {
+    /// The skeleton's log messages.
+    pub enum SkeletonMessage: MessageText {
+        /// A listener is bound.
+        Listening => "listening",
+        /// The service shut down.
+        Stopped => "stopped",
+        /// The configuration is invalid.
+        InvalidConfig => "invalid configuration",
+        /// A listener failed.
+        ServerFailed => "server failed",
+        /// The runtime did not start.
+        RuntimeFailed => "runtime failed to start",
+        /// The admin listener is bound to an address other than loopback.
+        AdminNotLoopback => "admin listener is not on loopback",
+    }
+}
+
+zaru_log::catalog! {
+    /// The skeleton's components.
+    pub enum SkeletonComponent: ComponentName {
+        /// The public listener.
+        Public => "public",
+        /// The admin listener.
+        Admin => "admin",
+    }
+}
+
+zaru_log::catalog! {
+    /// The skeleton's error kinds.
+    pub enum SkeletonError: ErrorKindName {
+        /// The configuration.
+        Config => "config",
+        /// Input or output.
+        Io => "io",
+    }
+}
 
 /// The health response body.
 pub const HEALTH_BODY: &str = "ok\n";
@@ -89,7 +145,7 @@ async fn not_found() -> StatusCode {
 /// template and status class.
 pub fn public_router(routes: Router, metrics: Arc<Metrics>) -> Router {
     routes
-        .route("/healthz", get(healthz))
+        .route(SkeletonRoute::Healthz.template(), get(healthz))
         .fallback(not_found)
         .route_layer(middleware::from_fn_with_state(
             metrics.clone(),
@@ -116,23 +172,40 @@ async fn count_unmatched(
 #[derive(Clone, Copy)]
 struct Counted;
 
-/// The admin router: `GET /healthz` and `GET /metrics`. Serve it on a
-/// listener that only the platform reaches (the default binds loopback).
-pub fn admin_router(metrics: Arc<Metrics>) -> Router {
-    Router::new()
-        .route("/healthz", get(healthz))
-        .route("/metrics", get(metrics_handler))
-        .fallback(not_found)
-        .with_state(metrics)
+/// The admin router. Its own type, so it cannot be passed where the public
+/// router goes; [`serve`] binds it to the admin listener.
+#[derive(Clone)]
+pub struct AdminRouter(Router);
+
+impl AdminRouter {
+    /// The router, for tests that call it directly.
+    pub fn router(&self) -> &Router {
+        &self.0
+    }
 }
 
-/// Listener addresses. Defaults bind loopback only; a deployment sets them.
+/// The admin router: `GET /healthz` and `GET /metrics`. Served on a
+/// listener that only the platform reaches (the default binds loopback).
+pub fn admin_router(metrics: Arc<Metrics>) -> AdminRouter {
+    AdminRouter(
+        Router::new()
+            .route(SkeletonRoute::Healthz.template(), get(healthz))
+            .route(SkeletonRoute::Metrics.template(), get(metrics_handler))
+            .fallback(not_found)
+            .with_state(metrics),
+    )
+}
+
+/// Listener addresses and connection limits. Defaults bind loopback only; a
+/// deployment sets the addresses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Config {
     /// The public listener (`ZARU_LISTEN`, default `127.0.0.1:8080`).
     pub listen: SocketAddr,
     /// The admin listener (`ZARU_ADMIN_LISTEN`, default `127.0.0.1:9090`).
     pub admin_listen: SocketAddr,
+    /// Idle timeout and connection cap, per listener.
+    pub limits: Limits,
 }
 
 impl Config {
@@ -141,6 +214,7 @@ impl Config {
         Ok(Self {
             listen: addr_from_env("ZARU_LISTEN", "127.0.0.1:8080")?,
             admin_listen: addr_from_env("ZARU_ADMIN_LISTEN", "127.0.0.1:9090")?,
+            limits: Limits::default(),
         })
     }
 }
@@ -157,31 +231,86 @@ fn addr_from_env(name: &str, default: &str) -> Result<SocketAddr, String> {
 }
 
 /// Serve `public` and `admin` on the configured listeners until SIGTERM or
-/// Ctrl-C, then shut down gracefully.
-pub async fn serve(config: Config, public: Router, admin: Router) -> std::io::Result<()> {
+/// Ctrl-C, then shut down gracefully. If either listener fails, both stop
+/// and the error is returned, so the process exits and is restarted.
+pub async fn serve(config: Config, public: Router, admin: AdminRouter) -> std::io::Result<()> {
     let public_listener = tokio::net::TcpListener::bind(config.listen).await?;
     let admin_listener = tokio::net::TcpListener::bind(config.admin_listen).await?;
-    tracing::info!(
-        component = "public",
-        port = u64::from(public_listener.local_addr()?.port()),
-        "listening"
-    );
-    tracing::info!(
-        component = "admin",
-        port = u64::from(admin_listener.local_addr()?.port()),
-        "listening"
-    );
-    // `into_make_service` without `ConnectInfo`: handlers cannot see the
-    // peer address.
-    let public = axum::serve(public_listener, public.into_make_service())
-        .with_graceful_shutdown(shutdown_signal());
-    let admin = axum::serve(admin_listener, admin.into_make_service())
-        .with_graceful_shutdown(shutdown_signal());
-    let (a, b) = tokio::join!(public, admin);
-    a?;
-    b?;
-    tracing::info!("stopped");
+    Event::info(SkeletonMessage::Listening)
+        .component(SkeletonComponent::Public)
+        .port(Port::of_listener(&public_listener)?)
+        .emit();
+    Event::info(SkeletonMessage::Listening)
+        .component(SkeletonComponent::Admin)
+        .port(Port::of_listener(&admin_listener)?)
+        .emit();
+    if !config.admin_listen.ip().is_loopback() {
+        // Allowed (a container must widen it), but only the platform may
+        // reach it: say so in the log (red team 1, N3).
+        Event::warn(SkeletonMessage::AdminNotLoopback)
+            .component(SkeletonComponent::Admin)
+            .emit();
+    }
+    let public = axum::serve(
+        PrivateListener::new(public_listener, config.limits),
+        public.into_make_service(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .into_future();
+    let admin = axum::serve(
+        PrivateListener::new(admin_listener, config.limits),
+        admin.0.into_make_service(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .into_future();
+    tokio::try_join!(public, admin)?;
+    Event::info(SkeletonMessage::Stopped).emit();
     Ok(())
+}
+
+/// A service's whole `main`: install the panic hook first, read `ZARU_LOG`,
+/// start logging, read the configuration, then serve `routes` on the public
+/// listener and the metrics on the admin listener. Returns the exit code;
+/// failures before logging starts exit with a code and print nothing.
+pub fn run(routes: Router) -> ExitCode {
+    // First: a panic from here on writes no payload.
+    zaru_log::install_panic_hook();
+    let Ok(level) = MaxLevel::from_env() else {
+        return ExitCode::from(2);
+    };
+    let metrics = Arc::new(Metrics::default());
+    if zaru_log::init(level, metrics.log_drop_counter()).is_err() {
+        return ExitCode::from(2);
+    }
+    let Ok(config) = Config::from_env() else {
+        Event::error(SkeletonMessage::InvalidConfig)
+            .error_kind(SkeletonError::Config)
+            .emit();
+        return ExitCode::from(2);
+    };
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(r) => r,
+        Err(_) => {
+            Event::error(SkeletonMessage::RuntimeFailed)
+                .error_kind(SkeletonError::Io)
+                .emit();
+            return ExitCode::FAILURE;
+        }
+    };
+    let public = public_router(routes, metrics.clone());
+    let admin = admin_router(metrics);
+    match runtime.block_on(serve(config, public, admin)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(_) => {
+            Event::error(SkeletonMessage::ServerFailed)
+                .error_kind(SkeletonError::Io)
+                .emit();
+            ExitCode::FAILURE
+        }
+    }
 }
 
 async fn shutdown_signal() {
