@@ -673,7 +673,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Free for now
 
-- **Effect:** Free plans for now. Card HAG-76 (GitHub does not enforce reviews on the private free repo) is open and asks this again.
+- **Effect:** Free plans for now. Card HAG-76 (GitHub does not enforce reviews on the private free repo) asked this again: on its second question the owner chose "Go public now, after a history scan for secrets" (2026-12-09T23:38:04Z). Going public is pending; its third question is unanswered.
 
 ### OTK-1 — One-time keys: four questions (research `docs/research/one-time-keys.md`)
 
@@ -1202,6 +1202,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   > Approve as proposed
 
 - **Effect:** D-009 text in the proposed batch of `decisions.md`, for the table edit under review.
+
 ### E0.6-17 — Should E0.9 take these ten smaller threats as named items?
 
 - **Date:** 2026-12-08
@@ -1745,6 +1746,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   > Yes, test it
 
 - **Effect:** Proposed D-003 (4) and D-046; plan rows E3.6 to E3.8. Where the Zaru app sits (MVP or later) is owner question DS-3.
+
 ### E0.6-35 — How does a strict-mode client learn its backend's key?
 
 - **Date:** 2026-12-09
@@ -1903,7 +1905,50 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   Free text; names no option.
 
-- **Effect:** Proposed D-040, D-045; plan row E5.9; E4.3 witnesses SLH-DSA only.
+- **Question** (card HAG-64, asked 2026-12-09T21:04:08.201Z, answered 2026-12-09T21:05:44.778Z). The question as the card asked it:
+
+  > **Checkers do not ask Zaru for anything and see no user data. Should apps require their co-signature?**
+  >
+  > A checker only reads Zaru`s public list of backend keys (public keys, not secrets). It signs "I saw this list". Your app checks that signature itself, offline. Purpose: catch Zaru (or a thief of Zaru`s servers) showing one app a fake backend key while showing everyone else the real list.
+  >
+  > Without checkers the developer`s master key still blocks fake keys; checkers add a second line if a master key is stolen.
+
+  The owner's answer, word for word:
+
+  > what happens if we allow both ML-DSA and SLH-DSA over just SLH-DSA?
+
+  Free text; names no option.
+
+- **Question** (card HAG-64, asked 2026-12-09T21:04:08.201Z, answered 2026-12-09T21:04:33.065Z). The question as the card asked it:
+
+  > **Master keys: two or three?** Both store the keys offline (for example a hardware key in a safe).
+  >
+  > - **Two, either one signs:** lose one, you still work. But a thief with just one can vouch for a fake backend.
+  > - **Two, both must sign:** a thief with one can do nothing. But lose one and you can never change backend keys again; users must re-enroll.
+  > - **Three, any two sign:** lose one, still work; a thief with one can do nothing. Cost: three safe places, two people or trips per change.
+
+  Chosen option(s): "Three, any two sign".
+
+  The owner's answer, word for word:
+
+  > Three, any two sign
+
+- **Question** (card HAG-64, asked 2026-12-09T21:06:07.973Z, answered 2026-12-09T21:12:54.357Z). The question as the card asked it:
+
+  > **Checkers: accept the standard checker signature (ML-DSA-44), or require SLH-DSA?** Spec: `C2SP tlog-cosignature` ("Witnesses SHOULD use ML-DSA-44").
+  >
+  > ML-DSA-44 is quantum safe but at strength level 2, below Zaru`s level 5 floor. It guards only the second line; your master keys (SLH-DSA, level 5) still block fake keys. An attacker must break ML-DSA **and** steal two master keys.
+  >
+  > Apps carry one extra small checker routine (verify only; Zaru never signs with ML-DSA).
+
+  Chosen option(s): "SLH-DSA only".
+
+  The owner's answer, word for word:
+
+  > SLH-DSA only
+
+- **Effect:** Proposed D-040 ("Three, any two sign"; what the keys sign is owner question DS-2, pending), D-045; D-008 and D-019 (witnesses "SLH-DSA only"); plan rows E5.9, E4.3.
+
 ### E0.6-36 — May strict-mode traffic rest on the key exchange alone?
 
 - **Date:** 2026-12-09
@@ -1982,6 +2027,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   > Always both
 
 - **Effect:** Proposed D-041.
+
 ### E0.6-39 — Is a record about ★ work itself a ★ record that needs consultant review?
 
 - **Date:** 2026-12-09
@@ -2121,6 +2167,8 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > **Confirm: zero-knowledge authorization is built inside the MVP (M3).** From your answer "zero-knowledge is important to me as an earlier step to get correct" I read: design it in E0.9, build it in M3 beside the sign-in proof, not at M6. The plan review will report the added size before the plan changes.
 
+  The card's question paraphrases the owner: the owner's words on HAG-69 were "zero knowledge is important to be to get correct earlier" (ADR-0077).
+
   Chosen option(s): "Yes, M3".
 
   The owner's answer, word for word:
@@ -2128,6 +2176,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
   > Yes, M3
 
 - **Effect:** Proposed D-043; plan rows E2.7, E5.8, E8.12 no longer say pending.
+
 ### E1.1-1 — Accept these libraries?
 
 - **Date:** 2026-12-09

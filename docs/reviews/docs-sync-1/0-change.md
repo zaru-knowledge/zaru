@@ -5,7 +5,7 @@
 - **Source of truth:** the `q`, `a` and `chosen` fields of those cards in the hive `tasks.json`, quoted word for word. Research notes used instead of re-deriving: `docs/research/one-time-keys.md`, `availability-rollback.md`, `backend-key-vouching.md`, `strict-channel.md`, `host-app-trust.md`, `plan-simplification.md`.
 - **Review needed:** every file here except the research notes is a protected path, so the branch needs the second review and the red team (CLAUDE.md, Merge policy). No D-entry is marked approved. ADR-0030 to ADR-0037 stay Proposed (HAG-70 E0.6-38: "Not until architecture.md is edited"); they can be accepted once this `architecture.md` edit is reviewed and merged.
 
-Line numbers below are at this branch's tip.
+Line numbers below are at `cb722e5`, before fix 1; [2-fix-report.md](2-fix-report.md) gives the lines fix 1 changed.
 
 ## 1. Answer → lines changed
 
@@ -42,7 +42,7 @@ Line numbers below are at this branch's tip.
 | HAG-7: "Stand-in checks by agents" | — | — | — | new `adr/0080-stand-in-merge-gates.md` (+ ADR index) |
 | HAG-51 (D-029 to D-032 approved; ask 2), HAG-13, 14, 15, 20, 23, 24, 29, 32, 40, 43, 47 (answers already recorded in ADRs; rows drafted in fix report 2 and never written into `decisions.md`) | D-011 :49; D-029 to D-039 :62–72 | Threat-model rows and OP rows per `reviews/e0.6-threat-model/4-fix-report-2.md` items 1, 7, 8, 10, 11 | — | — |
 | Owner chat, 2026-12-09: "if 1 type of algorithm is ideal enough, then let's use this for all ..." | D-044 :77 | Crypto agility :54 | (E1.5 already says it) | — |
-| HAG-76 (branch protection): **unanswered** | none | none | none | none; ADR-0080 notes it is open |
+| HAG-76 (branch protection): second question answered "Go public now, after a history scan for secrets"; third question open | none | none | none | H1-2 effect line; ADR-0080 notes going public is pending |
 
 ## 2. Sizes placed in the plan
 
@@ -50,7 +50,7 @@ Line numbers below are at this branch's tip.
 |---|---|---|---|
 | Availability set (D1–D5, D8(a)) | E4.4, E6.6, E0.9 parts 1–2 | 7–11 | `availability-rollback.md` §6 |
 | One-time data keys (C1, C2) | E3.5, E6.7, E0.9 parts 1–2, E13.5 | 7–10 | `one-time-keys.md` §7 |
-| Backend key chain | E5.9, E0.9 part 3 | 5–8 unlisted, +2–4 listed | `backend-key-vouching.md` §5 |
+| Backend key chain | E5.9, E0.9 part 3 | 5–8 unlisted, 2–4 more for listed | `backend-key-vouching.md` §5 |
 | ZK authorization (already in M3) | E2.7, E5.8, E8.12 and extensions | 15–22 (8–12 new tasks) | `plan-simplification.md` §6 |
 | SLH-DSA witnesses (M4) | E4.3 | 3–5, **agent estimate**, no research note sizes it | — |
 | Vault fingerprint (M4) | E4.5 | 6–10 | `availability-rollback.md` §6 (D7) |
@@ -81,14 +81,16 @@ M3 grows by about 19–33 agent-weeks beyond plan review 1 (plan risk row :330).
 
 ## 5. Owner questions (conflicts between answers)
 
-Each below is a question for the owner (D-028); nothing in this branch acts on an assumed answer. Where the branch had to write something, it is marked as agent text in `decisions.md`.
+These are asked on card HAG-77; **the card's wording rules**, and it is copied here word for word. Nothing in this branch acts on an assumed answer; where the branch had to write something, it is marked as agent text or "pending" in the docs.
 
-- **DS-1. D-012 "removed".** The option said "D-012 is removed", but D-012 is also where strict mode is defined, and D-017 and D-025 point at it. *A (recommended):* D-012 becomes "Removed" and strict mode moves to new D-034, as proposed. *B:* D-012 is reworded to define strict mode only. Both keep the meaning; A matches the option's words.
-- **DS-2. What "three, any two sign" covers.** The card said "a thief with one can do nothing". The research design (`backend-key-vouching.md` §3.1 step 6) lets the primary key alone sign the medium-term key, so a stolen primary could pose as the backend until clients see a rotation. *A (recommended):* any two of three sign both medium-term keys and root changes, as the card described; cost: two keys (two people or trips) a few times a year. *B:* two of three only for root changes; the primary signs medium-term keys alone; cheaper, but a single stolen key can impersonate for a while. D-040 is written as A.
-- **DS-3. When the stronger key-custody options ship.** "Which stronger options should ship first?" was answered with the security chip and the Zaru app, but no milestone or size was asked, and the Zaru app reverses HAG-13 "no new component". *A (recommended):* security-chip mode in M3; the Zaru app after M4, once a research note sizes it and answers your note ("How does a separate Zaru app work ... is this secure and useful?"). *B:* both in M3, adding an app and store releases to the MVP. *C:* both after M3. E3.7 and E3.8 carry no milestone until you answer.
-- **DS-4. What the vault fingerprint is.** The card described "one short number summing up all of a user's records", chosen by the developer. The research design (D7) is one root over the *whole* vault per epoch, which logs nothing per user. A per-user number in a public log would show how often some account changes, and a vault-wide root cannot be switched on per app. *A (recommended):* the vault-wide root (D7); the developer chooses whether its clients require write receipts and check it. *B:* a per-user fingerprint, with its own unlinkability design in E0.9. E4.5 is written to need this answer.
-- **DS-5. SLH-DSA-only witnesses at M4.** Few or no witnesses support SLH-DSA today, so M4 may need Zaru to recruit or fund them, which costs money (stop condition 6) and makes them less independent. *A (recommended):* agents draft an H10 pack asking existing witness operators to add SLH-DSA, with a reference witness they can run; any funding comes to you separately. *B:* plan for Zaru-funded witnesses now. *C:* accept that M4 may slip until witnesses exist.
-- **DS-6. D-003 (4) wording.** Your HAG-63 answer was "seems to be a developer optional feature, so both are good". The branch reads it as: the default lets an app read its own users' keys and data in that app, stated as limit (4), with stronger custody as developer options (D-046). Approve the wording as proposed, or reword it.
+- **DS-1.** "**DS-1. Decision D-012 (compatibility mode) was dropped, but it also defined strict mode.** Where should the strict-mode definition live?" Options: "Move it to a new decision D-034" ("D-012 stays removed"); "Reword D-012 to define strict mode only". Recommended: the first. The branch is written that way.
+- **DS-2.** "**DS-2. "Three master keys, any two sign": for what exactly?** (corrected) The master keys sign a middle key; the middle key signs the backend`s weekly keys. Signing the middle key happens a few times a year." Options: "Any two sign the middle key and master-key changes" ("Matches "a thief with one can do nothing"; two keys out a few times a year"); "Two only for master-key changes; one key signs the middle key" ("Cheaper; one stolen master key can impersonate the backend until clients see a rotation"). Recommended: the first. The docs say "pending" at each place this scope appears.
+- **DS-3.** "**DS-3. Security-chip mode and the separate Zaru app: when?** Milestone and size were never asked." Options: "Chip mode in M3; Zaru app after M4, once research sizes it and answers your questions about it"; "Both in M3"; "Both after M4". Recommended: the first. Note for the owner: the card asked which options should "ship first", and the research note behind it (`research/host-app-trust.md` §6, question 2) had asked "Which should the MVP (M3) offer"; read the earlier answer against that. E3.7 and E3.8 carry no milestone until the owner answers.
+- **DS-4.** "**DS-4. Vault fingerprint (M4):** one number per user, or one combined number for all vaults (research design)? A combined number reveals less about any one user and costs less." Options: "One combined number; developer chooses whether apps check it"; "One number per user". Recommended: the first.
+- **DS-5.** "**DS-5. SLH-DSA-only log checkers may need recruiting or funding.**" Options: "Draft an outreach and funding pack (H10) now; spend nothing until you approve"; "Wait until M4 is near". Recommended: the first.
+- **DS-6.** "**DS-6. Confirm the default limit (4) in D-003:** by default, the app that embeds Zaru can read its own users` keys and decrypted data in that app (never other apps); stronger custody (security chip, separate Zaru app) is a developer option. Read from your HAG-63 answer "seems to be a developer optional feature, so both are good"." Options: "Correct"; "Change it" ("Say how"). Recommended: the first.
+
+No answers had arrived on HAG-77 when fix 1 started.
 
 ## 6. Threat note
 

@@ -20,7 +20,7 @@ These five properties are each tested by the red team (E13):
 
 Example: a notes app embeds the SDK with the default custody. A bug in that app could leak its users' notes from that app. It cannot reach the same users' data in a fitness app built on Zaru, because each app has its own account keys (proposed D-033).
 
-**Non-goals:** protecting a device that is compromised while unlocked; hiding that Zaru is being used from a network observer; the integrity of client code as delivered by app stores, package registries and operating systems (D-031, with the build check in E10.5); and, for the MVP, records withheld, rolled back or lost by a malicious server or relay. That last non-goal covers availability only: such a server may delay or hide data, but must never make new data readable by someone else (proposed D-037, see Vault).
+**Non-goals:** protecting a device that is compromised while unlocked; hiding that Zaru is being used from a network observer; the integrity of client code as delivered by app stores, package registries and operating systems (D-031, with the build check in E10.5); and, for the MVP, records withheld, rolled back or lost by a malicious server or relay. That last non-goal covers availability only: such a server may delay or hide data, but must never make new data readable by someone else, apart from the residual risks stated under Vault (proposed D-037).
 
 ## Threat model
 
@@ -40,7 +40,7 @@ Example: a notes app embeds the SDK with the default custody. A bug in that app 
 
 | Function | Primitive | Standard | Number-theory free? |
 |---|---|---|---|
-| Hash, commitments, Merkle trees, KDF | SHAKE256; 512-bit outputs for long-lived commitments and Merkle trees (D-005); other lengths set by E0.9's table (ADR-0072) | FIPS 202 | Yes |
+| Hash, commitments, Merkle trees, KDF | SHAKE256, 512-bit outputs for long-lived values (conflict with D-005 open: ADR-0072, owner-queue E0.6-26 (b)) | FIPS 202 | Yes |
 | Zero-knowledge proofs | STARK with Keccak commitments; ≥128-bit proven soundness | Transparent, no trusted setup | Yes (hashes + Reed–Solomon proximity) |
 | Key exchange | ML-KEM-1024 + Classic McEliece, SHAKE256 combiner | FIPS 203; ISO/IEC 18033-2 (2026) | Yes |
 | Signatures (every one Zaru makes, and log witnesses) | SLH-DSA-SHAKE-256s only (proposed D-008). ML-DSA-87 keeps a registered algorithm id and is not built | FIPS 205 | Yes (hash only) |
@@ -100,10 +100,10 @@ The printed recovery kit encodes `k_id` and the current `k_data` epoch (D-015). 
 | Mode | Where the keys live | Who can read a user's data in this app |
 |---|---|---|
 | Default: in the app, hardware-sealed | The app's own storage, sealed by device hardware (D-011) | The user, and the app itself (proposed D-003 (4)) |
-| Security chip | Stay in the phone's security chip; face or fingerprint per unlock | The user; the app only while the user unlocks (phones only) |
+| Security chip | The sealing and wrapping keys stay in the phone's hardware, and each use needs face or fingerprint. The chip runs only AES and HMAC, so `k_id` and the `k_data` derivations are unsealed in the app's process while in use ([host-app-trust.md](research/host-app-trust.md) §3, option B) | The user; the app can read keys and data while they are unsealed for use and could copy them then, but cannot unseal them without the user (phones only) |
 | Separate Zaru app | The Zaru app, which asks the user before an app uses its keys | The user, per approval |
 
-A spike tests Apple's post-quantum keys in the iPhone security chip; nothing ships from it without the owner (HAG-63 Q3). Design notes: [research/host-app-trust.md](research/host-app-trust.md).
+A spike (E3.6) tests Apple's post-quantum keys in the iPhone security chip, the only route under study to keep more of the work inside the chip; nothing ships from it without the owner (HAG-63 Q3). Design notes: [research/host-app-trust.md](research/host-app-trust.md).
 
 ## Sign-in
 
@@ -132,7 +132,7 @@ The proof reveals only `R`, `P`, `N`, `app_id` and the challenge.
 
 Zaru is never contacted, beyond the client's PIR fetch of a fresh Merkle path.
 
-**How the app knows its backend's key (proposed D-040).** A handshake only proves that the other side holds *some* key, so the app must know the right key beforehand. The developer keeps three offline master keys, built into the app; any two of them must sign. They vouch, through a medium-term key, for the backend's short-lived D-007 key, which the server SDK renews automatically.
+**How the app knows its backend's key (proposed D-040).** A handshake only proves that the other side holds *some* key, so the app must know the right key beforehand. The developer keeps three offline master keys, built into the app; any two of them must sign (what they sign: owner question DS-2, pending). They vouch, through a medium-term key, for the backend's short-lived D-007 key, which the server SDK renews automatically.
 - *Unlisted (default):* Zaru vouches for nothing and the app is in no public list.
 - *Listed (on request):* each new backend key is also recorded in Zaru's public log. Zaru records only; it never signs. Zaru could stop a listed app within about one backend-key lifetime (about 7 days) by refusing to record its next key; it cannot pose as the app.
 - No "trust the first key you see" option exists (proposed D-045).
@@ -160,13 +160,18 @@ Design: [research/backend-key-vouching.md](research/backend-key-vouching.md).
 
 **Sync (MVP).** Devices walk the deterministic address sequence. Records carry Lamport clocks inside the ciphertext, and the newest write wins per record.
 
-**Withholding and rollback (MVP: availability only, proposed D-037).** The server may delay or hide records; it must never get a device to write new data under a key a thief holds. In M3:
+**Withholding and rollback (MVP: availability only, proposed D-037).** The server may delay or hide records; it must never get a device to write new data under a key a thief holds, apart from the residual risks below. In M3:
 - *Freshness window W.* A device uploads only while it holds a signed log head no older than W; otherwise writes wait, encrypted, on the device. W defaults to 15 minutes; the developer may set up to 24 hours.
 - *Key-change marks.* Each data-key renewal or revocation appends an anonymous mark to the public log. Outsiders see only "some account changed keys at 14:02"; the user's other devices look for the next mark.
 - *Alarm.* A device accepts a new data key only if it matches the logged mark; otherwise it stops uploading and tells the user to re-pair or restore from the kit.
 - *Device-side checks.* High-water marks and hash-chained version vectors inside records detect rollback of anything a device has seen; each device keeps its own encrypted copy and re-uploads lost records.
 
 Example: a user removes a stolen phone at 14:00 and the app renews `k_data`. If the server hides that mark from the user's tablet, the tablet's head goes stale after W and it stops uploading, so the thief's copy of the old key opens nothing written after the renewal (writes inside W are the stated exception).
+
+Residual risks, stated (research §4):
+- within W, a device may still upload under a key changed less than W ago;
+- before M4, a server that singles out one device can show it a split view of the log without the mark, until witnesses arrive;
+- against a thief holding every account key, the M3 defence is detection plus re-pairing; prevention for devices the thief never touched is later work.
 
 Later: a vault fingerprint in the log at M4, as a developer option, proves rollback of records a device never saw; copies at independent storage operators after M4 (proposed D-047). No user-held data export in the MVP (proposed D-015). Design: [research/availability-rollback.md](research/availability-rollback.md).
 
