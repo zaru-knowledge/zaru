@@ -1,6 +1,6 @@
 # ADR-0038: Transparency log and split-view defence
 
-- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0054](0054-status-of-restating-adrs.md)). `architecture.md` binds meanwhile.
+- **Status:** Proposed. Records `architecture.md` as written by the owner on 2026-12-08. It becomes Accepted when the pull request that adds it has merged and the consultants have reviewed it ([ADR-0054](0054-status-of-restating-adrs.md)). *Note, 2026-12-10: consultant review is replaced by the D-048 review (HAG-82); read "the consultants" here as that review.* `architecture.md` binds meanwhile.
 - **Date:** 2026-12-08
 - **Source:** [docs/architecture.md](../architecture.md), Transparency and split-view defense. Seeded by task E0.6.
 

@@ -4,7 +4,8 @@
 # (safe) list below. A change that touches any protected path needs, on top
 # of CI, the regression app and one independent review: the red-team check
 # (E13) and a second independent review. Tasks marked ★ in the plan also
-# need 3 red-team agents and consultant sign-off. A change whose every path
+# need 3 red-team agents and the D-048 review (docs/decisions.md), which
+# replaced consultant sign-off. A change whose every path
 # is on the safe list gets the light review only (CLAUDE.md "Merge policy").
 #
 # The file keeps its name because CLAUDE.md, CODEOWNERS and the reviews
@@ -183,7 +184,11 @@
 #     can name a filter (Git LFS, or a driver) that replaces a file's
 #     content on checkout. Each makes a file hold, on disk, text that the
 #     git objects this checker reads do not hold, and every rule above
-#     judges by those objects. Removing such an entry is allowed. The
+#     judges by those objects. Removing such an entry is allowed. Any path
+#     in the change that holds a non-ASCII byte also fails, removals
+#     included (check 4 of PR #10: look-alike letters such as U+017F,
+#     U+212A, fullwidth forms or a zero-width joiner can name a protected
+#     file on a case-folding checkout). The
 #     checker marks the path protected, lists it under "banned" and exits
 #     1; the policy workflow has a plain-git job that fails on the same
 #     condition. An exception needs the owner's explicit answer (ask

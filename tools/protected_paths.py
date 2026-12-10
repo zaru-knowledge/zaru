@@ -120,6 +120,12 @@ def m11_file(path: bytes) -> bool:
 
 def m11_reason(path: bytes, old: tuple[str, str] | None, new: tuple[str, str] | None) -> str | None:
     """M11 for one path in one diff: why the change may not write it, or None."""
+    if any(b > 0x7F for b in path):
+        # Check 4 of PR #10: look-alike letters (U+017F, U+212A, fullwidth,
+        # zero-width joiners) can name a protected file on a case-folding
+        # checkout while a byte comparison misses it. Refuse the class:
+        # no path in a change may hold a non-ASCII byte, removals included.
+        return f"M11: the path {show(path)!r} holds a non-ASCII byte; non-ASCII paths are refused"
     if new is None:
         return None  # removing an entry is allowed
     if m11_file(path):
@@ -159,8 +165,28 @@ REVIEW_GATES = {
 STAR_GATES = (
     "if the task is marked ★ in docs/implementation-plan.md: at least 3 "
     "independent red-team agents with different attack briefs, and "
-    "consultant sign-off"
+    "the D-048 review (research notes; agent review and red team with crypto "
+    "expertise from a Claude Skill or a crypto red-team agent; Tamarin or "
+    "ProVerif models; spec published for outside comment)"
 )
+# Owner, HAG-82: "Yes, treat skill changes as high-risk". A change under this
+# folder (compared without regard to ASCII case, like the safe list) gets the
+# star gates whatever the plan says about the task.
+STAR_PATH_PREFIX = b".claude/skills/crypto-redteam/"
+
+
+def star_paths(paths: list[bytes]) -> list[str]:
+    """Paths of the change that need the star gates on their own (HAG-82).
+
+    Works on the raw path bytes, never on show() output. Any path with a byte
+    outside printable ASCII fails closed: it needs the star gates, because a
+    look-alike letter may name the skill folder on a case-folding checkout.
+    """
+    out = []
+    for p in paths:
+        if any(not (0x20 <= b <= 0x7E) for b in p) or p.lower().startswith(STAR_PATH_PREFIX):
+            out.append(show(p))
+    return out
 
 
 class CheckError(Exception):
@@ -812,6 +838,7 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
         "warnings": warnings,
         "review_gates": REVIEW_GATES[grade],
         "star_gates": STAR_GATES,
+        "star_paths": star_paths(sorted(seen)),
     }
 
 
@@ -836,6 +863,8 @@ def render_text(r: dict) -> str:
         lines.append(f"  warning: {w}")
     lines.append("  review gates: " + "; ".join(r["review_gates"]))
     lines.append("  also: " + r["star_gates"])
+    if r["star_paths"]:
+        lines.append("  star gates REQUIRED (HAG-82, crypto red-team skill changed): " + ", ".join(r["star_paths"]))
     return "\n".join(lines)
 
 
@@ -848,6 +877,9 @@ def render_markdown(r: dict) -> str:
     out += ["", "**Review gates that apply:**", ""]
     out += [f"- {g}" for g in r["review_gates"]]
     out.append(f"- {r['star_gates']}")
+    if r["star_paths"]:
+        out += ["", "**Star gates required:** the change touches the crypto red-team skill (owner, HAG-82: \"Yes, treat skill changes as high-risk\"):", ""]
+        out += [f"- {md_code(p)}" for p in r["star_paths"]]
     if r["banned"]:
         out += ["", "**Entries M11 bans: not a regular file (symlink, submodule, other mode), or .gitmodules / .gitattributes (the check fails; ask the owner for an exception):**", ""]
         out += [f"- {md_code(p)}" for p in r["banned"]]
