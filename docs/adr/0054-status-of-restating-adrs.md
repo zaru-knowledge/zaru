@@ -34,3 +34,4 @@ The option the owner chose, as the card showed it, word for word:
 - Records 0001 to 0028 (restating `decisions.md`) are Accepted. Records 0030 to 0038 (restating `architecture.md`) are Proposed until their pull request merges and the consultants have reviewed them. These were already the statuses on this branch; none changes.
 - `decisions.md` and `architecture.md` stay the binding texts; the records restate them and never outrank them.
 - [ADR-0039](0039-adr-acceptance-and-threat-model-rank.md) and the log's README now cite this answer instead of an agent reading.
+- *Note, 2026-12-10: consultant review is replaced by the D-048 review (HAG-82); read "the consultants" here as that review.*

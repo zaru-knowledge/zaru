@@ -4,7 +4,8 @@
 # (safe) list below. A change that touches any protected path needs, on top
 # of CI, the regression app and one independent review: the red-team check
 # (E13) and a second independent review. Tasks marked ★ in the plan also
-# need 3 red-team agents and consultant sign-off. A change whose every path
+# need 3 red-team agents and the D-048 review (docs/decisions.md), which
+# replaced consultant sign-off. A change whose every path
 # is on the safe list gets the light review only (CLAUDE.md "Merge policy").
 #
 # The file keeps its name because CLAUDE.md, CODEOWNERS and the reviews

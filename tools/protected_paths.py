@@ -159,7 +159,8 @@ REVIEW_GATES = {
 STAR_GATES = (
     "if the task is marked ★ in docs/implementation-plan.md: at least 3 "
     "independent red-team agents with different attack briefs, and "
-    "consultant sign-off"
+    "the D-048 review (research notes, crypto red-team skill, Tamarin or "
+    "ProVerif models, spec published for outside comment)"
 )
 
 

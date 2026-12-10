@@ -89,7 +89,7 @@ Example: a notes app embeds the SDK with the default custody. A bug in that app 
 |---|---|---|---|
 | Identity key `k_id` (256-bit) | Generated at account creation, one per app on each device (ADR-0047) | The app's user id `P = SHAKE256("sub" ‖ k_id ‖ app_id)` | Never: `P` does not rotate (HAG-75 Q4; D-042) |
 | Data key `k_data` (256-bit), in epochs | Fresh randomness at account creation and at each renewal | Collection keys → per-record keys (SHAKE256 KDF); record addresses | New epoch after a device is removed or compromised, and after recovery; older records re-locked in the background; a new kit is prompted (D-042) |
-| Per-record key (erase-everything delete level only) | Fresh randomness per record, stored only wrapped under an erasable key | One record | Destroyed on delete (D-042; shape chosen by E0.9 and the consultants) |
+| Per-record key (erase-everything delete level only) | Fresh randomness per record, stored only wrapped under an erasable key | One record | Destroyed on delete (D-042; shape chosen by E0.9 under the D-048 review) |
 | Device secret `s_d` | Derived per device and epoch from the account keys (exact derivation per OP-1) | Leaf commitment in the membership tree | When any device is revoked |
 | Sealing key | Hardware-bound AES-256 (Keychain / Keystore / WebAuthn PRF) | Seals the keys above at rest | Per platform policy |
 
@@ -220,7 +220,7 @@ From M4, at least two independent witnesses co-sign heads, each with SLH-DSA (D-
 
 ## Open protocol problems
 
-These are resolved by ADRs under task E0.9, reviewed by consultants and checked by the formal model, before the code that depends on them is written.
+These are resolved by ADRs under task E0.9, given the D-048 review and checked by the formal model, before the code that depends on them is written.
 
 | ID | Problem | Notes and candidate directions |
 |---|---|---|
