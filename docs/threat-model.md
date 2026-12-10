@@ -176,7 +176,7 @@ What each component holds, learns and yields when breached is the table at [A:16
 |---|---|---|---|---|
 | R-1 | Read request content | HPKE with the hybrid KEM; gateway keys pinned and checked against the log | [A:44], E14.1 | Gateway key lifetime: F-17 |
 | R-2 | Combine with Zaru to join an IP address to a request | The relay is run by an independent organization by M4 | D-014, H9, E14.4 | Until M4 the relay is self-run: "a relay Zaru runs itself gives no non-collusion guarantee" (D-014). After M4 the defence is organizational, not cryptographic |
-| R-3 | Guess the kind of request from its size and timing | Fixed sizes, batching, jitter, cover traffic | E14.3 | E14.3 is an M3 gate. Sizes differ widely before it: ~1 MB keys, 0.2–1 MB proofs [A:51], [A:53]. Residual risk [A:198] |
+| R-3 | Guess the kind of request from its size and timing | Fixed sizes, batching, jitter, cover traffic | E14.3 | E14.3 is an M3 gate. Sizes differ widely before it: ~7 KB HQC-5 keys and ~14 KB ciphertexts (D-007 as changed on HAG-18), 0.2–1 MB proofs [A:51], [A:53]. Residual risk [A:198] |
 | R-4 | Replay a request | Sign-ins: the verifier stores or checks `N` [A:109], [A:116]. Writes: none stated; the slot nullifier is described as a quota proof, not as replay protection [A:129] | [A:109], [A:116], [A:129] | Replayed writes: F-15 |
 | R-5 | Drop or delay requests | None stated | — | F-15 |
 | R-6 | Learn that a person uses Zaru | None. A stated non-goal | [A:19] | — |

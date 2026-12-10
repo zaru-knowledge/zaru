@@ -56,7 +56,7 @@ Example: a notes app embeds the SDK with the default custody. A bug in that app 
 **Security floor:** every stated level counts against the D-004 attacker (D-036). Developers choose among options per use case, but every option the SDK offers meets the floor; weaker ones are never offered (D-045).
 
 **Sizes, accepted per D-026:**
-- HQC-5 public keys are 7,237 bytes; ciphertexts are 14,421 bytes (D-007 as changed on HAG-18; wording pending owner approval).
+- HQC-5 public keys are 7,237 bytes; ciphertexts are 14,421 bytes (HQC specification v5.1, Table 9; provisional until FIPS 207 is final; D-007 as changed on HAG-18; wording pending owner approval).
 - SLH-DSA-256s signatures are ~30 KB.
 - STARK proofs are expected at 0.2–1 MB.
 
