@@ -1,0 +1,898 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Commit hygiene check (cards HAG-76, HAG-78; CLAUDE.md "Commit nothing
+that identifies a machine or a person").
+
+Usage:
+  pre-commit                    local pre-commit hook: checks what is staged
+  pre-push REMOTE URL           local pre-push hook (the same file, installed
+                                as hooks/pre-push): checks every commit the
+                                push sends that REMOTE does not have yet,
+                                and the branch names; git passes the refs on
+                                standard input
+  pre-commit --range BASE HEAD [--message-file FILE] [--config TOML]
+                                CI: checks every commit in
+                                merge-base(BASE, HEAD)..HEAD, and FILE (the
+                                pull request title, body and branch name,
+                                or a merge message); TOML is the trusted
+                                gitleaks config (default: the BASE copy)
+
+Install both local hooks by copying this file (README.md, "Commits"). It
+needs python3 and the pinned gitleaks on PATH (sh tools/install-gitleaks.sh
+<folder>). Do not point core.hooksPath at tools/git-hooks/.
+
+Threat: ACCIDENTAL leaks by agents and people. Anyone with write access can
+always encode a secret on purpose; the check does not try to stop that, so
+it fixes classes of accident, not a list of disguises. Base64-encoded
+emails and paths are out of scope (gitleaks still decodes base64 for
+secrets).
+
+What is checked: every added line of every commit, the content of every
+blob a commit writes that holds NUL bytes, a byte-order mark or a
+compressed or archive format (whatever git calls it), every file name, every commit message,
+every author and committer name and email, the branch names (pre-push, and
+the message file in CI) and the message file. Local pre-commit: the staged
+added lines, staged binary blobs and file names, and the author and
+committer name and email git will record.
+
+Normalisation, before every check (one step, the same for every input):
+  1. Bytes: a gzip, zlib, bzip2 or xz blob is decompressed, every zip member
+     is unpacked and every FlateDecode stream of a PDF is inflated, nested
+     up to MAX_DEPTH, up to MAX_EXPANDED bytes in all per blob. Over the cap,
+     an encrypted zip member, or a decode error: the blob is a finding (fail
+     closed). Text is decoded as UTF-8, and also as UTF-16 (LE and BE, both
+     alignments) when it holds NUL bytes and as UTF-32 when it holds NUL
+     runs (a byte-order mark picks the encoding first). Printable ASCII runs
+     of binary data are kept as one more view.
+  2. Text: URL-decode (%XX), unescape JSON and C escapes (\\/, \\uXXXX,
+     \\xXX, \\\\) and HTML entities, Unicode NFKC, repeated until nothing
+     changes (at most MAX_ROUNDS rounds).
+  3. Every intermediate form is checked, so a decoding step can never hide
+     what the raw text shows. Path and email rules run on the case-folded
+     forms; gitleaks runs on the forms before case-folding (its rules are
+     case-sensitive).
+
+Rules:
+1. Secrets: gitleaks with .github/gitleaks.toml, its default rules plus a
+   reviewed allow-list, over the git history of the range (raw) and over
+   every normalised form (gitleaks dir on a private temporary folder). The
+   config comes from the index (pre-commit), the remote's main or the pushed
+   commit (pre-push), or the trusted checkout CI names with --config (the
+   base branch; main itself for a push to main), else the BASE commit. A
+   head copy is never used.
+   Inline "gitleaks:allow" comments and .gitleaksignore files are ignored,
+   and an added .gitleaksignore file is itself a finding.
+2. Absolute local paths: a "users" or "home" folder (so also "var/home",
+   "/mnt/c/Users", "/Volumes/<disk>/Users") right after a / or \\ separator
+   (doubled or not) or a drive "<letter>:", followed by a name segment,
+   whatever character comes before, in any case. Allowed: placeholder names
+   in PLACEHOLDER_NAMES, a name that starts with < $ % { or * (a template
+   or variable, such as <name> or $USER), and an all-digit segment (a REST
+   id such as /users/42), and a match inside a reviewed public web address
+   in PATH_ALLOW_LIST.
+3. Email addresses: allowed only at the GitHub no-reply domain
+   (users.noreply.github.com), the addresses in EMAIL_ALLOW_LIST, and the
+   reserved example names that can belong to nobody (RFC 2606 and RFC 6761:
+   example.com, example.net, example.org, .example, .invalid, .test,
+   .localhost).
+
+Output never shows a matched value: each finding prints where it is (commit,
+file and line, or which field) and the rule only, so CI logs on a public
+repo hold no copy. Exit 0 clean, 1 on any finding, 2 on a usage or setup
+error.
+"""
+
+import bz2
+import html
+import io
+import json
+import lzma
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unicodedata
+import urllib.parse
+import zipfile
+import zlib
+
+# Reviewed allow-lists. A change here is a change to a protected path.
+EMAIL_ALLOW_LIST = frozenset({
+    # Public US export-control notification addresses (EAR 742.15(b)),
+    # quoted in docs/owner/H6-counsel-brief.md.
+    "crypt@bis.doc.gov",
+    "enc@nsa.gov",
+    # The user part of GitHub SSH remote addresses (git@github.com:org/repo).
+    "git@github.com",
+    # GitHub's own committer identity for merges made on GitHub.
+    "noreply@github.com",
+    # The Co-Authored-By trailer of agent commits.
+    "noreply@anthropic.com",
+})
+PLACEHOLDER_NAMES = frozenset({"user", "username", "example", "runner", "name"})
+# Public web addresses and quotes the path rule matches, each reviewed: a
+# path match inside a match of one of these (on the case-folded text) is
+# allowed. Anchor each entry on the whole address; never allow a bare name.
+PATH_ALLOW_LIST = tuple(re.compile(p) for p in (
+    # Academic web pages cited in docs/research/availability-rollback.md
+    # (lines 185 and 191 on 2026-12-10). Each entry is split before the
+    # folder word so this file does not match itself.
+    r"https://www\.scs\.stanford\.edu/~dm/" r"home/papers/",
+    r"https://khoury\.northeastern\.edu/" r"home/alina/",
+    # The second address, shortened, in the e0.2-secure-ci review notes.
+    r"\.\.\./edu/" r"home/alina/\.\.\.",
+    # A test string in the first version of tools/test_pre_commit.py
+    # (commit 83e782b, on the e0.2-secure-ci branch).
+    r'"\.\./' r'home/x"',
+))
+
+GITLEAKS_CONFIG = ".github/gitleaks.toml"
+
+# Normalisation limits (fail closed past them).
+MAX_EXPANDED = 64 * 1024 * 1024
+MAX_DEPTH = 4
+MAX_ROUNDS = 4
+MAX_ZIP_MEMBERS = 10000
+
+_SEP = r"(?:[/\\]+|(?<![a-z0-9])[a-z]:[/\\]*)"
+PATH_RE = re.compile(
+    _SEP + r"(?:users|home)[/\\]+(?P<name>[^/\\\s\"'`<>|:;,()\[\]{}=?*&#]+)")
+EMAIL_RE = re.compile(
+    r"(?<![a-z0-9._%+-])"
+    r"(?P<local>[a-z0-9._%+-]+)@"
+    r"(?P<domain>[a-z0-9](?:[a-z0-9-]*[a-z0-9])?"
+    r"(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,})"
+    r"(?![a-z0-9-])"
+)
+RESERVED_DOMAINS = ("example.com", "example.net", "example.org")
+RESERVED_TLDS = ("example", "invalid", "test", "localhost")
+
+
+class Uninspectable(Exception):
+    """Compressed content that cannot be fully decoded within the caps."""
+
+
+# ---------------------------------------------------------------- rules
+
+def email_allowed(address):
+    address = address.lower()
+    local, _, domain = address.rpartition("@")
+    domain = domain.rstrip(".")
+    if address in EMAIL_ALLOW_LIST:
+        return True
+    if domain == "users.noreply.github.com":
+        return True
+    if any(domain == d or domain.endswith("." + d) for d in RESERVED_DOMAINS):
+        return True
+    return domain.rsplit(".", 1)[-1] in RESERVED_TLDS
+
+
+def _path_name_allowed(name):
+    name = name.strip(".")
+    if not name or name[0] in "<$%{*~":
+        return True
+    if name.isdigit():
+        return True
+    return name in PLACEHOLDER_NAMES
+
+
+def find_local_paths(folded):
+    """Local-path matches in case-folded text."""
+    allowed = [a.span() for r in PATH_ALLOW_LIST for a in r.finditer(folded)]
+    return [m.group(0) for m in PATH_RE.finditer(folded)
+            if not _path_name_allowed(m.group("name"))
+            and not any(a <= m.start() and m.end() <= b for a, b in allowed)]
+
+
+def find_bad_emails(folded):
+    """Disallowed email addresses in case-folded text."""
+    return [m.group(0) for m in EMAIL_RE.finditer(folded)
+            if not email_allowed(m.group(0))]
+
+
+# -------------------------------------------------------- normalisation
+
+_ESCAPE_RE = re.compile(r"\\(?:u\{([0-9a-fA-F]{1,6})\}|u([0-9a-fA-F]{4})|"
+                        r"U([0-9a-fA-F]{8})|x([0-9a-fA-F]{2})|(/)|(\\))")
+
+
+def _unescape_code(m):
+    hexa = m.group(1) or m.group(2) or m.group(3) or m.group(4)
+    if hexa:
+        cp = int(hexa, 16)
+        if cp > 0x10FFFF:
+            return m.group(0)
+        return chr(cp)
+    return m.group(5) or m.group(6)
+
+
+def _join_surrogates(s):
+    if not any(0xD800 <= ord(c) <= 0xDFFF for c in s):
+        return s
+    return s.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+
+
+def text_forms(text):
+    """Every form of text the normalisation step goes through, raw first:
+    URL-decoded, escape-decoded, HTML-unescaped, NFKC; repeated."""
+    forms = [text]
+    cur = text
+    for _ in range(MAX_ROUNDS):
+        start = cur
+        for step in (urllib.parse.unquote,
+                     lambda s: _join_surrogates(_ESCAPE_RE.sub(_unescape_code, s)),
+                     html.unescape,
+                     lambda s: unicodedata.normalize("NFKC", s)):
+            nxt = step(cur)
+            if nxt != cur:
+                forms.append(nxt)
+                cur = nxt
+        if cur == start:
+            break
+    out = []
+    for f in forms:
+        if f not in out:
+            out.append(f)
+    return out
+
+
+def rule_findings(text):
+    """Kinds of path or email finding in text, after normalisation."""
+    kinds = []
+    for form in text_forms(text):
+        folded = form.casefold()
+        if "local path" not in kinds and find_local_paths(folded):
+            kinds.append("local path")
+        if "email" not in kinds and find_bad_emails(folded):
+            kinds.append("email")
+    return kinds
+
+
+def check_text(text):
+    """Findings in one piece of text: (kind, match) pairs, from every
+    normalised form. Used by the tests; output never prints the match."""
+    out = []
+    for form in text_forms(text):
+        folded = form.casefold()
+        out += [("local path", s) for s in find_local_paths(folded)]
+        out += [("email", s) for s in find_bad_emails(folded)]
+    seen = []
+    for f in out:
+        if f not in seen:
+            seen.append(f)
+    return seen
+
+
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\ufffd\ufeff]+")
+
+
+def _clean(text):
+    return _CONTROL.sub("\n", text)
+
+
+class _Budget:
+    def __init__(self):
+        self.left = MAX_EXPANDED
+
+    def take(self, n):
+        self.left -= n
+        if self.left < 0:
+            raise Uninspectable("expands past %d bytes" % MAX_EXPANDED)
+
+
+def _read_capped(stream_read, budget):
+    out = []
+    while True:
+        chunk = stream_read(1 << 20)
+        if not chunk:
+            break
+        budget.take(len(chunk))
+        out.append(chunk)
+    return b"".join(out)
+
+
+def _inflate(data, wbits, budget, multi=False):
+    out = []
+    while True:
+        d = zlib.decompressobj(wbits)
+        rest = data
+        while rest:
+            chunk = d.decompress(rest, 1 << 20)
+            budget.take(len(chunk))
+            out.append(chunk)
+            rest = d.unconsumed_tail
+        while True:
+            tail = d.flush(1 << 20)
+            if not tail:
+                break
+            budget.take(len(tail))
+            out.append(tail)
+        if not d.eof:
+            raise Uninspectable("truncated compressed data")
+        data = d.unused_data
+        if not multi or not data.strip(b"\x00"):
+            break
+    return b"".join(out)
+
+
+def _stream(decompressor, data, budget):
+    out = []
+    d = decompressor()
+    while True:
+        chunk = d.decompress(data, 1 << 20)
+        budget.take(len(chunk))
+        out.append(chunk)
+        data = b""
+        if d.eof:
+            rest = d.unused_data
+            if rest.strip(b"\x00"):
+                d = decompressor()
+                data = rest
+                continue
+            break
+        if d.needs_input:
+            raise Uninspectable("truncated compressed data")
+    return b"".join(out)
+
+
+_PDF_STREAM = re.compile(rb"(?<!end)stream\r?\n")
+
+
+def _expand(data, budget):
+    """Decompressed children of a blob, or [] if it is not compressed.
+    Raises Uninspectable."""
+    try:
+        if data[:2] == b"\x1f\x8b":
+            return [_inflate(data, 16 + zlib.MAX_WBITS, budget, multi=True)]
+        if len(data) > 2 and data[0] == 0x78 and data[1] in (0x01, 0x5E, 0x9C, 0xDA):
+            return [_inflate(data, zlib.MAX_WBITS, budget)]
+        if data[:3] == b"BZh" and data[3:4].isdigit():
+            return [_stream(bz2.BZ2Decompressor, data, budget)]
+        if data[:6] == b"\xfd7zXZ\x00":
+            return [_stream(lzma.LZMADecompressor, data, budget)]
+        if data[:4] in (b"PK\x03\x04", b"PK\x05\x06"):
+            out = []
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                infos = z.infolist()
+                if len(infos) > MAX_ZIP_MEMBERS:
+                    raise Uninspectable("too many zip members")
+                for info in infos:
+                    out.append(info.filename.encode("utf-8", "replace"))
+                    if info.is_dir():
+                        continue
+                    if info.flag_bits & 0x1:
+                        raise Uninspectable("encrypted zip member")
+                    with z.open(info) as f:
+                        out.append(_read_capped(f.read, budget))
+            return out
+        if data[:5] == b"%PDF-":
+            out = []
+            for m in _PDF_STREAM.finditer(data):
+                head = data[max(0, m.start() - 4096):m.start()]
+                head = re.split(rb"endstream|endobj", head)[-1]
+                if not re.search(rb"/(?:FlateDecode|Fl)\b", head):
+                    continue
+                d = zlib.decompressobj()
+                chunk = d.decompress(data[m.end():], max(budget.left, 0) + 1)
+                budget.take(len(chunk))
+                out.append(chunk)
+            return out
+    except Uninspectable:
+        raise
+    except (zlib.error, OSError, EOFError, lzma.LZMAError, zipfile.BadZipFile,
+            ValueError, NotImplementedError, RuntimeError) as e:
+        raise Uninspectable("cannot decode: %s" % type(e).__name__)
+    return []
+
+
+def _decodings(data):
+    """Text views of bytes."""
+    views = []
+    boms = ((b"\xff\xfe\x00\x00", "utf-32-le"), (b"\x00\x00\xfe\xff", "utf-32-be"),
+            (b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be"),
+            (b"\xef\xbb\xbf", "utf-8"))
+    for bom, enc in boms:
+        if data.startswith(bom):
+            views.append(data[len(bom):].decode(enc, "replace"))
+            break
+    views.append(data.decode("utf-8", "replace"))
+    if b"\x00" in data:
+        for enc in ("utf-16-le", "utf-16-be"):
+            for off in (0, 1):
+                part = data[off:]
+                views.append(part[:len(part) // 2 * 2].decode(enc, "replace"))
+        if b"\x00\x00\x00" in data:
+            for enc in ("utf-32-le", "utf-32-be"):
+                for off in range(4):
+                    part = data[off:]
+                    views.append(part[:len(part) // 4 * 4].decode(enc, "replace"))
+        runs = re.findall(rb"[\t\x20-\x7e]{8,}", data)
+        views.append(b"\n".join(runs).decode("ascii"))
+    return [_clean(v) for v in views]
+
+
+def blob_texts(data):
+    """Text views of a blob after decompression (nested). Raises
+    Uninspectable."""
+    budget = _Budget()
+    out = []
+    todo = [(data, 0)]
+    while todo:
+        cur, depth = todo.pop()
+        out += _decodings(cur)
+        children = _expand(cur, budget)
+        if children and depth >= MAX_DEPTH:
+            raise Uninspectable("nested deeper than %d" % MAX_DEPTH)
+        todo += [(c, depth + 1) for c in children]
+    return out
+
+
+# ------------------------------------------------------------------ git
+
+def git(*args, check=True):
+    r = subprocess.run(("git",) + args, stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE)
+    if check and r.returncode != 0:
+        raise RuntimeError("git %s: %s" % (" ".join(args),
+                                           r.stderr.decode(errors="replace").strip()))
+    return r
+
+
+def _unquote_path(raw):
+    if raw.startswith('"') and raw.endswith('"'):
+        try:
+            return raw[1:-1].encode("latin-1").decode("unicode_escape")
+        except (UnicodeDecodeError, UnicodeEncodeError):
+            return raw
+    return raw
+
+
+def added_lines(patch):
+    """(path, line number in the new file, text) for every added line of a
+    unified diff. Paths are checked from a separate name list: a binary or
+    empty file has no +++ line."""
+    path = None
+    lineno = 0
+    in_header = False
+    for line in patch.split("\n"):
+        if line.startswith("diff --git ") or line.startswith("diff --cc ") \
+                or line.startswith("diff --combined "):
+            in_header = True
+            path = None
+            continue
+        if in_header:
+            if line.startswith("+++ "):
+                target = line[4:]
+                if target != "/dev/null":
+                    target = _unquote_path(target)
+                    path = target[2:] if target.startswith("b/") else target
+                continue
+            if line.startswith("@@"):
+                in_header = False
+            else:
+                continue
+        if line.startswith("@@"):
+            m = re.match(r"@@+ (?:-\S+ )+\+(\d+)", line)
+            lineno = int(m.group(1)) if m else 0
+            continue
+        if line.startswith("+"):
+            yield (path or "?", lineno, line[1:])
+            lineno += 1
+        elif line.startswith(" "):
+            lineno += 1
+
+
+def _diff_args():
+    return ("-U0", "--text", "--no-color", "--no-ext-diff", "--no-textconv",
+            "--no-renames", "--src-prefix=a/", "--dst-prefix=b/")
+
+
+def written_blobs(raw_z):
+    """(path, blob id) of every file a diff writes, from NUL-separated
+    "diff --raw -z --no-renames" output."""
+    out = set()
+    parts = raw_z.split("\0")
+    i = 0
+    while i + 1 < len(parts):
+        meta, path = parts[i], parts[i + 1]
+        i += 2
+        fields = meta.lstrip(":").split()
+        if len(fields) < 5 or fields[-1].startswith("D") or not path:
+            continue
+        blob = fields[3]
+        if blob.strip("0") and fields[1] in ("100644", "100755"):
+            out.add((path, blob))
+    return sorted(out)
+
+
+_MAGIC = (b"\x1f\x8b", b"\x78\x01", b"\x78\x5e", b"\x78\x9c", b"\x78\xda", b"BZh",
+          b"\xfd7zXZ\x00", b"PK\x03\x04", b"PK\x05\x06", b"%PDF-",
+          b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff")
+
+
+def needs_blob_scan(data):
+    """Content the line-by-line text check cannot read: NUL bytes (git's own
+    binary test), a byte-order mark, or a compressed or archive format. Git
+    calls some of these text, so its own binary test is not used."""
+    return b"\x00" in data[:8000] or data.startswith(_MAGIC)
+
+
+def read_blobs(blobs):
+    """Contents of blob ids, through one git cat-file --batch."""
+    if not blobs:
+        return {}
+    r = subprocess.run(("git", "cat-file", "--batch"), input=("\n".join(blobs) + "\n").encode(),
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if r.returncode != 0:
+        raise RuntimeError("git cat-file --batch: " + r.stderr.decode(errors="replace"))
+    out, pos, data = {}, 0, r.stdout
+    for blob in blobs:
+        nl = data.index(b"\n", pos)
+        header = data[pos:nl].decode().split()
+        if len(header) != 3 or header[1] != "blob":
+            raise RuntimeError("git cat-file --batch: unexpected %r" % header)
+        size = int(header[2])
+        out[blob] = data[nl + 1:nl + 1 + size]
+        pos = nl + 1 + size + 1
+    return out
+
+
+# ----------------------------------------------------------------- scan
+
+class Scan:
+    """Collects findings (never values) and the normalised forms that
+    gitleaks dir scans."""
+
+    def __init__(self):
+        self.findings = []
+        self.items = []      # (label, [line labels], [lines]) for gitleaks dir
+        self.bad_paths = set()
+
+    def add(self, where, kind):
+        f = "%s  %s" % (where, kind)
+        if f not in self.findings:
+            self.findings.append(f)
+
+    def text(self, where, text):
+        """A field such as a message or a name: rules and gitleaks."""
+        for kind in rule_findings(text):
+            self.add(where, kind)
+        for form in text_forms(text):
+            lines = form.split("\n")
+            self.items.append((where, ["line %d" % (n + 1) for n in range(len(lines))], lines))
+
+    def shown(self, path):
+        """A file path as output may print it: withheld if it has a finding."""
+        if path in self.bad_paths or rule_findings(path):
+            self.bad_paths.add(path)
+            return "(withheld)"
+        return path
+
+    def patch(self, where, patch):
+        files = {}
+        for path, lineno, line in added_lines(patch):
+            loc = "%s  %s:%d" % (where, self.shown(path), lineno)
+            for kind in rule_findings(line):
+                self.add(loc, kind)
+            forms = text_forms(line)
+            labels, per_form = files.setdefault(path, ([], {}))
+            labels.append(lineno)
+            for k, form in enumerate(forms):
+                per_form.setdefault(k, {})[len(labels) - 1] = form.replace("\n", " ")
+        for path, (labels, per_form) in files.items():
+            for k, by_index in per_form.items():
+                lines, names = [], []
+                for idx, form in sorted(by_index.items()):
+                    lines.append(form)
+                    names.append("%s:%d" % (self.shown(path), labels[idx]))
+                self.items.append((where, names, lines))
+
+    def names(self, where, names_z):
+        paths = sorted(set(p for p in names_z.split("\0") if p))
+        for path in paths:
+            label = "%s  file name" % where
+            if path.rsplit("/", 1)[-1].lower().rstrip(". ") == ".gitleaksignore":
+                self.add(where + "  (a .gitleaksignore file)",
+                         "gitleaks ignore file: the only allow-list is " + GITLEAKS_CONFIG)
+            kinds = rule_findings(path)
+            if kinds:
+                self.bad_paths.add(path)
+                for kind in kinds:
+                    self.add(label + " (withheld)", kind)
+        for form_k in range(MAX_ROUNDS * 4 + 1):
+            lines = []
+            for path in paths:
+                forms = text_forms(path)
+                if form_k < len(forms):
+                    lines.append(forms[form_k].replace("\n", " "))
+            if not lines:
+                break
+            self.items.append((where, ["file name"] * len(lines), lines))
+
+    def blob(self, where, path, data):
+        loc = "%s  %s" % (where, self.shown(path))
+        try:
+            views = blob_texts(data)
+        except Uninspectable as e:
+            self.add(loc, "compressed content not inspectable (%s); fail closed" % e)
+            return
+        for v, text in enumerate(views):
+            lines = text.split("\n")
+            for kind in rule_findings(text):
+                self.add("%s (decoded view %d)" % (loc, v), kind)
+            self.items.append(("%s (decoded view %d)" % (loc, v),
+                               ["line %d" % (n + 1) for n in range(len(lines))], lines))
+
+    def blobs(self, where, written):
+        contents = read_blobs(sorted(set(b for _, b in written)))
+        for path, blob in written:
+            if needs_blob_scan(contents[blob]):
+                self.blob(where, path, contents[blob])
+
+    def commit_meta(self, c):
+        meta = git("log", "-1", "--format=%an%x00%ae%x00%cn%x00%ce%x00%B", c).stdout
+        fields = (meta.decode(errors="replace").split("\0") + [""] * 5)[:5]
+        for label, text in zip(("author name", "author email", "committer name",
+                                "committer email", "commit message"), fields):
+            self.text("%s  %s" % (c, label), text)
+
+    def commit(self, c):
+        patch = git("diff-tree", "-p", "-m", "--root", "--no-commit-id",
+                    *_diff_args(), c).stdout.decode(errors="replace")
+        names = git("diff-tree", "-r", "-m", "--root", "--no-commit-id", "--name-only",
+                    "-z", "--no-renames", "--diff-filter=d", c).stdout.decode(errors="replace")
+        self.names(c, names)
+        self.patch(c, patch)
+        raw = git("diff-tree", "-r", "-m", "--root", "--no-commit-id", "--raw", "-z",
+                  "--no-renames", "--no-abbrev", c).stdout.decode(errors="replace")
+        self.blobs(c, written_blobs(raw))
+        self.commit_meta(c)
+
+
+# -------------------------------------------------------------- gitleaks
+
+def _gitleaks_bin():
+    found = shutil.which("gitleaks")
+    if not found:
+        print("pre-commit: gitleaks is not on PATH. Install the pinned release:\n"
+              "  sh tools/install-gitleaks.sh <folder>   (then add <folder> to PATH)",
+              file=sys.stderr)
+    return found
+
+
+def run_gitleaks(config_bytes, mode_args, source, command="git"):
+    """Run gitleaks. Returns (status, findings): status 0 ran, 2 setup
+    error; findings are the JSON report entries."""
+    binary = _gitleaks_bin()
+    if not binary:
+        return 2, []
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = os.path.join(tmp, "gitleaks.toml")
+        with open(cfg, "wb") as f:
+            f.write(config_bytes)
+        empty = os.path.join(tmp, "ignore")
+        os.mkdir(empty)
+        report_path = os.path.join(tmp, "report.json")
+        cmd = [binary, command, "--config", cfg, "--gitleaks-ignore-path", empty,
+               "--ignore-gitleaks-allow", "--redact", "--no-banner", "--no-color",
+               "--exit-code", "1", "--log-level", "warn",
+               "--report-format", "json", "--report-path", report_path] + mode_args + [source]
+        env = dict(os.environ)
+        for k in ("GITLEAKS_CONFIG", "GITLEAKS_CONFIG_TOML"):
+            env.pop(k, None)
+        r = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           cwd=tmp)
+        try:
+            with open(report_path, "rb") as f:
+                report = json.loads(f.read().decode() or "[]")
+        except (OSError, ValueError):
+            report = None
+    out = r.stdout.decode(errors="replace") + r.stderr.decode(errors="replace")
+    # gitleaks 8.30.1 exits 0 when its own git command fails (it only logs
+    # ERR), so an error line fails closed whatever the exit code. Its log
+    # lines carry no finding values (--redact, no --verbose).
+    if re.search(r"(?m)^\S*\s*(ERR|FTL)\s", out) or r.returncode not in (0, 1) \
+            or report is None:
+        sys.stdout.write(out)
+        print("pre-commit: gitleaks failed or reported an error (above); fail closed",
+              file=sys.stderr)
+        return 2, []
+    if r.returncode == 1 and not report:
+        print("pre-commit: gitleaks exited 1 with no report; fail closed", file=sys.stderr)
+        return 2, []
+    return 0, report
+
+
+def gitleaks_history(scan, config_bytes, log_opts):
+    """gitleaks over the raw history; findings into scan."""
+    gitdir = git("rev-parse", "--absolute-git-dir").stdout.decode().strip()
+    # Source is the git folder, not the work tree: gitleaks also reads a
+    # .gitleaksignore at the top of its source, and a commit cannot write
+    # into the git folder.
+    status, report = run_gitleaks(config_bytes, ["--log-opts", log_opts], gitdir)
+    for f in report:
+        path = f.get("File", "?")
+        if path in scan.bad_paths:
+            path = "(withheld)"
+        scan.add("%s  %s:%s" % (f.get("Commit", "?"), path, f.get("StartLine", "?")),
+                 "secret (gitleaks rule %s)" % f.get("RuleID", "?"))
+    return status
+
+
+def gitleaks_forms(scan, config_bytes):
+    """gitleaks dir over every normalised form collected in scan."""
+    if not scan.items:
+        return 0
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = os.path.join(tmp, "forms")
+        os.mkdir(folder)
+        index = {}
+        for i, (where, labels, lines) in enumerate(scan.items):
+            name = "%d.txt" % i
+            index[name] = (where, labels)
+            with open(os.path.join(folder, name), "wb") as f:
+                f.write(("\n".join(lines) + "\n").encode("utf-8", "replace"))
+        status, report = run_gitleaks(config_bytes, [], folder, command="dir")
+    for f in report:
+        name = os.path.basename(f.get("File", ""))
+        where, labels = index.get(name, ("?", []))
+        line = f.get("StartLine", 0)
+        label = labels[line - 1] if 0 < line <= len(labels) else "line %s" % line
+        scan.add("%s  %s" % (where, label), "secret (gitleaks rule %s, after normalisation)" % f.get("RuleID", "?"))
+    return status
+
+
+def finish(scan, statuses, summary=None):
+    for f in scan.findings:
+        print(f)
+    if scan.findings:
+        print("pre-commit: secret, absolute local path, personal email address or "
+              "uninspectable content found (above; values are never printed). "
+              "Commit nothing that identifies a machine or a person (CLAUDE.md): "
+              "use a relative path, a placeholder such as <name>, or a no-reply "
+              "address. Rotate a secret if it was ever real. A gitleaks false "
+              "positive needs a reviewed entry in " + GITLEAKS_CONFIG + ".",
+              file=sys.stderr)
+    if 2 in statuses:
+        return 2
+    if summary:
+        print("%s: %s" % (summary, "FAIL" if scan.findings else "clean"))
+    return 1 if scan.findings else 0
+
+
+# ---------------------------------------------------------------- modes
+
+def ident(var):
+    r = git("var", var, check=False)
+    m = re.match(r"^(.*?)\s*<([^>]*)>", r.stdout.decode(errors="replace"))
+    return (m.group(1), m.group(2)) if m else ("", "")
+
+
+def check_staged():
+    scan = Scan()
+    names = git("diff", "--cached", "--name-only", "-z", "--no-renames",
+                "--diff-filter=d").stdout.decode(errors="replace")
+    scan.names("staged", names)
+    patch = git("diff", "--cached", *_diff_args()).stdout.decode(errors="replace")
+    scan.patch("staged", patch)
+    raw = git("diff", "--cached", "--raw", "-z", "--no-renames",
+              "--no-abbrev").stdout.decode(errors="replace")
+    scan.blobs("staged", written_blobs(raw))
+    for var, who in (("GIT_AUTHOR_IDENT", "author"), ("GIT_COMMITTER_IDENT", "committer")):
+        name, email = ident(var)
+        scan.text("identity  %s name" % who, name)
+        scan.text("identity  %s email" % who, email)
+    cfg = git("show", ":" + GITLEAKS_CONFIG, check=False)
+    if cfg.returncode != 0:
+        print("pre-commit: " + GITLEAKS_CONFIG + " is not in the index", file=sys.stderr)
+        return 2
+    # Every staged added line is in the forms (raw first), so gitleaks dir
+    # on a private folder covers the staged diff: no work-tree
+    # .gitleaksignore can reach it.
+    return finish(scan, [gitleaks_forms(scan, cfg.stdout)])
+
+
+def _commit_exists(c):
+    return git("cat-file", "-e", c + "^{commit}", check=False).returncode == 0
+
+
+def check_range(base, head, message_file=None, config_file=None):
+    for c in (base, head):
+        if not _commit_exists(c):
+            print("pre-commit: commit %s not available (fail closed)" % c, file=sys.stderr)
+            return 2
+    if config_file is not None:
+        # CI passes the copy from its trusted checkout (the base branch for
+        # a pull request, main itself for a push to main).
+        with open(config_file, "rb") as f:
+            config = f.read()
+    else:
+        cfg = git("show", "%s:%s" % (base, GITLEAKS_CONFIG), check=False)
+        if cfg.returncode != 0:
+            print("pre-commit: " + GITLEAKS_CONFIG + " is not on the base commit; "
+                  "no other copy is trusted (fail closed)", file=sys.stderr)
+            return 2
+        config = cfg.stdout
+    mb = git("merge-base", base, head).stdout.decode().strip()
+    commits = git("rev-list", "%s..%s" % (mb, head)).stdout.decode().split()
+    scan = Scan()
+    for c in commits:
+        scan.commit(c)
+    if message_file is not None:
+        with open(message_file, "rb") as f:
+            message = f.read()
+        scan.text("message file (pull request title, body, branch; or merge message)",
+                  message.decode("utf-8", "replace"))
+    statuses = []
+    if commits:
+        statuses.append(gitleaks_history(scan, config, "-m %s..%s" % (mb, head)))
+    statuses.append(gitleaks_forms(scan, config))
+    return finish(scan, statuses, "checked %d commit(s)" % len(commits))
+
+
+def check_push(remote, lines):
+    scan = Scan()
+    statuses = []
+    cfg = None
+    zero_re = re.compile(r"^0+$")
+    for line in lines:
+        parts = line.split()
+        if len(parts) != 4:
+            continue
+        local_ref, local_sha, remote_ref, remote_sha = parts
+        if zero_re.match(local_sha):
+            continue  # a deletion sends no commits
+        scan.text("push  local branch name", local_ref)
+        scan.text("push  remote branch name", remote_ref)
+        if cfg is None:
+            for spec in ("refs/remotes/%s/main" % remote, local_sha):
+                r = git("show", "%s:%s" % (spec, GITLEAKS_CONFIG), check=False)
+                if r.returncode == 0:
+                    cfg = r.stdout
+                    break
+            if cfg is None:
+                print("pre-push: " + GITLEAKS_CONFIG + " is on neither %s/main nor the "
+                      "pushed commit (fail closed)" % remote, file=sys.stderr)
+                return 2
+        excl = ["--not", "--remotes=" + remote]
+        if not zero_re.match(remote_sha) and _commit_exists(remote_sha):
+            excl.append(remote_sha)
+        commits = git("rev-list", local_sha, *excl).stdout.decode().split()
+        for c in commits:
+            scan.commit(c)
+        if commits:
+            statuses.append(gitleaks_history(scan, cfg, "-m " + " ".join([local_sha] + excl)))
+    if cfg is not None:
+        statuses.append(gitleaks_forms(scan, cfg))
+    return finish(scan, statuses, "pre-push checked")
+
+
+def main(argv):
+    try:
+        mode = os.path.basename(argv[0])
+        if mode == "pre-push":
+            if len(argv) < 2:
+                print("usage: pre-push REMOTE [URL] < refs", file=sys.stderr)
+                return 2
+            return check_push(argv[1], sys.stdin.read().splitlines())
+        if len(argv) == 1:
+            return check_staged()
+        if len(argv) >= 4 and argv[1] == "--range":
+            opts = {"--message-file": None, "--config": None}
+            rest = argv[4:]
+            while len(rest) >= 2 and rest[0] in opts and opts[rest[0]] is None:
+                opts[rest[0]] = rest[1]
+                rest = rest[2:]
+            if not rest:
+                return check_range(argv[2], argv[3], opts["--message-file"], opts["--config"])
+    except RuntimeError as e:
+        print("pre-commit: %s" % e, file=sys.stderr)
+        return 2
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
