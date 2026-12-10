@@ -1,6 +1,6 @@
 # D-007: ML-KEM-1024 + HQC-5 (HAG-18): change record
 
-- **Branch:** `d007-hqc`, stacked on `consultants-replaced` (`2d20c2d`, PR #10), because it edits the same ADR-0079 status area and owner-queue H4-2 entry. Docs only.
+- **Branch:** first `d007-hqc` (PR #13, stacked on PR #10); now `d007-hqc-2` (PR #16), one squash of #13 on top of PR #15 (which replaced #10), with `main` `b22404e` merged in after #15 landed. Docs only.
 - **Owner answer, HAG-18** (2026-12-10T05:26:52Z): "Which mature backup should sit next to ML-KEM in the key exchange?" Chosen: "ML-KEM + HQC", option detail "different math family; wait for its standard (expected 2027)". Earlier on the same card: "Ideally, I want to only use already developed technologies that are advanced, secure, and have low probability of risk."
 - **Research:** [mceliece-h4-2.md](../../research/mceliece-h4-2.md), option (b).
 
