@@ -16,6 +16,10 @@
 //!   This covers a client that opens a connection and sends nothing, sends
 //!   a request head slowly with long pauses (slow-loris), or keeps an idle
 //!   connection open. A handler must answer within this time.
+//! - **Request timeout.** From the first byte of a request until the first
+//!   byte of its response, at most [`Limits::request_timeout`] may pass;
+//!   more bytes do not extend it. This stops a client that trickles a
+//!   request one byte at a time, just inside the idle timeout.
 //! - **Connection cap.** At most [`Limits::max_connections`] connections are
 //!   open at once; the next is accepted only when one closes.
 //!
@@ -38,15 +42,20 @@ use tokio::time::{Instant, Sleep};
 pub struct Limits {
     /// Close a connection after this long with no bytes read or written.
     pub idle_timeout: Duration,
+    /// Longest time from a request's first byte to its response's first
+    /// byte, however the bytes arrive.
+    pub request_timeout: Duration,
     /// Most connections open at once on the listener.
     pub max_connections: usize,
 }
 
 impl Default for Limits {
-    /// 30 seconds idle, 1024 connections (owner question E0.4-3).
+    /// 30 seconds idle, 60 seconds per request, 1024 connections (owner
+    /// question E0.4-3).
     fn default() -> Self {
         Self {
             idle_timeout: Duration::from_secs(30),
+            request_timeout: Duration::from_secs(60),
             max_connections: 1024,
         }
     }
@@ -60,7 +69,7 @@ pub struct NoPeer;
 pub struct PrivateListener {
     inner: TcpListener,
     permits: Arc<Semaphore>,
-    idle_timeout: Duration,
+    limits: Limits,
 }
 
 impl PrivateListener {
@@ -69,7 +78,7 @@ impl PrivateListener {
         Self {
             inner,
             permits: Arc::new(Semaphore::new(limits.max_connections.max(1))),
-            idle_timeout: limits.idle_timeout,
+            limits,
         }
     }
 }
@@ -95,10 +104,7 @@ impl axum::serve::Listener for PrivateListener {
             Err(_) => std::future::pending().await,
         };
         let stream = accept_dropping_peer(&mut self.inner).await;
-        (
-            IdleTimeoutIo::new(stream, self.idle_timeout, permit),
-            NoPeer,
-        )
+        (IdleTimeoutIo::new(stream, self.limits, permit), NoPeer)
     }
 
     fn local_addr(&self) -> io::Result<Self::Addr> {
@@ -107,35 +113,60 @@ impl axum::serve::Listener for PrivateListener {
 }
 
 /// A connection that fails with `TimedOut` after a time with no bytes read
-/// or written, and frees its place under the connection cap when dropped.
+/// or written, or when a request takes too long to get its response, and
+/// frees its place under the connection cap when dropped.
 pub struct IdleTimeoutIo {
     stream: TcpStream,
-    idle_timeout: Duration,
-    deadline: Pin<Box<Sleep>>,
+    limits: Limits,
+    idle: Pin<Box<Sleep>>,
+    request: Pin<Box<Sleep>>,
+    /// A request is in progress: bytes were read and no response byte has
+    /// been written since. A new connection starts armed.
+    request_armed: bool,
     _permit: OwnedSemaphorePermit,
 }
 
 impl IdleTimeoutIo {
-    fn new(stream: TcpStream, idle_timeout: Duration, permit: OwnedSemaphorePermit) -> Self {
+    fn new(stream: TcpStream, limits: Limits, permit: OwnedSemaphorePermit) -> Self {
         Self {
             stream,
-            idle_timeout,
-            deadline: Box::pin(tokio::time::sleep(idle_timeout)),
+            limits,
+            idle: Box::pin(tokio::time::sleep(limits.idle_timeout)),
+            request: Box::pin(tokio::time::sleep(limits.request_timeout)),
+            request_armed: true,
             _permit: permit,
         }
     }
 
-    fn progress(&mut self) {
-        let next = Instant::now() + self.idle_timeout;
-        self.deadline.as_mut().reset(next);
+    fn read_progress(&mut self) {
+        let now = Instant::now();
+        self.idle.as_mut().reset(now + self.limits.idle_timeout);
+        if !self.request_armed {
+            // The first byte of the next request starts its clock; later
+            // bytes do not move it.
+            self.request
+                .as_mut()
+                .reset(now + self.limits.request_timeout);
+            self.request_armed = true;
+        }
     }
 
-    /// Called when the stream is not ready: `TimedOut` once the deadline
-    /// has passed, else pending (the deadline wakes the task).
+    fn write_progress(&mut self) {
+        self.idle
+            .as_mut()
+            .reset(Instant::now() + self.limits.idle_timeout);
+        self.request_armed = false;
+    }
+
+    /// Called when the stream is not ready: `TimedOut` once a deadline has
+    /// passed, else pending (the deadlines wake the task).
     fn expired<T>(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<T>> {
-        match self.deadline.as_mut().poll(cx) {
-            Poll::Ready(()) => Poll::Ready(Err(io::Error::from(io::ErrorKind::TimedOut))),
-            Poll::Pending => Poll::Pending,
+        let idle = self.idle.as_mut().poll(cx).is_ready();
+        let request = self.request_armed && self.request.as_mut().poll(cx).is_ready();
+        if idle || request {
+            Poll::Ready(Err(io::Error::from(io::ErrorKind::TimedOut)))
+        } else {
+            Poll::Pending
         }
     }
 }
@@ -151,7 +182,7 @@ impl AsyncRead for IdleTimeoutIo {
         match Pin::new(&mut this.stream).poll_read(cx, buf) {
             Poll::Ready(result) => {
                 if buf.filled().len() > before {
-                    this.progress();
+                    this.read_progress();
                 }
                 Poll::Ready(result)
             }
@@ -170,7 +201,7 @@ impl AsyncWrite for IdleTimeoutIo {
         match Pin::new(&mut this.stream).poll_write(cx, data) {
             Poll::Ready(result) => {
                 if matches!(result, Ok(n) if n > 0) {
-                    this.progress();
+                    this.write_progress();
                 }
                 Poll::Ready(result)
             }

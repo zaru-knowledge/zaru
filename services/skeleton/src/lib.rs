@@ -142,7 +142,8 @@ async fn not_found() -> StatusCode {
 
 /// The public router: the service's `routes`, plus `GET /healthz` and a
 /// plain 404 for anything else, with every request counted by route
-/// template and status class.
+/// template and status class, and headers that may carry a client's
+/// address removed before the service sees the request.
 pub fn public_router(routes: Router, metrics: Arc<Metrics>) -> Router {
     routes
         .route(SkeletonRoute::Healthz.template(), get(healthz))
@@ -152,6 +153,48 @@ pub fn public_router(routes: Router, metrics: Arc<Metrics>) -> Router {
             count_requests,
         ))
         .layer(middleware::from_fn_with_state(metrics, count_unmatched))
+        .layer(middleware::from_fn(strip_client_address_headers))
+}
+
+/// Headers in which a proxy may put a client's address. They are removed
+/// before any handler or middleware of the service runs, so a service
+/// cannot read them (behind OHTTP they hold a relay's address, but the rule
+/// is that no code reads one).
+const CLIENT_ADDRESS_HEADERS: &[&str] = &[
+    "forwarded",
+    "x-real-ip",
+    "x-client-ip",
+    "client-ip",
+    "true-client-ip",
+    "cf-connecting-ip",
+    "fastly-client-ip",
+    "x-cluster-client-ip",
+    "x-envoy-external-address",
+    "x-appengine-user-ip",
+    "via",
+];
+
+/// Header name prefixes with the same meaning (`x-forwarded-for`,
+/// `x-original-forwarded-for`, ...).
+const CLIENT_ADDRESS_PREFIXES: &[&str] = &["x-forwarded", "x-original-forwarded"];
+
+fn is_client_address_header(name: &str) -> bool {
+    // Header names are lowercase in `http`.
+    CLIENT_ADDRESS_HEADERS.contains(&name)
+        || CLIENT_ADDRESS_PREFIXES.iter().any(|p| name.starts_with(p))
+}
+
+async fn strip_client_address_headers(mut request: Request, next: Next) -> Response {
+    let names: Vec<_> = request
+        .headers()
+        .keys()
+        .filter(|n| is_client_address_header(n.as_str()))
+        .cloned()
+        .collect();
+    for name in names {
+        request.headers_mut().remove(name);
+    }
+    next.run(request).await
 }
 
 // `route_layer` only sees matched routes; this outer layer counts the rest

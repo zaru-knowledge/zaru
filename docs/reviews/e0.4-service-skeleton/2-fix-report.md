@@ -22,12 +22,12 @@ Both reviews found the same root cause: the log schema rested on a text scan of 
 |---|---|---|
 | **B1** `writeln!(std::io::stdout(), ..)` passes | Handles on the log stream are refused by clippy at `forbid`: `stdout`, `stderr`, `Stdout`, `Stderr` and their locks, child processes, file opens. The one handle is `zaru_log::log_stream` (audited). | PoCs `rv1-b1-writeln-stdout` (word for word), `rv1-b1-renamed-stderr` (renamed import), `rv1-b1-println`, `rv1-b1-dev-stdout`, `rv1-b1-child-process`, `lint-allow-override` (an `#[allow]` is E0453). Tests `allows_are_only_at_the_audited_spots`, `the_lint_config_holds_every_rule_and_nothing_overrides_it`. |
 | **B2** `route` takes any expression | `route` is a `RouteTemplate` catalog entry: compile-time strings, the same table the router is built from. No string field exists. | PoC `rt1-b2-header-as-route` (`.route(header_value)`: trait not implemented for `&str`). Tests `a_typed_event_is_written_in_the_fixed_shape`, `route_templates_build_the_router`. |
-| **SF1** no read or idle timeouts | `skeleton/src/net.rs`: `PrivateListener` (axum `Listener`) wraps every connection in `IdleTimeoutIo`, which fails with `TimedOut` after 30 s with no bytes read or written, and caps open connections at 1024 (tokio `Semaphore`). Values: owner question E0.4-3. hyper's own header timeout cannot be set through `axum::serve` without new direct dependencies (see "Dependencies"). | Tests `a_silent_connection_is_closed_after_the_idle_timeout`, `a_slow_request_head_is_closed_after_the_idle_timeout` (slow-loris), `connections_over_the_cap_wait_for_a_free_place`, `a_whole_request_is_answered`. |
+| **SF1** no read or idle timeouts | `skeleton/src/net.rs`: `PrivateListener` (axum `Listener`) wraps every connection in `IdleTimeoutIo`, which fails with `TimedOut` after 30 s with no bytes read or written, or 60 s after a request's first byte if no response byte has gone out (more bytes do not extend it, so trickling does not help), and caps open connections at 1024 (tokio `Semaphore`). Values: owner question E0.4-3. hyper's own header timeout cannot be set through `axum::serve` without new direct dependencies (see "Dependencies"). | Tests `a_silent_connection_is_closed_after_the_idle_timeout`, `a_slow_request_head_is_closed_after_the_idle_timeout` (slow-loris), `a_trickled_request_is_closed_after_the_request_timeout`, `connections_over_the_cap_wait_for_a_free_place`, `a_whole_request_is_answered`. |
 | **SF2** one failed listener leaves the other running | `serve` uses `tokio::try_join!`: the first error stops both, `run` logs `server failed` and exits with failure, so the orchestrator restarts it. | By construction (`skeleton/src/lib.rs`, `serve`); axum's server does not return an error on its own (it retries accepts), so no test injects one. |
 | **SF3** `#[cfg_attr(.., instrument)]` gets past rule 4 | No crate but `zaru-log` can name `tracing`, so `instrument` cannot be reached in any form. | PoC `rv1-sf3-instrument` (unlinked crate `tracing`). Test `only_the_log_crate_reaches_a_logging_crate`. |
 | **SF4** u64 fields take any expression (an IPv4 as a count) | No numeric field remains: `CountBucket::of(n)` (6 buckets), `StatusClass::of(code)` (5 classes), `Port` only from a bound listener. | PoCs `rt1-b1-count-as-identifier`, `rt1-b1-status-as-timing`. Test `numbers_are_bucketed_never_written`. |
 | **SF5** the target check trusts the name | The layer no longer looks at targets: it writes only the event `Event::emit` placed in its private thread-local, and drops everything else, whatever its target. | Test `events_that_do_not_come_from_emit_are_dropped` (targets `zaru`, `zaru_service::x`, a library's, all dropped and counted). |
-| **Note** SBOM covers only `core/` | `.github/workflows/supply-chain.yml` runs its job for `core` and `services` (matrix) and triggers on `services/**`. | CI run of this push (`sbom and reproducibility (services)`). |
+| **Note** SBOM covers only `core/` | `.github/workflows/supply-chain.yml` runs its job for `core` and `services` (matrix) and triggers on `services/**`. The reproducibility stub now also remaps the target folder: the first CI run showed `libzaru_service.rlib` differing between the two builds (binary identical), because an rlib records the path of its path dependency's rlib (`zaru-log`); reproduced and fixed locally (two target folders, same hash). | CI run of this push (`sbom and reproducibility (services)`). |
 | **Template usability** `run(routes)` helper; name `cargo deny` | `zaru_service::run(router)` holds the whole `main` (panic hook first, level, logging, config, runtime, serve); `main.rs` is one call. README step 4 names `cargo deny --locked check`. | `skeleton/src/main.rs`. |
 
 ### Red team 1
@@ -46,6 +46,16 @@ Both reviews found the same root cause: the log schema rested on a text scan of 
 | **N5** panic hook not pinned; a panic before `init` prints | `set_hook` and `take_hook` are refused outside `zaru-log` (audited spot). `run` installs the hook as its first statement, before the level is read and before the runtime is built; before `init` the hook's event goes nowhere, so nothing is printed. `main` is a plain `fn` (no `#[tokio::main]`, whose runtime start ran before `main`'s body). | PoC `rt1-n5-panic-hook`. Test `the_panic_hook_writes_a_fixed_event`. |
 | **N6** ingestion time is still a clock | Recorded, not closed by code: added to owner question E0.4-2 as a note, with the rule that follows (services never log per request). The skeleton writes no line per request. | `docs/owner-queue.md`, E0.4-2. |
 
+## After the first push: automated security review of `d390d7c`
+
+An automated review of the pushed commit raised three points; all three are fixed in the next commit.
+
+| Point | Fix | Proof |
+|---|---|---|
+| Trickling one byte inside each idle period keeps a request open (slow-loris variant) | The request timeout above: armed by a request's first byte, cleared by the response's first byte, not moved by more bytes. | Test `a_trickled_request_is_closed_after_the_request_timeout`. |
+| Forwarding headers: the old lint refused their names; the new rules stop them reaching logs but a service could still read one and store it | `public_router` removes every header that may carry a client address (`Forwarded`, `X-Forwarded-*`, `X-Original-Forwarded-*`, `X-Real-IP`, `True-Client-IP`, `CF-Connecting-IP`, `Fastly-Client-IP`, `X-Client-IP`, `Client-IP`, `X-Cluster-Client-IP`, `X-Envoy-External-Address`, `X-AppEngine-User-IP`, `Via`) before any of the service's handlers or middleware run. | Test `headers_with_a_client_address_never_reach_the_service`. |
+| A hand-written `Catalog` with a data-driven `index` and very many entries could encode an identifier in which entry is chosen | A catalog holds at most 32 entries (`MAX_ENTRIES`): `catalog!` refuses more at compile time, and the layer never writes an entry of a larger hand-written catalog. One field carries at most 5 bits; the residual channel over many events is in "Known limits". | Unit test `entries_are_checked` (32 pass, 33 refused). |
+
 ## What else changed
 
 - The old lint (`skeleton/tests/log_schema_lint.rs`, 788 lines of word matching) and the field-checking layer (`skeleton/src/logging.rs`, `tests/log_schema.rs`) are removed; `zaru-log` and `log/tests/{events,panic,structure}.rs` replace them.
@@ -62,9 +72,9 @@ Both reviews found the same root cause: the log schema rested on a text scan of 
 
 ## Known limits (left for each service's review and red team)
 
-- A service chooses which catalog entry to log, so code that picks entries from secret data (`if id & 1 == 1 { A } else { B }`) leaks a few bits per field per event. That needs deliberate misuse; the module doc of `zaru-log` says so.
+- A service chooses which catalog entry to log, so code that picks entries from secret data (`if id & 1 == 1 { A } else { B }`) leaks up to 5 bits per field per event, and more over many events. That needs deliberate misuse; the module doc of `zaru-log` says so.
 - The rules cover the log stream (stdout, stderr) and peer addresses. Sending data elsewhere over the network (a service's own outbound calls) is outside the log schema and is each service's review.
-- The idle timeout also bounds handler time (30 s with no bytes moving).
+- The idle timeout also bounds handler time (30 s with no bytes moving), and the request timeout bounds a whole request until its response starts (60 s).
 
 ## What I ran
 
@@ -72,10 +82,11 @@ Both reviews found the same root cause: the log schema rested on a text scan of 
 |---|---|
 | `cargo fmt --all --check` (toolchain 1.95.0) | clean |
 | `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings` | clean |
-| `cargo test --locked --workspace --all-features` | 29 tests pass: log unit 1, events 8, panic 1, structure 9 (the 22 PoCs run inside one), skeleton http 5, net 4, and 1 doc test |
+| `cargo test --locked --workspace --all-features` | 31 tests pass: log unit 1, events 8, panic 1, structure 9 (the 22 PoCs run inside one), skeleton http 6, net 5, and 1 doc test |
 | clippy behaviour, in a throwaway workspace first | `forbid` refuses `#[allow(clippy::disallowed_methods)]` and `#[allow(clippy::style)]` (E0453); `#[allow(warnings)]` does not lower it; disallowed paths fire through renamed imports, trait methods and macros from another crate; an unresolvable path in `clippy.toml` gives a warning (none appears now) |
 | `cargo deny` | not installed locally; runs in CI |
-| CI on this push | see the PR's checks |
+| CI on `d390d7c` | 10 of 11 green; `sbom and reproducibility (services)` failed on the rlib path, fixed as above |
+| CI on the next commit | see the PR's checks |
 
 ## Threat note
 

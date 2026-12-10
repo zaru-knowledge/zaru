@@ -42,8 +42,11 @@
 //!
 //! Known limit: a service chooses which entry of a catalog to log, so code
 //! that picks entries from secret data (`if id & 1 == 1 { A } else { B }`)
-//! leaks a few bits per field. That needs deliberate misuse; the review and
-//! red team of each service look for it.
+//! leaks a few bits per field: at most 5, since a catalog holds at most
+//! [`MAX_ENTRIES`] entries (a hand-written catalog with more is never
+//! written). Spread over many events that is still a channel; it needs
+//! deliberate misuse, and the review and red team of each service look for
+//! it.
 
 use std::cell::Cell;
 use std::io::Write;
@@ -64,6 +67,11 @@ const INVALID_ENTRY: &str = "invalid catalog entry";
 /// Longest catalog entry, in bytes.
 pub const MAX_ENTRY_LEN: usize = 64;
 
+/// Most entries in one catalog. A hand-written `Catalog` whose `index`
+/// comes from data could otherwise encode an identifier in which entry is
+/// chosen; with 32 entries one field carries at most 5 bits.
+pub const MAX_ENTRIES: usize = 32;
+
 /// Whether `s` may be a catalog entry: 1 to [`MAX_ENTRY_LEN`] bytes of
 /// printable ASCII. A `const fn`, so the [`catalog!`] macro checks every
 /// entry when the crate compiles.
@@ -82,9 +90,10 @@ pub const fn entry_is_plain(s: &str) -> bool {
     true
 }
 
-/// Whether every entry passes [`entry_is_plain`].
+/// Whether there are 1 to [`MAX_ENTRIES`] entries and every one passes
+/// [`entry_is_plain`].
 pub const fn entries_are_plain(entries: &[&str]) -> bool {
-    if entries.is_empty() {
+    if entries.is_empty() || entries.len() > MAX_ENTRIES {
         return false;
     }
     let mut i = 0;
@@ -128,6 +137,9 @@ pub trait RouteTemplate: Catalog {
 }
 
 fn entry<T: Catalog>(value: T) -> Option<&'static str> {
+    if T::ENTRIES.len() > MAX_ENTRIES {
+        return None;
+    }
     T::ENTRIES
         .get(value.index())
         .copied()
@@ -150,7 +162,7 @@ fn entry<T: Catalog>(value: T) -> Option<&'static str> {
 /// ```
 ///
 /// Every entry is checked when the crate compiles: 1 to 64 bytes of
-/// printable ASCII.
+/// printable ASCII, and at most 32 entries.
 #[macro_export]
 macro_rules! catalog {
     (
@@ -176,7 +188,7 @@ macro_rules! catalog {
 
         const _: () = assert!(
             $crate::entries_are_plain(<$name as $crate::Catalog>::ENTRIES),
-            "catalog entries must be 1 to 64 bytes of printable ASCII"
+            "a catalog has 1 to 32 entries of 1 to 64 bytes of printable ASCII"
         );
     };
 }
@@ -623,5 +635,7 @@ mod tests {
         assert!(!entry_is_plain("caf\u{e9}"));
         assert!(!entry_is_plain(&"x".repeat(MAX_ENTRY_LEN + 1)));
         assert!(!entries_are_plain(&[]));
+        assert!(entries_are_plain(&["a"; MAX_ENTRIES]));
+        assert!(!entries_are_plain(&["a"; MAX_ENTRIES + 1]));
     }
 }

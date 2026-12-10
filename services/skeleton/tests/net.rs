@@ -29,9 +29,9 @@ async fn start(limits: Limits) -> SocketAddr {
 /// Read until the server closes the connection or 5 seconds pass; return
 /// what was read and how long it took.
 fn read_to_close(stream: &mut TcpStream) -> (Vec<u8>, Duration) {
-    stream
-        .set_read_timeout(Some(Duration::from_secs(5)))
-        .unwrap();
+    // Fails if the server has already reset the connection; then the read
+    // below ends at once.
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let started = Instant::now();
     let mut out = Vec::new();
     let mut buf = [0u8; 1024];
@@ -46,6 +46,7 @@ fn read_to_close(stream: &mut TcpStream) -> (Vec<u8>, Duration) {
 
 const SHORT: Limits = Limits {
     idle_timeout: Duration::from_millis(300),
+    request_timeout: Duration::from_millis(900),
     max_connections: 64,
 };
 
@@ -95,6 +96,7 @@ async fn a_whole_request_is_answered() {
 async fn connections_over_the_cap_wait_for_a_free_place() {
     let addr = start(Limits {
         idle_timeout: Duration::from_millis(600),
+        request_timeout: Duration::from_secs(5),
         max_connections: 1,
     })
     .await;
@@ -118,4 +120,27 @@ async fn connections_over_the_cap_wait_for_a_free_place() {
         took >= Duration::from_millis(400),
         "answered after {took:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_trickled_request_is_closed_after_the_request_timeout() {
+    // Security review of fix 1: one byte inside each idle period must not
+    // keep a request open.
+    let addr = start(SHORT).await;
+    let (got, took) = tokio::task::spawn_blocking(move || {
+        let mut s = TcpStream::connect(addr).unwrap();
+        let started = Instant::now();
+        for b in b"GET / HTTP/1.1\r\nHost: x\r\nX-Pad: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
+            if s.write_all(&[*b]).is_err() || started.elapsed() > Duration::from_secs(4) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let (got, _) = read_to_close(&mut s);
+        (got, started.elapsed())
+    })
+    .await
+    .unwrap();
+    assert!(took < Duration::from_secs(4), "closed after {took:?}");
+    assert!(!String::from_utf8_lossy(&got).contains("200 OK"));
 }

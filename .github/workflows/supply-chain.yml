@@ -110,10 +110,12 @@ jobs:
         run: |
           set -eu
           cp -a src-a "$RUNNER_TEMP/src-b"
+          # The target dir is remapped too: an rlib records the paths of the
+          # rlibs of its workspace path dependencies (services: zaru-log).
           build() { # source dir, target dir
             src=$(cd "$1" && pwd -P)  # the path rustc sees, so the remap matches
             ( cd "$src/$DIR" && \
-              RUSTFLAGS="--remap-path-prefix=$src=/zaru --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup" \
+              RUSTFLAGS="--remap-path-prefix=$src=/zaru --remap-path-prefix=$2=/target --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup" \
               cargo build --locked --release --workspace --target-dir "$2" )
           }
           build "$GITHUB_WORKSPACE/src-a" "$RUNNER_TEMP/target-a"

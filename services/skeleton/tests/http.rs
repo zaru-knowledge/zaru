@@ -111,3 +111,46 @@ async fn each_request_is_counted_once() {
         .sum();
     assert_eq!(total, 2);
 }
+
+#[tokio::test]
+async fn headers_with_a_client_address_never_reach_the_service() {
+    // Review of fix 1: a service could read a forwarding header and store
+    // the client address. The public router removes them first.
+    use axum::http::HeaderMap;
+    let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let seen2 = seen.clone();
+    let routes = Router::new().route(
+        "/echo",
+        get(move |headers: HeaderMap| {
+            let seen = seen2.clone();
+            async move {
+                let mut names: Vec<String> =
+                    headers.keys().map(|k| k.as_str().to_owned()).collect();
+                seen.lock().unwrap().append(&mut names);
+                "ok"
+            }
+        }),
+    );
+    let public = public_router(routes, Arc::new(Metrics::default()));
+    let mut req = Request::get("/echo").body(Body::empty()).unwrap();
+    for (name, value) in [
+        ("x-forwarded-for", "203.0.113.7"),
+        ("X-Forwarded-Host", "a"),
+        ("x-original-forwarded-for", "203.0.113.8"),
+        ("forwarded", "for=192.0.2.1"),
+        ("x-real-ip", "192.0.2.2"),
+        ("cf-connecting-ip", "192.0.2.3"),
+        ("true-client-ip", "192.0.2.4"),
+        ("x-envoy-external-address", "192.0.2.5"),
+        ("via", "1.1 proxy"),
+        ("accept", "text/plain"),
+    ] {
+        req.headers_mut().insert(
+            axum::http::HeaderName::from_bytes(name.as_bytes()).unwrap(),
+            value.parse().unwrap(),
+        );
+    }
+    let response = public.oneshot(req).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(*seen.lock().unwrap(), ["accept"]);
+}

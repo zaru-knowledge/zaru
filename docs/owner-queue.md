@@ -50,17 +50,17 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - **C. Change named items.**
 - **Recommendation:** A for the MVP. Coarse latency can be added later as a reviewed schema change if E15.3 (observability) needs it.
 
-### E0.4-3 — Approve the skeleton's connection limits: 30 s idle timeout, 1024 connections?
+### E0.4-3 — Approve the skeleton's connection limits: 30 s idle, 60 s per request, 1024 connections?
 
 - **Date:** 2026-12-10
 - **Stop condition:** 1, clarification (values the docs do not give). From the first review of E0.4 (should-fix 1, "no read or idle timeouts"), branch `e0.4-service-skeleton`, fix 1.
-- **Question:** Every listener now closes a connection on which nothing is read or written for 30 seconds, and holds at most 1024 connections at once (`services/skeleton/src/net.rs`, `Limits::default`). Approve these values, or give others?
+- **Question:** Every listener now closes a connection on which nothing is read or written for 30 seconds, closes it when a request goes 60 seconds from its first byte without a response (so trickling one byte at a time does not help), and holds at most 1024 connections at once (`services/skeleton/src/net.rs`, `Limits::default`). Approve these values, or give others?
 - **Why:** without them one client can hold sockets open without limit (a slow or silent client, "slow-loris"). The review asked for the limit in the template and said the values are a choice for you.
-- **What they do:** the idle timeout also bounds how long a handler may take before it answers (no bytes move meanwhile). The cap queues new connections once 1024 are open; it does not refuse them.
+- **What they do:** the idle timeout also bounds how long a handler may take before it answers (no bytes move meanwhile), and the request timeout bounds a whole request, upload included, until its response starts. The cap queues new connections once 1024 are open; it does not refuse them.
 - **Blocks:** merging E0.4 (the values ship in the template every service copies). Work on the branch can continue.
 - **Options:**
-  - **A. Approve 30 s and 1024.** *Pros:* common server defaults; a service can pass other `Limits`. *Cons:* a handler slower than 30 s (proof generation is client-side, so none is planned) is cut off.
-  - **B. Other values,** or a header deadline in place of an idle timeout. *Pros:* your choice. *Cons:* a header deadline needs `hyper` and `hyper-util` as direct dependencies (both already in the lock file through axum).
+  - **A. Approve 30 s, 60 s and 1024.** *Pros:* common server defaults; a service can pass other `Limits`. *Cons:* a handler slower than 30 s, or an upload slower than 60 s, is cut off (proof generation is client-side, so none is planned).
+  - **B. Other values,** or hyper's own header deadline in place of the request timeout. *Pros:* your choice. *Cons:* hyper's header deadline needs `hyper` and `hyper-util` as direct dependencies (both already in the lock file through axum).
 - **Recommendation:** A. The OHTTP gateway (E14.2) sits in front and sets its own limits; these only stop one client holding the service's sockets.
 
 ### E0.6-26 — Four places where the docs disagree: which wording is right?
