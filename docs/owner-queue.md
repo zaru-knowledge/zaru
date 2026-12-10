@@ -16,6 +16,8 @@ Each entry needs:
 
 Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b); part (c) was settled on 2026-12-10 when D-003 was approved on HAG-79, and the entry stays open for (d). E0.6-37, E0.6-38 and PLAN-3 to PLAN-8 were answered on 2026-12-09 (cards HAG-67 and HAG-70) and are under "Answered"; so is H1-2 (card HAG-17, "Free for now"). E0.6-34 to E0.6-36, E0.6-16 and PLAN-2 carry the owner's follow-up answers (cards HAG-58, HAG-63, HAG-64, HAG-65, HAG-70). OTK-1 records card HAG-75 (one-time keys), which had no entry. All of these were recorded by docs sync 1 ([reviews/docs-sync-1/0-change.md](reviews/docs-sync-1/0-change.md)). E0.6-39 was answered "No" on 2026-12-09 (card HAG-70) and is under "Answered". E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". E1.1-1 to E1.1-10 come from task E1.1 ([ADR-0079](adr/0079-crypto-library-selection.md)); the owner answered all ten on 2026-12-09 (card HAG-74, "Approve all 10"), and they are under "Answered". E1.1-11 records the owner's confirmation, on the same card, of how that answer's note is enforced; it is under "Answered" too. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `c53b4a0` (the planning-docs commit; `edb7400` was its SHA-1 id before the SHA-256 conversion, mapped in [reviews/sha256-conversion.md](reviews/sha256-conversion.md)). E0.2-1 and E0.2-2 come from task E0.2 (CI, branch `e0.2-ci`); both were answered on 2026-12-09 (card HAG-73) and are under "Answered". E0.2-3 comes from the second review of E0.2 (B3); it was answered on 2026-12-09 (card HAG-73, third question) and is under "Answered".
 
+E1.4-1 to E1.4-3 come from task E1.4 (branch `e1.4-aead-kdf-pad`, `zaru::aead`, `zaru::kdf`, `zaru::pad`). The branch implements each recommendation so the reviews can run, and does not merge before the answers. E1.4-4 and E1.4-5, and the additions to E1.4-2 and E1.4-3 marked "Added 2026-12-10", come from the E1.4 second review and red-team check 1 ([reviews/e1.4-aead-kdf-pad/](reviews/e1.4-aead-kdf-pad/2-fix-report.md)). E1.4-4 blocks E0.9 and E1.6, not the E1.4 merge. The owner answered E1.4-1 to E1.4-5 on 2026-12-10 (card HAG-81: "Approve all three", "Approve both", "Add the key fingerprint"), and they are under "Answered"; E1.4-4 is recorded as D-049. The domain-separation sub-question of E1.4-2 was not on the card and stays open as "E1.4-2 (sub-question)".
+
 **Most urgent:** E0.6-26 part (d) bears on E0.9 (part (c) was settled when D-003 was approved on HAG-79). E0.1 and E0.2 (the protected-path list and the required checks) merged on 2026-12-09 without them; whether (d) is now moot under "protected by default" is for the owner.
 
 ### E0.6-26 — Four places where the docs disagree: which wording is right?
@@ -203,6 +205,17 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - A new company, jurisdiction chosen with counsel. Pro: limited liability, clean IP ownership. Con: setup time and cost.
   - An existing entity. Pro: no setup. Con: unknown fit.
 - **Recommendation:** ask counsel to advise on entity and jurisdiction as part of H6, before the trademark filing.
+
+### E1.4-2 (sub-question) — KDF domain separation: label registry, fixed prefix, algorithm id
+
+- **Date:** 2026-12-10
+- **Stop condition:** 1 (clarification: a data format the docs do not settle). Split from E1.4-2 on 2026-12-10: the main question was answered on card HAG-81 ("Approve all three"), but this sub-question was added after the card was asked and was not on it. It blocks E0.9's derivations and the E1.8 vectors, not the E1.4 merge.
+- **Added 2026-12-10: domain separation (review S4, red team S5).** The framing keeps KDF inputs apart from each other, but not from other SHAKE256 uses.
+  - *Raw SHAKE256 against the KDF.* `zaru::kdf::shake256` (the raw function) is public, and a raw input that equals a KDF frame gives the KDF's output. A frame starts with a zero byte (the label length); the formulas in `architecture.md` start with ASCII tags, so no clash is known today. Proposed rule for E0.9: no raw SHAKE256 input in the spec may be able to equal a KDF frame, for example by never starting with a zero byte. The rule is now in the `zaru::kdf` module documentation.
+  - *Labels.* Labels are free-form bytes. Two call sites that pick the same label and inputs get the same key, including for two different algorithms, because `derive_key` does not bind the algorithm the key is for.
+  - **Sub-question:** should E0.9 (1) keep a registry of KDF labels, (2) add a fixed prefix to every KDF frame (for example the KDF's algorithm name and a version), and (3) bind the target algorithm id in `derive_key`? (2) and (3) change the frame, so they need this answer before E1.8 publishes vectors.
+  - *Options:* all three. Pro: separation by construction, not by care. Con: a longer frame and a registry to keep. Or the registry alone. Pro: no format change. Con: separation rests on review of every label. Or none, relying on E0.9's formulas. Pro: simplest. Con: easy to get wrong later.
+  - *Recommendation:* all three, with the registry in E0.9.
 
 ## Answered
 
@@ -2761,4 +2774,132 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 - **Answer (2026-12-09T21:51:25.740Z, owner's words):** "Defer signing and rebuild checks to E10.5/E12". The chosen option (option 0) as the card showed it: label "Defer signing and rebuild checks to E10.5/E12", detail "No key can exist yet; E0.2 merges now".
 - **How it is applied (agent, fix 3 of E0.2):** E0.2 adds no signing and no statement of who rebuilds a release or which key signs it; both wait for E10.5 / E12. E0.2 keeps its dependency controls (`cargo-deny`, `cargo-audit`). This entry no longer blocks merging E0.2.
 
+### E1.4-1 — Size buckets: exact sizes, encoding, and what the bucket counts
+- **Date:** 2026-12-10
+- **Stop condition:** 1 (clarification: a data format the docs do not settle).
+- **Question:** `architecture.md` (Vault, write step 2) says records are padded to "4 KB, 64 KB, 1 MB, 16 MB". Three points are open: (a) does "KB" mean 1,024 bytes (4 KiB = 4,096) or 1,000 bytes (4,000)? (b) how is the true length recorded so the padding can be removed? (c) does the bucket size count the padded plaintext (the stored record is then the bucket plus the 16-byte tag and the E1.5 envelope header) or the whole stored ciphertext?
+- **Blocks:** merging E1.4 (`zaru::pad`); the vault write format (E6.x) and the published test vectors (E1.8).
+- **Options:**
+  - (a) Powers of two (4,096 / 65,536 / 1,048,576 / 16,777,216). Pro: usual for storage, aligns with pages. Con: none found. Or powers of ten. Pro: none found. Con: unusual sizes.
+  - (b) A 4-byte big-endian length before the data, then zero bytes. Pro: O(1) to remove, strict check (one encoding per record). Con: 4 bytes of overhead. Or ISO/IEC 7816-4 (a 0x80 byte, then zeros). Pro: 1 byte of overhead. Con: removal scans from the end.
+  - (c) The bucket counts the padded plaintext. Pro: independent of the envelope format, so E1.5 can change its header freely. Con: stored sizes are the bucket plus a fixed overhead, not round numbers. Or the bucket counts the stored ciphertext. Pro: round stored sizes. Con: the padding must know the envelope overhead.
+- **Recommendation:** powers of two, the 4-byte length prefix, and the bucket counting the padded plaintext. The branch implements these. Either way only the bucket leaks, as the threat model states (S-5).
+- **Answer (2026-12-10, card HAG-81, asked 2026-12-10T02:28:15.229Z, answered 2026-12-10T05:26:57.765Z):** the question as the card asked it, word for word:
 
+  > **Approve three small technical defaults in the first crypto code (PR #9)?** The docs did not settle them; reviewers will check each.
+  >
+  > 1. Padding sizes are powers of two (4,096 bytes and up), with the true length stored in front.
+  > 2. Each key-derivation input is length-tagged, so two different inputs can never produce the same key.
+  > 3. Turn on memory wiping in two crypto libraries, which today leave key material in memory.
+
+  The options as the card showed them: "Approve all three" (the card's recommended option) and "Explain them first". The option chosen, and the owner's answer, word for word:
+
+  > Approve all three
+
+  This entry was item 1 on the card. It matches this entry's recommendation.
+- **Applied:** `zaru::pad` (branch `e1.4-aead-kdf-pad`): powers of two (4,096 / 65,536 / 1,048,576 / 16,777,216 bytes), a 4-byte big-endian length before the data, and the bucket counting the padded plaintext. The "pending" note in the module documentation is replaced by the answer.
+
+### E1.4-2 — How the SHAKE256 KDF frames its inputs
+- **Date:** 2026-12-10
+- **Stop condition:** 1 (clarification: a data format the docs do not settle).
+- **Question:** D-009 says "KDFs are built on SHAKE256", and `architecture.md` writes derivations as plain concatenation, for example `SHAKE256("addr" ‖ k_coll ‖ seq)`. Plain concatenation of variable-length parts can make two different input lists hash the same bytes. How should the KDF frame its inputs?
+- **Blocks:** merging E1.4 (`zaru::kdf::Shake256Kdf`); every derivation E0.9 writes; the published test vectors (E1.8).
+- **Options:**
+  - A length before every part and the output length at the end: `SHAKE256(enc(label) ‖ enc(input_1) ‖ … ‖ u64be(out_len))`, `enc(x) = u64be(len(x)) ‖ x`. Pro: injective; a short output is not a prefix of a long one; plain SHAKE256 (D-005, D-009). Con: our own framing, not a NIST-named construction.
+  - KMAC256 or TupleHash256 (NIST SP 800-185). Pro: standard framing with test vectors. Con: built on cSHAKE256, a different padding from plain SHAKE256 (is that still "SHAKE256" under D-009?), and the pinned `shake 0.1.0` has no cSHAKE, so a new crate would be needed (stop condition 1, new dependency).
+  - Plain concatenation, as `architecture.md` writes it, with E0.9 fixing every field length. Pro: matches the docs' formulas. Con: each formula must be checked for ambiguity by hand.
+- **Recommendation:** the first option (the branch implements it); E0.9 states every derivation in terms of it.
+- **Answer (2026-12-10, card HAG-81, asked 2026-12-10T02:28:15.229Z, answered 2026-12-10T05:26:57.765Z):** the question as the card asked it, word for word:
+
+  > **Approve three small technical defaults in the first crypto code (PR #9)?** The docs did not settle them; reviewers will check each.
+  >
+  > 1. Padding sizes are powers of two (4,096 bytes and up), with the true length stored in front.
+  > 2. Each key-derivation input is length-tagged, so two different inputs can never produce the same key.
+  > 3. Turn on memory wiping in two crypto libraries, which today leave key material in memory.
+
+  The options as the card showed them: "Approve all three" (the card's recommended option) and "Explain them first". The option chosen, and the owner's answer, word for word:
+
+  > Approve all three
+
+  This entry was item 2 on the card. It matches this entry's recommendation.
+- **Applied:** `zaru::kdf::Shake256Kdf`: `SHAKE256(enc(label) ‖ enc(input_1) ‖ … ‖ u64be(out_len))` with `enc(x) = u64be(len(x)) ‖ x`; E0.9 states every derivation in terms of it. The "pending" note in the module documentation is replaced by the answer.
+- **Not covered by this answer:** the domain-separation sub-question (label registry, fixed KDF prefix, binding the target algorithm id) was added after the card was asked and was not on it. It stays open as "E1.4-2 (sub-question)" under "Open".
+
+### E1.4-3 — Turn on wiping in `aes` and `polyval` (feature lines beyond ADR-0079)
+- **Date:** 2026-12-10
+- **Stop condition:** 1 (dependency features); ADR-0079 says every row turns on "only the features listed".
+- **Question:** ADR-0079 left open what the `aes-gcm-siv` `zeroize` feature wipes ("checked in E1.4"). E1.4 read the 0.12.1 source: it wipes only its own derived subkey buffers. It does not turn on `aes/zeroize` or `polyval/zeroize`, so with the ADR's feature lines the AES key schedules (which hold the key) and the POLYVAL state are freed without being wiped. May E1.4 turn on `zeroize` in `aes =0.9.4` and `polyval =0.7.3`, and depend directly on `zeroize =1.9.2` with its `alloc` feature (for wiping `Vec` buffers)?
+- **Blocks:** merging E1.4.
+- **Options:**
+  - Turn them on. Pro: the key schedule and the hash state are wiped on drop; no new crate (`zeroize 1.9.2` is already in the ADR graph), no new version. Con: three feature lines the ADR did not list.
+  - Keep the ADR lines. Pro: no change to the record. Con: key material stays in freed memory, against the ADR's rule that `zaru::aead` wipes key bytes.
+- **Recommendation:** turn them on (the branch does), and add the lines to ADR-0079's table once approved.
+- **Added 2026-12-10: two more lines for the same ADR-0079 follow-up (review S1, N3)**, so the owner approves a complete graph:
+  - **`libc 0.2.191` is compiled into the aarch64 Android and Linux builds of E1.4.** It comes in through `cpufeatures 0.3.1` (under `aes`, `polyval`, `keccak` and `argon2`), which depends on it only on `aarch64` Android and Linux. ADR-0079 names `libc 0.2.191` only under `libcrux-ml-kem`, which E1.4 does not use, and its `cpufeatures 0.3.1` rows do not list it. It meets the rules: published 2026-10-16, the newest 0.2 release, not yanked, MIT OR Apache-2.0, on the `core/deny.toml` allow-list. The PR body named only the lock-only `password-hash` and `phc`; `libc` is shipped. *May E1.4 ship it, and may ADR-0079's table list it under `cpufeatures 0.3.1` too?* Recommendation: yes; no other version or crate is involved.
+  - **The `argon2` `alloc` feature does nothing in this build.** It only turns on `password-hash/alloc`, and `password-hash` is off. ADR-0079 pins it, so the branch keeps it; the ADR follow-up should say so, so no one relies on it.
+- **Answer (2026-12-10, card HAG-81, asked 2026-12-10T02:28:15.229Z, answered 2026-12-10T05:26:57.765Z):** the question as the card asked it, word for word:
+
+  > **Approve three small technical defaults in the first crypto code (PR #9)?** The docs did not settle them; reviewers will check each.
+  >
+  > 1. Padding sizes are powers of two (4,096 bytes and up), with the true length stored in front.
+  > 2. Each key-derivation input is length-tagged, so two different inputs can never produce the same key.
+  > 3. Turn on memory wiping in two crypto libraries, which today leave key material in memory.
+
+  The options as the card showed them: "Approve all three" (the card's recommended option) and "Explain them first". The option chosen, and the owner's answer, word for word:
+
+  > Approve all three
+
+  This entry was item 3 on the card. It matches this entry's recommendation.
+- **Applied:** `core/zaru/Cargo.toml` turns on `zeroize` in `aes =0.9.4` and `polyval =0.7.3` and depends directly on `zeroize =1.9.2` with `alloc`; ADR-0079's selection table lists the three lines ("E1.4 follow-up (card HAG-81)").
+- **Answer to the addition (libc), card HAG-81, asked 2026-12-10T02:55:22.886Z, answered 2026-12-10T05:23:08.909Z:** recorded under E1.4-5, whose card question also asked about `libc 0.2.191` ("Approve both"). Applied: `libc 0.2.191` ships, and ADR-0079 lists it under `cpufeatures 0.3.1`. The `argon2` `alloc` note was information, not a question; ADR-0079 now says the feature does nothing in this build.
+
+### E1.4-4 — AES-256-GCM-SIV does not commit to its key: should the envelope add key commitment?
+- **Date:** 2026-12-10
+- **Stop condition:** 1 (a security trade-off the docs do not settle). From red-team check 1 of E1.4, finding S3.
+- **Question:** With AES-256-GCM-SIV (D-009), someone who chooses the keys can build one ciphertext that opens correctly under two different keys. Each key holder then reads a different, valid-looking message from the same stored record. Known attacks of this kind are called "invisible salamanders" and "partitioning oracles". The second one lets an attacker test many passphrase guesses with one crafted ciphertext, if the system tells them whether a decryption worked. It matters most for (1) keys made from a passphrase, such as the recovery-kit passphrase (Argon2id, then the AEAD), and (2) records that more than one key holder opens. No doc mentions it today. Should the envelope (E1.6) add key commitment, and should E0.9 specify it?
+- **Blocks:** E0.9 (the envelope and kit formulas) and E1.6 (the envelope). It does not block merging E1.4: the branch changes no design, and only says so in the `zaru::aead` documentation.
+- **Options:**
+  - **Add a key commitment to the envelope header.** For example, a 32-byte SHAKE256 value of the key under its own KDF label, stored next to the ciphertext and checked before decrypting. Pro: closes both attacks, uses only approved primitives (D-005, D-009), adds 32 bytes per record. Con: a format change for E0.9; the commitment must be checked in constant time, and it must not let anyone test a key guess offline more cheaply than the AEAD already does.
+  - **Commit through the tag and nonce in a standard way** (a published committing-AEAD construction on top of AES-GCM-SIV). Pro: reviewed designs exist. Con: none is a standard yet; may need a new dependency or a hand-built construction, which `CLAUDE.md` forbids for primitives.
+  - **Accept it and document it.** Pro: no change. Con: the kit passphrase and shared records stay exposed to these attacks; every later design must avoid relying on "only one key opens this".
+- **Recommendation:** the first option, specified in E0.9 and built in E1.6, with E1.4-2's label registry giving the commitment its own label.
+- **Answer (2026-12-10, card HAG-81, asked 2026-12-10T02:55:22.886Z, answered 2026-12-10T05:23:39.202Z):** recorded as [D-049](decisions.md). The question as the card asked it, word for word:
+
+  > **Should every stored record carry a short "key fingerprint" so it can only ever be opened by one key?**
+  >
+  > Our chosen cipher (AES-256-GCM-SIV) lets an attacker craft one record that opens to two different messages under two keys. That can fool people sharing a record, or speed up guessing a recovery passphrase. A 32-byte fingerprint stored with each record closes this, using only approved building blocks. It changes the spec (E0.9), not this PR.
+
+  The options as the card showed them: "Add the key fingerprint" (detail: "32 bytes per record; specified in E0.9, built in E1.6"; the card's recommended option); "Use a published committing-cipher design" (detail: "not yet a standard; may need hand-built crypto"); "Accept the risk and document it". The option chosen, and the owner's answer, word for word:
+
+  > Add the key fingerprint
+
+  It matches this entry's first option and recommendation.
+- **Applied:** D-049: the envelope carries a 32-byte SHAKE256 key commitment under its own KDF label, checked in constant time before decrypting; specified in E0.9, built in E1.6. The `zaru::aead` documentation points to D-049. E1.4 itself changes no code. Which label, and the rule that the commitment must not make an offline key guess cheaper than the AEAD, are for E0.9 (the label registry is the open E1.4-2 sub-question).
+
+### E1.4-5 — Interim Argon2id floor and ceiling until E0.9: confirm or replace
+- **Date:** 2026-12-10
+- **Stop condition:** 1 (a security and UX trade-off: parameter values). From the E1.4 second review (S2, N6) and red-team check 1 (S2).
+- **Question:** D-045 says no option offered may go below the security floor, and E0.9 sets the Argon2id numbers. Until then the branch had no check at all: any value the library accepts worked, for example 64 KiB and one pass, and there was no upper limit, so parameters read from a file an attacker hands over (such as a recovery kit) could make a device try to use terabytes of memory. As instructed by the integrator, E1.4 now enforces interim bounds, marked in the code as an agent default and not an owner number:
+  - **Floor:** RFC 9106 §4's second recommended option: at least 64 MiB of memory, at least 3 passes, a salt of at least 16 bytes (128 bits) and an output of at least 32 bytes (256 bits).
+  - **Ceiling:** at most 2 GiB of memory (the memory of RFC 9106 §4's first recommended option), at most 16 passes, and 1 to 16 lanes. Fewer lanes than the RFC's 4 is allowed: the lane count changes how the work can be split, not how much work there is.
+  - The parameter type now has private fields and a checked constructor, so no code can build values outside the bounds.
+- Does the owner accept these as the interim bounds until E0.9 sets the D-045 numbers, or set other ones now?
+- **Blocks:** nothing today: no SDK exposes Argon2id before E1.7a. E0.9 replaces the numbers; the checked constructor must stay.
+- **Options:**
+  - **Accept the interim bounds.** Pro: RFC-backed, safe on phones with 64 MiB to spare; the ceiling stops memory exhaustion. Con: the 3-pass floor refuses RFC 9106's first option (2 GiB, 1 pass), which is stronger on memory; and 2 GiB may be more than some phones can give. E0.9 must weigh both.
+  - **Set different numbers now.** Pro: the owner's numbers from the start. Con: decided before E0.9's device benchmarks.
+  - **No interim bounds (keep the type private until E0.9).** Pro: no numbers chosen by an agent. Con: the type cannot be tested through its public API until E0.9.
+- **Recommendation:** accept the interim bounds; E0.9 sets the final floor and ceiling after the device benchmarks (ADR-0079).
+- **Answer (2026-12-10, card HAG-81, asked 2026-12-10T02:55:22.886Z, answered 2026-12-10T05:23:08.909Z):** recorded in [ADR-0079](adr/0079-crypto-library-selection.md), "E1.4 follow-up (card HAG-81)". The question as the card asked it, word for word:
+
+  > **Approve temporary limits for password hashing, and one extra library pulled in indirectly?**
+  >
+  > - Limits until the spec (E0.9) sets final numbers after phone tests: at least 64 MiB memory and 3 passes (from the RFC 9106 standard), at most 2 GiB and 16 passes, so a malicious file cannot exhaust a phone.
+  > - `libc` 0.2.191 arrives through `cpufeatures` on Android/Linux ARM; it is the standard system-call library, no known vulnerabilities.
+
+  The options as the card showed them: "Approve both" (the card's recommended option), "Approve the limits only", "Explain first". The option chosen, and the owner's answer, word for word:
+
+  > Approve both
+
+  It matches this entry's first option ("Accept the interim bounds") and E1.4-3's `libc` addition.
+- **Applied:** `zaru::kdf` keeps the interim bounds (floor 64 MiB, 3 passes, salt 16 bytes, output 32 bytes; ceiling 2 GiB, 16 passes, 1 to 16 lanes); the code comments now call them owner-approved interim bounds instead of an agent default. The card did not spell out the salt, output and lane bounds; reading "Approve both" as accepting the entry's full list is an agent reading. E0.9 replaces the numbers; the checked constructor stays.
