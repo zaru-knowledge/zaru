@@ -14,3 +14,17 @@
 | `references/sources.md` | Adds [FIPS207] (not yet published), [HQC-SPEC], [HQC-TIMING] (marked UNVERIFIED in this edit); [MCE-SPEC] kept for finding McEliece code where none may be |
 
 Sizes and standard status come from `docs/research/mceliece-h4-2.md`. Claim to verify in review: that HQC decapsulation uses implicit rejection with a constant-time re-encryption check (3.3) — stated from [HQC-SPEC] as the skill's question, not as a sourced fact.
+
+## Fix 1: red-team RT-8 folded in (PR #16 red team 1)
+
+`docs/reviews/d007-hqc/1-redteam.md` RT-8 lists the skill lines that still named Classic McEliece or treated HQC as off-list. Every line it names is covered:
+
+| RT-8 line (at PR #16 tip `2ffe02d`) | Where it is fixed |
+|---|---|
+| `SKILL.md:47-50`, `:115` | approved list and hard rule name HQC-5; E13.2 bullet names HQC (commit `1890495`) |
+| `checklist.md:19-21` (1.2), `:25` (1.3) | HQC on the list; HQC-5 pinned to FIPS 207 (`1890495`) |
+| `checklist.md:66-83` (§3) | rewritten as HQC 3.1–3.5 (`1890495`); this fix adds the final-FIPS-207 id pin and vector source to 3.1 (RT-3), the Reed-Muller and Reed-Solomon decoder to 3.2, the v5.0 rejection-key change to 3.3, and new 3.6 on the seed-form decapsulation key (RT-10) |
+| `checklist.md:363` (16.1) | names ML-KEM and HQC (`1890495`) |
+| `formal-models.md:29` | KEM is ML-KEM-1024, HQC-5 (`1890495`) |
+| `sources.md:36-38` | [FIPS207], [HQC-SPEC], [HQC-TIMING] added (`1890495`); this fix records HQC spec v5.1 and its SHA-256 as read by the red team |
+| (combiner, RT-4) | `checklist.md` 4.1 now asks for both public keys, fixed order and encoding, own label and the hybrid id, and says why the HQC ciphertext input is load-bearing, matching D-007 as fixed on PR #16 |

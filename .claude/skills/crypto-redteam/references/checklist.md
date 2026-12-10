@@ -68,18 +68,24 @@ and x86_64 only; its graph was also resolved for `armv7-linux-androideabi` and
 3.1 **Variant pinned, standard final.** Is the parameter set HQC-5, and does
 the algorithm id say it? Was any HQC code written before FIPS 207 was final,
 or with a library that has not passed the ADR-0079 checks? Either is a
-finding (D-007). [FIPS207]; [HQC-SPEC]; ADR-0079; `docs/research/mceliece-h4-2.md`.
+finding (D-007). Does the hybrid id name the parameter set of the final
+FIPS 207, and do its known-answer vectors come from that standard (17.4)?
+Any pre-final HQC version is a different id (D-007): keys and ciphertexts
+of HQC revisions have the same sizes (v5.1 raised the weights without a size
+change), so length checks cannot tell them apart. [FIPS207]; [HQC-SPEC];
+ADR-0079; `docs/research/mceliece-h4-2.md`.
 
 3.2 **Constant-time sampling and decoding.** Are fixed-weight vector
-sampling, the rejection loops and the decoder free of secret-dependent
-timing? Published timing attacks on HQC target exactly these [HQC-TIMING].
+sampling, the rejection loops and the decoder (the concatenated Reed-Muller
+and Reed-Solomon code) free of secret-dependent timing? Published timing attacks on HQC target exactly these [HQC-TIMING].
 Phones have no AVX2, so check the portable or NEON path, not only the
 desktop one.
 
 3.3 **Implicit rejection and re-encryption.** Does decapsulation of an
 invalid ciphertext return the specified pseudorandom key without an error
-path, and is the re-encryption comparison constant time? [FIPS207];
-[HQC-SPEC] (decapsulation).
+path, and is the re-encryption comparison constant time? Does the code
+follow the rejection key derivation of the final standard, not an earlier
+revision's (v5.0 changed it)? [FIPS207]; [HQC-SPEC] (decapsulation).
 
 3.4 **Public-key size handling.** The ~7 KB key (7,237 B; ciphertext
 14,421 B) does not fit a QR code and travels by OHTTP and the rendezvous
@@ -91,11 +97,18 @@ substituted key detected before any secret is encapsulated to it?
 algorithm id only (D-007). Any McEliece code, crate or accepted algorithm id
 in a negotiation is a finding.
 
+3.6 **Stored decapsulation key.** HQC v5.1 makes the decapsulation key a
+32-byte seed. Is the seed form what is stored on every platform, and is the
+expanded form wiped after use (10.1)? [HQC-SPEC].
+
 ## 4. KEM combiner and transcript binding
 
 4.1 **Combiner inputs.** Does the SHAKE256 combiner take both shared secrets
-*and* both ciphertexts (D-007), and also both public keys or a hash of them
-where binding is needed [CDM24], [SCHMIEG24]? Generic results: [GHP18]
+*and* both ciphertexts *and* both public keys, in a fixed order and
+encoding, with its own label and the hybrid id (D-007)? Malicious-key binding
+rests on the public keys [CDM24], [SCHMIEG24]. HQC's shared key does not take
+the ciphertext as input (it binds it only through re-encryption,
+[HQC-SPEC] Encaps), so the combiner's HQC ciphertext input is load-bearing. Generic results: [GHP18]
 (combiners), [BBFGS19] (hybrid KEM and AKE); NIST guidance: [SP800-227]. Omitting a ciphertext is safe
 only under the conditions of [XWING]; Zaru keeps both (D-007).
 

@@ -38,7 +38,10 @@ condition 5).
   it exists; record its status and date when you read it.
 - [HQC-SPEC] The HQC team, *Hamming Quasi-Cyclic (HQC)* specification,
   pqc-hqc.org (the version NIST selected on 2025-03-11, and later revisions).
-  Record the version and date when you read it.
+  Record the version and date when you read it. Latest read: version 5.1
+  (2026-11-09), `pqc-hqc.org/doc/hqc_specifications_v5.1.pdf`, SHA-256
+  `45be0bc16b6a44836a5f6d9f7bafbaf39e368d0bceac6aa1fea64d1320471b2f`
+  (recorded by `docs/reviews/d007-hqc/1-redteam.md`; sizes in Table 9).
 - [HQC-TIMING] Q. Guo, C. Hlauschek, T. Johansson, N. Lahr, A. Nilsson,
   R. L. Schröder, "Don't Reject This: Key-Recovery Timing Attacks Due to
   Rejection-Sampling in HQC and BIKE", TCHES 2022(3). UNVERIFIED in this
