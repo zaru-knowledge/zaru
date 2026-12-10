@@ -1,6 +1,8 @@
 # Zaru crypto attack checklist
 
-Each item is a question to answer *applies / does not apply / cannot tell*.
+Each item is a question to answer *applies / does not apply (why) / cannot
+tell (what is missing)*. *Cannot tell* counts against the verdict
+(`findings.md`, "Verdict rules").
 "Source" names the primary source to open; full entries are in `sources.md`
 under the tag in brackets. Zaru rows (D-xxx, ADR-xxxx, OP-x) say why the item
 matters here. Read every number from the source, never from this file.
@@ -30,7 +32,7 @@ option to developers (D-045).
 
 1.4 **Hand-rolled code.** Is any primitive implemented in-repo instead of
 wrapped from the crates pinned in ADR-0079? Is the pinned version the one in
-`Cargo.lock`? CLAUDE.md non-negotiables.
+`Cargo.lock`? CLAUDE.md non-negotiables. The whole dependency graph is §17.1.
 
 ## 2. ML-KEM-1024
 
@@ -45,7 +47,10 @@ line or timing difference? [FIPS203] §6.3 (ML-KEM.Decaps_internal).
 2.3 **Binding.** ML-KEM's shared key is not bound to the encapsulation key
 against a malicious key generator [SCHMIEG24], [CDM24]. Does every use that
 needs that binding hash the public key and the ciphertext into the session
-key or transcript? Zaru: the combiner (section 4).
+key or transcript? Zaru: the combiner (section 4). Ask it for the format
+actually stored (2.4): [FIPS203] §3.3 lets the seed `(d, z)` be stored in
+place of the expanded decapsulation key, and the binding question can differ
+between the two.
 
 2.4 **Seeds and randomness.** Are `d`, `z` and the encapsulation randomness
 drawn from an approved RBG, never reused, never derived from public data?
@@ -54,7 +59,9 @@ form, and is the choice consistent across platforms?
 
 2.5 **Known timing bugs.** Is the pinned implementation free of the division
 timing leak [KYBERSLASH] and of compiler-introduced branches [CLANGOVER] on
-every shipped target (ADR-0079 covers aarch64 and x86_64 only)?
+every target the build ships? ADR-0079's constant-time evidence covers aarch64
+and x86_64 only; its graph was also resolved for `armv7-linux-androideabi` and
+`wasm32-unknown-unknown` (web SDK at M4), so do not skip those.
 
 ## 3. Classic McEliece
 
@@ -206,7 +213,8 @@ the same. Are secret buffers wiped on drop
 (Rust `zeroize`), and is the wipe kept by the compiler (a plain memset can be
 removed as a dead store)?
 
-10.2 **Copies.** Do secrets get copied by `Clone`, `Vec` growth, `String`
+10.2 **Copies.** Do secrets get copied by moves and by-value returns (a Rust
+move copies the bytes and leaves the old place unwiped), `Clone`, `Vec` growth, `String`
 formatting, FFI marshalling into Dart, logging, panics or crash dumps? Dart's
 heap cannot be wiped reliably: does any secret cross into Dart, and does the
 design accept that (D-046 security-chip mode says `k_id` is unsealed in the
@@ -224,7 +232,10 @@ authenticated data or transcript, not beside it?
 11.2 **Policy list.** Does the client reject any suite missing from the
 SLH-DSA-signed policy list in the log? Can an old, still-valid list be
 replayed to re-enable a removed suite (rollback of the policy itself)?
-[RFC7696] §2 and §3.
+[RFC7696] §2.4 (selection SHOULD be integrity protected, or the protocol is
+open to downgrade) and §2.3 (moving off weak algorithms). Rollback of the
+signed list itself is not covered by RFC 7696; it is a Zaru requirement from
+the log (D-019) and the freshness window (D-037).
 
 11.3 **Negotiation.** Can a network or server attacker force a weaker or
 different suite, or one family only? [BBFGKZ16] gives the definitions;
@@ -256,8 +267,9 @@ completeness, Merkle path direction bits and selector logic [CHALIASOS24].
 Witness mutation and differential testing per plan E13.3.
 
 12.5 **Hiding.** Is the proof system configured to be zero-knowledge, not
-only succinct? Several STARK stacks ship without hiding by default; check the
-pinned library's documentation and code. Without hiding, G1 fails.
+only succinct? Do not assume the pinned library hides by default: find its
+hiding or zero-knowledge setting in its documentation and code, and check
+that it is on in the build. Without hiding, G1 fails.
 
 12.6 **Statement completeness.** Does the statement tie `k_id` to the leaf
 (ADR-0040)? Does it include revocation non-membership (OP-1, E2.3)? Is `R`
@@ -268,8 +280,10 @@ checked against a log-consistent root (D-019)?
 13.1 **Nullifier design.** `N = SHAKE256("nf" ‖ s_d ‖ challenge)` as written
 lets a verifier who repeats a challenge link sessions, and two backends that
 share one link a user across apps (ADR-0045). Does the change follow the
-owner's direction in ADR-0045 (the verifier cannot force two nullifiers to
-match, across apps too)?
+direction ADR-0045 records for E0.9? Read the owner's two answers there word
+for word; the bound that `N` must not link sign-ins or apps beyond what `P`
+already does is the ADR's agent reading ("How it is applied"), not owner
+words.
 
 13.2 **Pseudonym oracle.** `P = SHAKE256("sub" ‖ k_id ‖ app_id)`. Can a
 hostile app or backend get the device to prove under another app's `app_id`
@@ -344,8 +358,50 @@ lock out the owner (ADR-0060)?
 16.1 **OHTTP.** Is every client request encapsulated ([RFC9458]) with HPKE
 over the hybrid KEM, gateway keys pinned and checked against the log (E14.1)?
 Is the HPKE sequence number bounded ([RFC9180] §5.2)? HPKE's Auth modes need
-a DH-style KEM; none is available here.
+a KEM that provides `AuthEncap()` and `AuthDecap()`, which are optional; for a
+KEM without them "only mode_base or mode_psk are supported" ([RFC9180] §5).
+Neither ML-KEM nor Classic McEliece defines them, so any use of an Auth mode
+is a finding.
 
 16.2 **What the server learns.** Compare the change against architecture
 "What each component learns". Any new field the server sees is a finding
 unless the docs list it.
+
+## 17. Implementation, API and supply chain
+
+17.1 **Whole dependency graph** (D-038; threat-model §5.7, X-2; ADR-0079).
+Resolve the graph for every target the build ships, transitive and
+build-time crates included (`cargo tree` and `cargo metadata` per target),
+and compare it with ADR-0079: the pins, the transitive lock targets, the
+duplicate list (E1.1-8), the licence allow-list (E1.1-7), the 14-day release
+age (E1.1-9) and the `RUSTFLAGS` cfgs that change security behaviour
+("Build-time code"). A crate the ADR does not record (even one that appears
+on a single target only), a yanked version or an unrecorded version change
+is a finding. A new dependency goes to the owner (CLAUDE.md "Always ask").
+
+17.2 **Id and type spoofing** (D-044, D-045). Can code outside the crate claim
+an official algorithm id or build a key or parameter object? Look for public
+traits that are not sealed (another crate implements one and reports an
+official id), `pub` constructors or `pub const` ids, `Default` or `From`
+impls, and any public path that builds an object below the floor. Is the
+floor enforced by the types, not only by a runtime check or a doc comment?
+
+17.3 **Resource ceilings and denial of service.** For every parameter an
+attacker sets or influences (Argon2id memory, time and lanes; key,
+ciphertext, proof and message sizes; counts and lengths in headers; nesting
+depth), is there a ceiling as well as a floor, checked before allocating or
+computing? Argon2id run with attacker-chosen memory cost is a memory
+exhaustion attack. Are empty or zero-length inputs rejected where they would
+yield a public constant (a key derived from an empty secret)?
+
+17.4 **Test-vector provenance and test strength.** Do known-answer vectors
+come from the primary source (the standard's or RFC's own vectors, or the
+project that publishes them), with source, version and a SHA-256 hash
+recorded? Re-fetch them and compare the hash. Does the parser assert the
+expected record count, so a truncated or emptied file fails? Do the tests
+fail when the code is mutated (flip an output byte, drop a check)? Tests that
+cannot fail are not evidence.
+
+17.5 **Doc claims against code.** Does every comment or document that
+promises wiping, constant time, sealing or a floor match what the code, the
+compiler and the language actually give (9.1, 10.1, 10.2, 17.2)?
