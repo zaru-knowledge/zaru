@@ -10,11 +10,11 @@
 
 ## Context
 
-A second device needs the account keys. A Classic McEliece public key (~1 MB, D-007) doesn't fit in a QR code, and no server may handle account keys.
+A second device needs the account keys. A D-007 public key doesn't fit in a QR code (Classic McEliece ~1 MB when written; HQC-5 ~7 KB after HAG-18), and no server may handle account keys.
 
 ## Decision
 
-A Classic McEliece public key doesn't fit in a QR code, so:
+A D-007 public key (HQC-5, ~7 KB) doesn't fit in a QR code (D-007 as changed on HAG-18; wording approved on HAG-18), so:
 1. The new device shows a QR code holding a 32-byte commitment to its ephemeral hybrid public key, a rendezvous address and a short authentication string seed.
 2. The keys travel over OHTTP through the rendezvous mailbox.
 3. The existing device checks them against the QR commitment, confirms the short authentication string, and sends `k_id` and `k_data` under a key derived from the hybrid channel and a secret carried only in the QR code (ADR-0057; D-009 as approved on HAG-58).

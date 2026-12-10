@@ -168,25 +168,6 @@ E1.4-1 to E1.4-3 come from task E1.4 (branch `e1.4-aead-kdf-pad`, `zaru::aead`, 
 - **Recommendation:** strict separation. The audit should test the design the consultants helped shape.
 - **Status, 2026-12-10:** moot for now. On HAG-82 the owner chose no consultants (D-048), so no firm consults. If consultants are retained later, this question returns.
 
-### H4-2 · BSI advises against Classic McEliece in new designs (D-007)
-- **Date:** 2026-12-09
-- **Stop condition:** 3 (binding decision D-007).
-- **Question:** BSI's notes dated 29 Sep 2026 say Classic McEliece "should currently no longer be used in new developments". Source: https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Crypto/Notes_Classic_McEliece.pdf?__blob=publicationFile&v=2. The same notes also say (exact quotes):
-  - BSI reports that [Wei26] (https://eprint.iacr.org/2026/1984) stated key recovery at "between 2^99 and 2^102 operations" for the parameter sets TR-02102-1 recommends, below "the security level of at least 120 bits recommended in TR-02102"; "the most recent publications in particular have not yet completed a full peer-review process"; "So far, the results do not enable a practical attack".
-  - Hybrid: McEliece combined "with a further key negotiated using a classical scheme" ... "At present, such a hybrid combination with Classic McEliece therefore still provides at least the security of the classical scheme."
-  - "The recommendation on Classic McEliece will be revised in the next version of TR-02102-1 ... expected to be published in early 2027."
-
-  Not from BSI: The cited paper was revised after those notes: its eprint page shows "2026-09-11: received" and "2026-10-06: last of 5 revisions" (read 2026-12-09, version 0.5). Its current abstract says (exact; exponents written as 2^n): "First, we lower the cost of a run to 2^89 to 2^98 bit operations. If every operation is charged for the memory that it addresses, at square-root cost, a run costs 2^107 to 2^117. This is our best estimate, and it is below the cost of generic decoding with free memory. The Classic McEliece security guide charges every operation for the whole memory. Under that rule a run costs 2^117 to 2^128, against 2^159 to 2^316 for generic decoding." On key recovery: "One rests on a theorem that we prove and needs 100 to 1400 runs. The other builds on the key recovery of GIJS26 and needs a single run." And: "None of this is close to practical, and a run at full size cannot be tested." Source: https://eprint.iacr.org/2026/1984
-
-  This queue's own reading, not BSI's: D-007 pairs McEliece with ML-KEM-1024, not with a classical scheme, so BSI's hybrid sentence does not cover D-007 directly. Should D-007 be reviewed?
-- **Blocks:** nothing yet. It affects E1.1, E1.2 and E3.3 (QR pairing is designed around McEliece key size) and the E0.9 spec.
-- **Options:**
-  - Keep D-007 unchanged. Pro: D-007's combiner is designed so that "both must break" (D-007 rationale); whether that holds for this combiner is for the PQ consultant to confirm, and BSI did not say it. Con: goes against a national agency's current advice; BSI will revise its guidance in early 2027.
-  - Ask the H4 PQ consultant for an opinion before E1.1 pins libraries. Pro: expert input before any code depends on it. Con: needs H4 first.
-  - Replace or add a second code-based KEM, such as HQC once standardized. Pro: follows BSI's preference. Con: changes a binding decision; HQC standard timing unverified.
-- **Recommendation:** ask the PQ consultant (option 2) before E1.1 pins libraries, then decide under H7.
-- **Status, 2026-12-10:** on HAG-82 the owner chose in-house research instead of consultants: "let's attempt to do our own research to determine the best way to go about this is". H4-2 now rests on agent research, `docs/research/mceliece-h4-2.md` (PR #6), and the owner's decision on it. No KEM code before then.
-
 ### H5-1 · Will external audit reports be published?
 - **Date:** 2026-12-09
 - **Stop condition:** 1 (clarification).
@@ -221,6 +202,28 @@ E1.4-1 to E1.4-3 come from task E1.4 (branch `e1.4-aead-kdf-pad`, `zaru::aead`, 
   - *Recommendation:* all three, with the registry in E0.9.
 
 ## Answered
+
+### H4-2 · BSI advises against Classic McEliece in new designs (D-007)
+- **Date:** 2026-12-09
+- **Stop condition:** 3 (binding decision D-007).
+- **Question:** BSI's notes dated 29 Sep 2026 say Classic McEliece "should currently no longer be used in new developments". Source: https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Crypto/Notes_Classic_McEliece.pdf?__blob=publicationFile&v=2. The same notes also say (exact quotes):
+  - BSI reports that [Wei26] (https://eprint.iacr.org/2026/1984) stated key recovery at "between 2^99 and 2^102 operations" for the parameter sets TR-02102-1 recommends, below "the security level of at least 120 bits recommended in TR-02102"; "the most recent publications in particular have not yet completed a full peer-review process"; "So far, the results do not enable a practical attack".
+  - Hybrid: McEliece combined "with a further key negotiated using a classical scheme" ... "At present, such a hybrid combination with Classic McEliece therefore still provides at least the security of the classical scheme."
+  - "The recommendation on Classic McEliece will be revised in the next version of TR-02102-1 ... expected to be published in early 2027."
+
+  Not from BSI: The cited paper was revised after those notes: its eprint page shows "2026-09-11: received" and "2026-10-06: last of 5 revisions" (read 2026-12-09, version 0.5). Its current abstract says (exact; exponents written as 2^n): "First, we lower the cost of a run to 2^89 to 2^98 bit operations. If every operation is charged for the memory that it addresses, at square-root cost, a run costs 2^107 to 2^117. This is our best estimate, and it is below the cost of generic decoding with free memory. The Classic McEliece security guide charges every operation for the whole memory. Under that rule a run costs 2^117 to 2^128, against 2^159 to 2^316 for generic decoding." On key recovery: "One rests on a theorem that we prove and needs 100 to 1400 runs. The other builds on the key recovery of GIJS26 and needs a single run." And: "None of this is close to practical, and a run at full size cannot be tested." Source: https://eprint.iacr.org/2026/1984
+
+  This queue's own reading, not BSI's: D-007 pairs McEliece with ML-KEM-1024, not with a classical scheme, so BSI's hybrid sentence does not cover D-007 directly. Should D-007 be reviewed?
+- **Blocks:** nothing yet. It affects E1.1, E1.2 and E3.3 (QR pairing is designed around McEliece key size) and the E0.9 spec.
+- **Options:**
+  - Keep D-007 unchanged. Pro: D-007's combiner is designed so that "both must break" (D-007 rationale); whether that holds for this combiner is for the PQ consultant to confirm, and BSI did not say it. Con: goes against a national agency's current advice; BSI will revise its guidance in early 2027.
+  - Ask the H4 PQ consultant for an opinion before E1.1 pins libraries. Pro: expert input before any code depends on it. Con: needs H4 first.
+  - Replace or add a second code-based KEM, such as HQC once standardized. Pro: follows BSI's preference. Con: changes a binding decision; HQC standard timing unverified.
+- **Recommendation:** ask the PQ consultant (option 2) before E1.1 pins libraries, then decide under H7.
+- **Answered, 2026-12-10T05:26:52Z (HAG-18):** "Which mature backup should sit next to ML-KEM in the key exchange?" Chosen: "ML-KEM + HQC" (option detail "different math family; wait for its standard (expected 2027)"). Applied: D-007 now reads ML-KEM-1024 + HQC-5, Classic McEliece registered and unbuilt (wording approved on HAG-18); ADR-0079 KEM pins; plan E1.2.
+- **Wording approved, 2026-12-10T07:31:21Z (HAG-18):** "Approve the updated wording for your key-exchange decision (D-007)?" Chosen: "Approve the wording". The approved summary is quoted in D-007.
+- **Answered, 2026-12-10T07:32:27Z (HAG-18):** "Until the HQC standard is final (expected 2027), may test builds use ML-KEM alone?" Chosen: "Yes, test builds only" (option detail "dev/beta use ML-KEM alone, clearly marked; production refuses it"). Applied: D-007; plan E1.2, E1.5, E14.2; `CLAUDE.md`.
+- **Status, 2026-12-10:** on HAG-82 the owner chose in-house research instead of consultants: "let's attempt to do our own research to determine the best way to go about this is". H4-2 now rests on agent research, `docs/research/mceliece-h4-2.md` (PR #6), and the owner's decision on it. No KEM code before then. *(Superseded 2026-12-10 by the HAG-18 answer above: the ML-KEM half and the combiner proceed (agent reading of the HAG-18 answer, pending review), ML-KEM pin on or after 2026-12-23; the HQC half waits for final FIPS 207.)*
 
 ### E0.4-1 — Approve the service skeleton's dependencies, one licence exception and one age exception?
 
