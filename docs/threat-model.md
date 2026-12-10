@@ -74,7 +74,7 @@ The attacker records all traffic [A:25]. It follows that a later break also open
 |---|---|---|---|
 | Hashing, commitments, Merkle trees, KDF | SHAKE256; 512-bit outputs for long-lived values | Hash | D-005, [A:36] |
 | Zero-knowledge proofs | STARK with Keccak commitments, at least 128-bit proven soundness | Hashes and Reed–Solomon proximity | D-006, [A:37] |
-| Key exchange | ML-KEM-1024 + HQC-5, SHAKE256 combiner (D-007 as changed on HAG-18; wording pending owner approval) | Lattices and codes; both must break | D-007, [A:38] |
+| Key exchange | ML-KEM-1024 + HQC-5, SHAKE256 combiner (D-007 as changed on HAG-18; wording approved on HAG-18) | Lattices and codes; both must break | D-007, [A:38] |
 | Signatures (every one Zaru makes, and log witnesses) | SLH-DSA-SHAKE-256s only | Hash only | D-008, [A:39] |
 | ~~Size-bound signatures (tokens)~~ | ~~ML-DSA-87~~ | *Superseded:* with no tokens, ML-DSA-87 is not built (D-008, HAG-67 Q2); it keeps a registered algorithm id | D-008, [A:40] |
 | Symmetric encryption | AES-256-GCM-SIV | Symmetric; 128-bit margin against Grover at 256-bit keys | D-009, [A:41] |

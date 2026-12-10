@@ -42,7 +42,7 @@ Example: a notes app embeds the SDK with the default custody. A bug in that app 
 |---|---|---|---|
 | Hash, commitments, Merkle trees, KDF | SHAKE256, 512-bit outputs for long-lived values (conflict with D-005 open: ADR-0072, owner-queue E0.6-26 (b)) | FIPS 202 | Yes |
 | Zero-knowledge proofs | STARK with Keccak commitments; ≥128-bit proven soundness | Transparent, no trusted setup | Yes (hashes + Reed–Solomon proximity) |
-| Key exchange | ML-KEM-1024 + HQC-5, SHAKE256 combiner, one hybrid id (D-007 as changed on HAG-18; wording pending owner approval); Classic McEliece registered, not built | FIPS 203; FIPS 207 (not final; the HQC half waits for it) | Yes |
+| Key exchange | ML-KEM-1024 + HQC-5, SHAKE256 combiner, one hybrid id (D-007 as changed on HAG-18; wording approved on HAG-18); Classic McEliece registered, not built | FIPS 203; FIPS 207 (not final; the HQC half waits for it) | Yes |
 | Signatures (every one Zaru makes, and log witnesses) | SLH-DSA-SHAKE-256s only (D-008). ML-DSA-87 keeps a registered algorithm id and is not built | FIPS 205 | Yes (hash only) |
 | Symmetric encryption | AES-256-GCM-SIV | RFC 8452 | Yes |
 | Passphrase hardening (kit only) | Argon2id | RFC 9106 | Yes |
@@ -56,7 +56,7 @@ Example: a notes app embeds the SDK with the default custody. A bug in that app 
 **Security floor:** every stated level counts against the D-004 attacker (D-036). Developers choose among options per use case, but every option the SDK offers meets the floor; weaker ones are never offered (D-045).
 
 **Sizes, accepted per D-026:**
-- HQC-5 public keys are 7,237 bytes; ciphertexts are 14,421 bytes (HQC specification v5.1, Table 9; provisional until FIPS 207 is final; D-007 as changed on HAG-18; wording pending owner approval).
+- HQC-5 public keys are 7,237 bytes; ciphertexts are 14,421 bytes (HQC specification v5.1, Table 9; provisional until FIPS 207 is final; D-007 as changed on HAG-18; wording approved on HAG-18).
 - SLH-DSA-256s signatures are ~30 KB.
 - STARK proofs are expected at 0.2–1 MB.
 
@@ -139,7 +139,7 @@ Zaru is never contacted, beyond the client's PIR fetch of a fresh Merkle path.
 
 Design: [research/backend-key-vouching.md](research/backend-key-vouching.md).
 
-**Channel traffic (D-041).** Each session starts with a fresh D-007 exchange; long sessions renew keys automatically, always with both families. Private user data goes to the vault, not the channel. A developer may add a secret handed over outside the network (a QR code at a desk, a code in a letter). Limit, stated in the SDK: channel traffic that is not vault data stays confidential while at least one of ML-KEM-1024 and HQC-5 (D-007 as changed on HAG-18; wording pending owner approval) holds, unless the app uses that secret. Design: [research/strict-channel.md](research/strict-channel.md) part B.
+**Channel traffic (D-041).** Each session starts with a fresh D-007 exchange; long sessions renew keys automatically, always with both families. Private user data goes to the vault, not the channel. A developer may add a secret handed over outside the network (a QR code at a desk, a code in a letter). Limit, stated in the SDK: channel traffic that is not vault data stays confidential while at least one of ML-KEM-1024 and HQC-5 (D-007 as changed on HAG-18; wording approved on HAG-18) holds, unless the app uses that secret. Design: [research/strict-channel.md](research/strict-channel.md) part B.
 
 **Zero-knowledge authorization (M3, D-043).** Beside sign-in, a user proves to the app's backend that they hold a role or attribute (for example "paying member") without revealing which user. In the MVP only the app's own backend issues attributes; E0.9 designs against it linking a proof to a user, with a minimum group size. Tasks E2.7, E5.8, E8.12.
 
@@ -179,7 +179,7 @@ Later: a vault fingerprint in the log at M4, one combined root over all vaults t
 
 ## Pairing a second device
 
-A D-007 public key (HQC-5, ~7 KB) doesn't fit in a QR code (D-007 as changed on HAG-18; wording pending owner approval), so:
+A D-007 public key (HQC-5, ~7 KB) doesn't fit in a QR code (D-007 as changed on HAG-18; wording approved on HAG-18), so:
 1. The new device shows a QR code holding a 32-byte commitment to its ephemeral hybrid public key, a rendezvous address and a short authentication string seed.
 2. The keys travel over OHTTP through the rendezvous mailbox.
 3. The existing device checks them against the QR commitment, confirms the short authentication string, and sends `k_id` and `k_data` under a key derived from the hybrid channel and a secret carried only in the QR code (ADR-0057; D-009 as approved on HAG-58).
