@@ -26,3 +26,4 @@ Each line is traced to the docs; none adds a decision.
 - Used for OHTTP's HPKE ([ADR-0014](0014-oblivious-http.md); E14.1), for the pairing channel ([ADR-0036](0036-pairing-a-second-device.md); E3.3) and for KEM-based sealing of channels (E1.6). Never for a user's own data ([ADR-0009](0009-symmetric-encryption.md)).
 - A McEliece public key (~1 MB) does not fit in a QR code, so pairing puts a commitment in the QR code and sends the key through a rendezvous mailbox (`architecture.md`, Pairing a second device).
 - Classic McEliece is not FIPS-approved. A FIPS mode would need a separate policy-list entry, is post-MVP, and is an explicit trade-off against this decision (`product.md`, Compliance and legal).
+- *Note, 2026-12-10: on HAG-18 the owner chose "ML-KEM + HQC"; D-007 now reads ML-KEM-1024 + HQC-5, with Classic McEliece a registered, unbuilt id (wording pending owner approval). This record restates the earlier text.*

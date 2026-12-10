@@ -93,8 +93,8 @@ One library every client and service uses. It wraps proven implementations and n
 
 | ID | Task | Depends on | Deliverable | Size |
 |---|---|---|---|---|
-| E1.1 | Library selection ADR: ML-KEM-1024, ML-DSA-87, SLH-DSA-SHAKE-256s, Classic McEliece (6960119 or 6688128), SHAKE256, AES-256-GCM-SIV, Argon2id. Records constant-time evidence, licences, versions | E0.6 | ADR with pinned versions | S |
-| E1.2 ★ | Hybrid KEM: ML-KEM-1024 + Classic McEliece with a SHAKE256 combiner over both secrets and ciphertexts | E1.1 | `zaru::kem` with known-answer tests | M |
+| E1.1 | Library selection ADR: ML-KEM-1024, ML-DSA-87, SLH-DSA-SHAKE-256s, Classic McEliece (6960119 or 6688128; replaced by HQC-5 on HAG-18), SHAKE256, AES-256-GCM-SIV, Argon2id. Records constant-time evidence, licences, versions | E0.6 | ADR with pinned versions | S |
+| E1.2 ★ | Hybrid KEM: ML-KEM-1024 + HQC-5 with a SHAKE256 combiner over both secrets and ciphertexts, one hybrid id (D-007 as changed on HAG-18; wording pending owner approval). The ML-KEM half and the combiner proceed now (ML-KEM pin on or after 2026-12-23, E1.1-9); the HQC half waits for final FIPS 207 and a library that passes the ADR-0079 checks (a new-dependency question to the owner). Nothing ships with only one key exchange | E1.1 | `zaru::kem` with known-answer tests | M |
 | E1.3 ★ | Signatures: SLH-DSA-SHAKE-256s only (PLAN-4; D-008). ML-DSA-87 is a registered algorithm id in E1.5 and is not built | E1.1 | `zaru::sig` with known-answer tests | M |
 | E1.4 | AEAD, KDF and padding: AES-256-GCM-SIV, SHAKE256 KDF, size buckets | E1.1 | `zaru::aead`, `zaru::kdf`, `zaru::pad` | S |
 | E1.5 | Suite IDs and the SLH-DSA-signed policy list; downgrade rejection. Also the algorithm registry: every swappable function (hash, KDF, AEAD, KEM, signature, proof, PIR, OHTTP suite, attribute proof) has an algorithm id behind one interface; the MVP registers one default per function, so later options are added without API changes | E1.2, E1.3 | Versioned envelope format; algorithm registry | M |
