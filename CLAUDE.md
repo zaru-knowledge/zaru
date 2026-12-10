@@ -44,7 +44,7 @@ Every change reaches `main` through a pull request on GitHub. `main` is protecte
   - a second independent review.
 - **★ high-risk tasks** (marked in the plan) additionally need:
   - at least 3 independent red-team agents with different attack briefs, written without the implementer's notes;
-  - consultant sign-off.
+  - the D-048 review in place of consultant sign-off: a research note per design question, the red team loading the crypto red-team skill (`.claude/skills/crypto-redteam/`), machine-checked models (Tamarin or ProVerif) for sign-in, channel and pairing, and the spec published in the public repo for outside comment. An outside audit (H5) still comes before production launch.
 - Any reproducible red-team break blocks the merge. Once fixed, the attack becomes a permanent regression test.
 
 ## Never assume: ask the owner (D-028)
@@ -97,7 +97,7 @@ Stop the affected task, raise a request (see below) and wait for an explicit ans
 9. **Stuck:**
    - the same failure persists after 3 materially different fix attempts;
    - an open problem has no solution after its spike;
-   - agents and consultants disagree on the spec;
+   - agents disagree on the spec, or outside comment on the published spec (D-048) disputes it;
    - a red-team break has no fix that keeps every guarantee.
 
    Never work around a blocker by weakening a check, skipping a test, adding a stub or narrowing a deliverable.

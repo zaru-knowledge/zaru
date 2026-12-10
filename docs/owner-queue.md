@@ -163,6 +163,7 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - Allowed, with different teams inside the firm. Pro: larger pool. Con: weaker independence.
   - Allowed without conditions. Pro: simplest. Con: the auditor reviews its own advice.
 - **Recommendation:** strict separation. The audit should test the design the consultants helped shape.
+- **Status, 2026-12-10:** moot for now. On HAG-82 the owner chose no consultants (D-048), so no firm consults. If consultants are retained later, this question returns.
 
 ### H4-2 · BSI advises against Classic McEliece in new designs (D-007)
 - **Date:** 2026-12-09
@@ -181,6 +182,7 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - Ask the H4 PQ consultant for an opinion before E1.1 pins libraries. Pro: expert input before any code depends on it. Con: needs H4 first.
   - Replace or add a second code-based KEM, such as HQC once standardized. Pro: follows BSI's preference. Con: changes a binding decision; HQC standard timing unverified.
 - **Recommendation:** ask the PQ consultant (option 2) before E1.1 pins libraries, then decide under H7.
+- **Status, 2026-12-10:** on HAG-82 the owner chose in-house research instead of consultants: "let's attempt to do our own research to determine the best way to go about this is". H4-2 now rests on agent research, `docs/research/mceliece-h4-2.md` (PR #6), and the owner's decision on it. No KEM code before then.
 
 ### H5-1 · Will external audit reports be published?
 - **Date:** 2026-12-09
