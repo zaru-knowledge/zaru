@@ -86,7 +86,7 @@ A break of lattices or codes is a listed residual risk, not part of D-004 [A:196
 
 **What is deliberately left classical.** One piece, not load-bearing: TLS, kept as hygiene (D-010). The ES256 signature on compat tokens, which [A:46] also listed, ends with compatibility mode (HAG-68, ADR-0076; HAG-67 Q1).
 
-**Where the docs did not answer this attacker.** Findings F-01 (how absolute the ban is), F-05 (the strict-mode session to the app's backend), F-06 (app stores and package registries), F-07 (web code delivery), F-14 (links to the KMS and between services), F-16 (account keys sent through the KEM during pairing), F-19 (unlimited memory against the kit passphrase), F-20 (classical or quantum security levels), F-24 (private reads rest on lattices alone) and F-27 (the build pipeline, dependencies and the release key). The owner has answered all ten (section 9, "Owner answers"). Several answers hand the work to E0.9, E11.1 or the consultants, so the defence is still to be designed. Still open against this attacker: how a strict-mode client learns its backend's key (E0.6-35) and whether strict-mode traffic may rest on the key exchange alone (E0.6-36); the owner asked for research first on both.
+**Where the docs did not answer this attacker.** Findings F-01 (how absolute the ban is), F-05 (the strict-mode session to the app's backend), F-06 (app stores and package registries), F-07 (web code delivery), F-14 (links to the KMS and between services), F-16 (account keys sent through the KEM during pairing), F-19 (unlimited memory against the kit passphrase), F-20 (classical or quantum security levels), F-24 (private reads rest on lattices alone) and F-27 (the build pipeline, dependencies and the release key). The owner has answered all ten (section 9, "Owner answers"). Several answers hand the work to E0.9, E11.1 or the consultants (now the D-048 review, HAG-82), so the defence is still to be designed. Still open against this attacker: how a strict-mode client learns its backend's key (E0.6-35) and whether strict-mode traffic may rest on the key exchange alone (E0.6-36); the owner asked for research first on both.
 
 ## 3. Assets
 
@@ -468,7 +468,7 @@ By owner answer no elliptic-curve signature may exist in Zaru ([ADR-0076](adr/00
 | OP-6 Proving time and memory on phones and in browsers | G1, L3 |
 | OP-7 Small anonymity set early on | G1, G4, L1 |
 
-All seven are resolved by ADRs under E0.9, reviewed by consultants and checked by the formal model, before the code that depends on them is written [A:182].
+All seven are resolved by ADRs under E0.9, given the D-048 review and checked by the formal model, before the code that depends on them is written [A:182].
 
 ## 7. What is not yet in place before each milestone
 
@@ -613,12 +613,12 @@ Entries that are not findings were also answered: E0.6-31 ([ADR-0068](adr/0068-m
 | F-16 | E0.6-16 | Second of two answers: "Key exchange plus a secret in the QR code; both must fall" | [ADR-0057](adr/0057-pairing-key-exchange-plus-qr-secret.md) | Pairing uses the key exchange and a secret carried only in the QR code. The D-009 wording goes to the owner |
 | F-17 | E0.6-17 | "Add all twelve to E0.9" | [ADR-0053](adr/0053-twelve-smaller-threats-go-to-e0-9.md) | All twelve items, including those now in F-24 and F-25, go on the E0.9 checklist |
 | F-18 | E0.6-18 | "By kind; add threat model after architecture.md" | [ADR-0039](adr/0039-adr-acceptance-and-threat-model-rank.md) | ADRs are accepted by kind. This document joins the reading order after `architecture.md` |
-| F-19 | E0.6-19 | "Ask E0.9 and the consultants" | [ADR-0058](adr/0058-kit-passphrase-question-for-e0-9.md) | No claim for the passphrase until E0.9 and the consultants say what it is worth |
-| F-20 | E0.6-20 | "Every level counts against the D-004 attacker" | [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) | E0.9 sets one minimum, from the consultants, and checks every parameter against it |
+| F-19 | E0.6-19 | "Ask E0.9 and the consultants" | [ADR-0058](adr/0058-kit-passphrase-question-for-e0-9.md) | No claim for the passphrase until E0.9 and the D-048 review say what it is worth |
+| F-20 | E0.6-20 | "Every level counts against the D-004 attacker" | [ADR-0059](adr/0059-security-levels-count-against-d-004-attacker.md) | E0.9 sets one minimum, from the D-048 review, and checks every parameter against it |
 | F-21 | E0.6-21 | "Name it under OP-3 for E0.9" | [ADR-0060](adr/0060-key-holder-lockout-under-op-3.md) | A named item under OP-3 for E0.9 |
 | F-22 | E0.6-22 | "Decide it with HAG-13, as a requirement on E0.9" | [ADR-0061](adr/0061-app-id-binding-requirement-on-e0-9.md) | E0.9 says how `app_id` is fixed and what ties it to the caller on each platform |
 | F-23 | E0.6-23 | "Add it to E0.9 under OP-1" | [ADR-0062](adr/0062-joint-re-enrollment-under-op-1.md) | A named item under OP-1 for E0.9 |
-| F-24 | E0.6-24 | "Ask the PIR spike and the consultants" | [ADR-0063](adr/0063-pir-second-assumption-question.md) | A question for E11.1 and the consultants |
+| F-24 | E0.6-24 | "Ask the PIR spike and the consultants" | [ADR-0063](adr/0063-pir-second-assumption-question.md) | A question for E11.1 and the D-048 review |
 | F-25 | E0.6-25 | "In scope" | [ADR-0064](adr/0064-deceptive-pairing-qr-in-scope.md) | E0.9 and E3.3 say what the existing device must show or require before it sends the keys |
 | F-26 | E0.6-26 | "Please do a review for what the best long-term solution would be as an SDK and a way for other companies/apps to integrate this easily into varying uses for secure data transfer, fetch, and uploads." | [ADR-0071](adr/0071-delete-levels-chosen-by-the-developer.md) (a), [ADR-0072](adr/0072-hash-output-lengths-best-security-developer-choice.md) (b) | The first answer asked for a review. After it, (a): "Determine the best solution such that the developer can determine what their definition of delete. Zaru as a system as a whole can attempt to securely delete at various levels." (b): "Whichever answer has the best strong security and allows the end-user developer to decide." Neither names an option; both go to E0.9, and the D-013 and D-005 wording to the owner. (c) settled on 2026-12-10 when D-003 was approved on HAG-79; (d) stays open |
 | F-27 | E0.6-27 | "In scope" | [ADR-0065](adr/0065-build-pipeline-dependencies-release-key-in-scope.md) | E0.2 and E10.5 state who reproduces a build, how dependencies are controlled and which key signs releases |
@@ -638,7 +638,7 @@ Entries that are not findings were also answered: E0.6-31 ([ADR-0068](adr/0068-m
 9. The twelve smaller threats as a checklist, each ending as an ADR or a named residual risk (ADR-0053).
 10. Whether rollback detection is cheap enough to add (ADR-0056).
 11. Pairing protects the account keys with the key exchange and a secret carried only in the QR code; no path may skip the secret (ADR-0057).
-12. What the kit passphrase is worth, and its parameters, with the consultants (ADR-0058).
+12. What the kit passphrase is worth, and its parameters, under the D-048 review (ADR-0058).
 13. One minimum security level against the D-004 attacker, checked for every parameter (ADR-0059).
 14. What a holder of the account keys can do to the owner's devices, under OP-3 (ADR-0060).
 15. How `app_id` is fixed and tied to the caller on each platform (ADR-0061).

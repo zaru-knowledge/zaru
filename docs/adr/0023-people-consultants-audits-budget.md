@@ -26,3 +26,4 @@ Each line is traced to the docs; none adds a decision.
 - Consultants review E0.9, every ★ ADR and the audit responses (plan, Agent operating model). ★ tasks need consultant sign-off before merge (`CLAUDE.md`, Merge policy).
 - Agents never contact outside parties; the owner is the channel (H11; `CLAUDE.md`, Stop conditions 5).
 - An unlimited budget does not remove the approval step: spending still needs the owner (`CLAUDE.md`, Stop conditions 6).
+- *Note, 2026-12-10: consultant review is replaced by the D-048 review (HAG-82); read "the consultants" here as that review.*

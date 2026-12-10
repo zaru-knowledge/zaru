@@ -1,5 +1,7 @@
 # H4 · Retain cryptography consultants
 
+**Status, 2026-12-10: not used for now.** On HAG-82 the owner chose no consultants for now and the D-048 review in their place, with an outside audit (H5) kept before production launch. This pack is kept as reference.
+
 Owner task H4: retain at least one ZK/STARK specialist and one post-quantum (PQ) or protocol specialist (D-023). Needed by week 2: they review E0.9, the protocol spec, every ★ ADR and the audit responses.
 
 Prepared 2026-12-09 by an agent from public pages (URLs inline). Nobody was contacted. "Consulting availability" means a public page shows the firm or person takes outside work; where no such page was found, it says so.
