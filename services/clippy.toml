@@ -1,0 +1,11 @@
+# Clippy rules for the services workspace (E0.4). Output goes through the
+# privacy-safe log layer only (zaru_service::logging); printing straight to
+# stdout or stderr bypasses the log schema, so these macros are refused.
+# CI runs clippy with -D warnings, so a use fails the build.
+disallowed-macros = [
+    { path = "std::println", reason = "log through tracing; the log schema (zaru_service::logging) applies" },
+    { path = "std::print", reason = "log through tracing; the log schema (zaru_service::logging) applies" },
+    { path = "std::eprintln", reason = "log through tracing; the log schema (zaru_service::logging) applies" },
+    { path = "std::eprint", reason = "log through tracing; the log schema (zaru_service::logging) applies" },
+    { path = "std::dbg", reason = "debug output bypasses the log schema" },
+]

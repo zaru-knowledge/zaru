@@ -1,0 +1,24 @@
+# Zaru services: Rust workspace (E0.4). Every service is a crate in this
+# workspace and starts from the service skeleton (skeleton/, README.md).
+[workspace]
+resolver = "3"
+members = ["skeleton"]
+
+[workspace.package]
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+# Direct dependencies of the skeleton. Not in ADR-0079 (crypto only): listed
+# for owner approval in docs/owner-queue.md, entry E0.4-1. Exact pins; each
+# version is the newest of its line and at least 14 days old on 2026-12-09
+# (the rule of ADR-0079, E1.1-9). Default features off: only what is used.
+[workspace.dependencies]
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio", "matched-path"] }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt-multi-thread", "net", "macros", "signal"] }
+tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["std", "registry"] }
+tower = { version = "=0.5.3", default-features = false, features = ["util"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
