@@ -7,6 +7,42 @@
 //! ties them to the signed policy list; until then an [`AlgorithmId`] is a
 //! function plus a stable name, and carries no wire code. Nothing here is a
 //! data format.
+//!
+//! # Only this crate names algorithms
+//!
+//! A registry that picks an implementation by id must not be fooled by a
+//! type from another crate that claims a registered id (red-team check 1 of
+//! E1.4, S1). So [`AlgorithmId`] can only be built inside this crate, and
+//! [`Algorithm`] is sealed: no other crate can implement it, or any trait
+//! built on it ([`crate::aead::Aead`], [`crate::kdf::Kdf`],
+//! [`crate::kdf::PassphraseHash`], [`crate::pad::Padding`]).
+//!
+//! Reading an id from outside works:
+//!
+//! ```
+//! use zaru::aead::Aes256GcmSiv;
+//! use zaru::alg::{Algorithm, Function};
+//! assert_eq!(Aes256GcmSiv::ID.function(), Function::Aead);
+//! assert_eq!(Aes256GcmSiv::ID.name(), "AES-256-GCM-SIV");
+//! ```
+//!
+//! Building an id outside this crate does not compile:
+//!
+//! ```compile_fail,E0624
+//! use zaru::alg::{AlgorithmId, Function};
+//! let _spoof = AlgorithmId::new(Function::Aead, "AES-256-GCM-SIV");
+//! ```
+//!
+//! Neither does claiming a registered id by copying it into another type:
+//!
+//! ```compile_fail,E0277
+//! use zaru::aead::Aes256GcmSiv;
+//! use zaru::alg::{Algorithm, AlgorithmId};
+//! struct Fake;
+//! impl Algorithm for Fake {
+//!     const ID: AlgorithmId = Aes256GcmSiv::ID;
+//! }
+//! ```
 
 /// The job an algorithm does. E1.5 adds the other functions (hash, KEM,
 /// signature, proof, PIR, OHTTP suite, attribute proof).
@@ -31,8 +67,9 @@ pub struct AlgorithmId {
 }
 
 impl AlgorithmId {
-    /// An id for `name` doing `function`.
-    pub const fn new(function: Function, name: &'static str) -> Self {
+    /// An id for `name` doing `function`. Crate-private: only this crate
+    /// names algorithms.
+    pub(crate) const fn new(function: Function, name: &'static str) -> Self {
         Self { function, name }
     }
 
@@ -47,9 +84,15 @@ impl AlgorithmId {
     }
 }
 
+pub(crate) mod sealed {
+    /// The private supertrait that seals [`super::Algorithm`]. It is
+    /// reachable only inside this crate, so no other crate can implement it.
+    pub trait Sealed {}
+}
+
 /// Implemented by every algorithm the core offers, so a registry can list
-/// and swap them by id.
-pub trait Algorithm {
+/// and swap them by id. Sealed: only this crate implements it.
+pub trait Algorithm: sealed::Sealed {
     /// This algorithm's id.
     const ID: AlgorithmId;
 }

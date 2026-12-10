@@ -10,7 +10,8 @@ use core::fmt;
 #[non_exhaustive]
 pub enum Error {
     /// A ciphertext, tag, nonce or associated data failed authentication,
-    /// or was outside the RFC 8452 length limits. One error for every
+    /// or a plaintext, associated data or ciphertext was outside the
+    /// RFC 8452 length limits (on sealing as well as opening). One error for every
     /// cause, so a caller cannot learn which check failed.
     Aead,
     /// An input or output has a length the function does not accept.
@@ -27,7 +28,7 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Error::Aead => "authenticated decryption failed",
+            Error::Aead => "AEAD operation failed",
             Error::Length => "invalid length",
             Error::TooLarge => "data larger than the largest size bucket",
             Error::Padding => "malformed padding",

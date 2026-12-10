@@ -161,25 +161,27 @@ fn wycheproof_aes_256_gcm_siv() {
         let k = key(&c.key);
         let mut sealed = c.ct.clone();
         sealed.extend_from_slice(&c.tag);
-        let nonce: Result<[u8; NONCE_LEN], _> = c.iv.as_slice().try_into();
+        // Every case in the vendored file has a 96-bit nonce. Assert it, so
+        // a later file with other nonce sizes fails loudly instead of being
+        // counted without being tested.
+        let nonce: [u8; NONCE_LEN] =
+            c.iv.as_slice()
+                .try_into()
+                .unwrap_or_else(|_| panic!("tcId {}: nonce is not 96 bits", c.tc_id));
         if c.valid {
             valid += 1;
-            let nonce = nonce.unwrap_or_else(|_| panic!("tcId {}: nonce", c.tc_id));
             let got = Aes256GcmSiv::seal(&k, &nonce, &c.aad, &c.msg).unwrap();
             assert_eq!(got, sealed, "seal, tcId {}", c.tc_id);
             let pt = Aes256GcmSiv::open(&k, &nonce, &c.aad, &sealed).unwrap();
             assert_eq!(&pt[..], &c.msg[..], "open, tcId {}", c.tc_id);
         } else {
             invalid += 1;
-            // A wrong-size nonce cannot be expressed in the API at all.
-            if let Ok(nonce) = nonce {
-                assert_eq!(
-                    Aes256GcmSiv::open(&k, &nonce, &c.aad, &sealed).unwrap_err(),
-                    Error::Aead,
-                    "tcId {}",
-                    c.tc_id
-                );
-            }
+            assert_eq!(
+                Aes256GcmSiv::open(&k, &nonce, &c.aad, &sealed).unwrap_err(),
+                Error::Aead,
+                "tcId {}",
+                c.tc_id
+            );
         }
     }
     assert_eq!((valid, invalid), (69, 34));

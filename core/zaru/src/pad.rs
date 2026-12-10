@@ -26,14 +26,15 @@
 //! # Constant time
 //!
 //! The bucket, and so the coarse length, is public by design. Unpadding
-//! runs after the AEAD has authenticated the record, so it is no padding
-//! oracle; the zero-tail check still reads every byte and does not stop at
-//! the first non-zero one.
+//! runs only after the AEAD has authenticated the record, so it is no
+//! padding oracle, and its timing needs no constant-time guarantee. The
+//! code makes none: the length checks return early, and the compiler may
+//! shorten the zero-tail fold.
 
 use zeroize::Zeroizing;
 
 use crate::Error;
-use crate::alg::{Algorithm, AlgorithmId, Function};
+use crate::alg::{Algorithm, AlgorithmId, Function, sealed};
 
 /// The vault size buckets in bytes, smallest first.
 pub const BUCKETS: [usize; 4] = [4 << 10, 64 << 10, 1 << 20, 16 << 20];
@@ -58,8 +59,11 @@ pub trait Padding: Algorithm {
 #[derive(Clone, Copy, Debug)]
 pub struct SizeBuckets;
 
+impl sealed::Sealed for SizeBuckets {}
+
 impl Algorithm for SizeBuckets {
-    const ID: AlgorithmId = AlgorithmId::new(Function::Padding, "size-buckets-4K-64K-1M-16M");
+    const ID: AlgorithmId =
+        AlgorithmId::new(Function::Padding, "size-buckets-4KiB-64KiB-1MiB-16MiB");
 }
 
 impl Padding for SizeBuckets {

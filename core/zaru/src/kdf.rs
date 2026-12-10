@@ -22,11 +22,30 @@
 //! [`shake256`] is the raw FIPS 202 function, used for the vectors and by
 //! callers whose formula the spec gives byte for byte.
 //!
+//! # Separation from raw SHAKE256
+//!
+//! The KDF is plain SHAKE256 over its frame, so a raw [`shake256`] input
+//! that equals a KDF frame gives the KDF's output. A frame starts with
+//! `u64be(len(label))`, which begins with a zero byte for any label shorter
+//! than 2^56 bytes. Rule: no raw SHAKE256 input in the spec may be able to
+//! equal a KDF frame, for example by never starting with a zero byte (the
+//! formulas in `architecture.md` start with ASCII tags). Labels are
+//! free-form bytes with no registry yet, so two call sites that pick the
+//! same label and inputs get the same output, and [`Kdf::derive_key`] does
+//! not bind the algorithm the key is for. A label registry, a fixed KDF
+//! prefix and binding the target algorithm id are asked of the owner and
+//! E0.9 in owner-queue entry E1.4-2.
+//!
 //! # Argon2id
 //!
-//! [`Argon2id`] hardens a low-entropy passphrase. The parameters are not
-//! chosen here: they are a security and UX trade-off for E0.9 and the owner
-//! (ADR-0079), and there is no default. `argon2 0.6.0` frees its memory
+//! [`Argon2id`] hardens a low-entropy passphrase. The parameters are a
+//! security and UX trade-off for E0.9 and the owner (ADR-0079), and there is
+//! no default. Until E0.9 sets the D-045 floor, [`Argon2idParams::new`]
+//! refuses anything weaker than the second recommended option of RFC 9106
+//! §4 (64 MiB, t = 3, 128-bit salt, 256-bit tag) and anything above a
+//! ceiling that stops memory exhaustion. These bounds are an agent default,
+//! not an owner number: see [`Argon2idParams`] and owner-queue entry
+//! E1.4-5. `argon2 0.6.0` frees its memory
 //! matrix without wiping it (upstream RustCrypto/password-hashes #957), so
 //! this wrapper allocates the matrix itself and wipes it before returning
 //! (ADR-0079, E1.1-5).
@@ -56,7 +75,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::Error;
 use crate::aead::Key256;
-use crate::alg::{Algorithm, AlgorithmId, Function};
+use crate::alg::{Algorithm, AlgorithmId, Function, sealed};
 
 /// The raw SHAKE256 extendable-output function (FIPS 202): fills `out` with
 /// SHAKE256(`input`).
@@ -72,8 +91,13 @@ pub trait Kdf: Algorithm {
     /// `label` must not be empty and `out` must not be empty.
     fn derive(label: &[u8], inputs: &[&[u8]], out: &mut [u8]) -> Result<(), Error>;
 
-    /// Derives a 256-bit key; see [`Kdf::derive`].
+    /// Derives a 256-bit key; see [`Kdf::derive`]. `inputs` must not be
+    /// empty: a key derived from a label alone is a public constant, so an
+    /// empty list returns [`Error::Length`].
     fn derive_key(label: &[u8], inputs: &[&[u8]]) -> Result<Key256, Error> {
+        if inputs.is_empty() {
+            return Err(Error::Length);
+        }
         let mut key = Key256::zeroed();
         Self::derive(label, inputs, key.as_mut_bytes())?;
         Ok(key)
@@ -83,6 +107,8 @@ pub trait Kdf: Algorithm {
 /// The SHAKE256 KDF, the one KDF (D-009: "KDFs are built on SHAKE256").
 #[derive(Clone, Copy, Debug)]
 pub struct Shake256Kdf;
+
+impl sealed::Sealed for Shake256Kdf {}
 
 impl Algorithm for Shake256Kdf {
     const ID: AlgorithmId = AlgorithmId::new(Function::Kdf, "SHAKE256-KDF");
@@ -109,18 +135,84 @@ impl Kdf for Shake256Kdf {
     }
 }
 
-/// Argon2id cost parameters. No default: E0.9 and the owner set the values
-/// (ADR-0079), and every value offered must meet the floor E0.9 sets
-/// (D-045).
+/// The least memory [`Argon2idParams::new`] accepts: 64 MiB, in KiB.
+///
+/// Interim agent default, not an owner number: RFC 9106 §4, second
+/// recommended option, until E0.9 sets the D-045 floor (owner queue E1.4-5).
+pub const ARGON2ID_MIN_MEMORY_KIB: u32 = 64 * 1024;
+/// The most memory [`Argon2idParams::new`] accepts: 2 GiB, in KiB, the
+/// memory of RFC 9106 §4's first recommended option. A ceiling so that
+/// parameters read from untrusted input cannot exhaust a device's memory.
+/// Interim agent default (owner queue E1.4-5).
+pub const ARGON2ID_MAX_MEMORY_KIB: u32 = 2 * 1024 * 1024;
+/// The fewest passes [`Argon2idParams::new`] accepts (RFC 9106 §4, second
+/// option). Interim agent default (owner queue E1.4-5).
+pub const ARGON2ID_MIN_PASSES: u32 = 3;
+/// The most passes [`Argon2idParams::new`] accepts, so that untrusted
+/// parameters cannot stall a device. Interim agent default (owner queue
+/// E1.4-5).
+pub const ARGON2ID_MAX_PASSES: u32 = 16;
+/// The most lanes [`Argon2idParams::new`] accepts. RFC 9106 §4 uses 4; the
+/// lane count sets how the work may be split, not how much there is, so
+/// fewer lanes are not weaker. Interim agent default (owner queue E1.4-5).
+pub const ARGON2ID_MAX_LANES: u32 = 16;
+/// The shortest salt [`Argon2id::hash`] accepts: 128 bits (RFC 9106 §3.1
+/// and §4). Interim agent default (owner queue E1.4-5).
+pub const ARGON2ID_MIN_SALT_LEN: usize = 16;
+/// The shortest output [`Argon2id::hash`] accepts: 256 bits (RFC 9106 §4).
+/// Interim agent default (owner queue E1.4-5).
+pub const ARGON2ID_MIN_OUT_LEN: usize = 32;
+
+/// Argon2id cost parameters, checked against bounds when built. No
+/// default: E0.9 and the owner set the values (ADR-0079), and every value
+/// offered must meet the floor E0.9 sets (D-045).
+///
+/// The fields are private, so the only way to get parameters is
+/// [`Argon2idParams::new`], which refuses values outside
+/// [`ARGON2ID_MIN_MEMORY_KIB`]..=[`ARGON2ID_MAX_MEMORY_KIB`],
+/// [`ARGON2ID_MIN_PASSES`]..=[`ARGON2ID_MAX_PASSES`] and
+/// 1..=[`ARGON2ID_MAX_LANES`]. Those bounds are an interim agent default
+/// until E0.9 sets the D-045 floor (owner queue E1.4-5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Argon2idParams {
+    memory_kib: u32,
+    passes: u32,
+    lanes: u32,
+}
+
+impl Argon2idParams {
+    /// Checks and builds parameters: `memory_kib` is the RFC 9106 `m` in
+    /// KiB, `passes` the `t` and `lanes` the `p`. Lanes run one after
+    /// another: the `argon2` `parallel` feature is off. Returns
+    /// [`Error::Params`] for any value outside the bounds.
+    pub fn new(memory_kib: u32, passes: u32, lanes: u32) -> Result<Self, Error> {
+        let in_bounds = (ARGON2ID_MIN_MEMORY_KIB..=ARGON2ID_MAX_MEMORY_KIB).contains(&memory_kib)
+            && (ARGON2ID_MIN_PASSES..=ARGON2ID_MAX_PASSES).contains(&passes)
+            && (1..=ARGON2ID_MAX_LANES).contains(&lanes);
+        if !in_bounds {
+            return Err(Error::Params);
+        }
+        Ok(Self {
+            memory_kib,
+            passes,
+            lanes,
+        })
+    }
+
     /// Memory in KiB (the RFC 9106 `m`).
-    pub memory_kib: u32,
+    pub const fn memory_kib(&self) -> u32 {
+        self.memory_kib
+    }
+
     /// Passes over memory (the RFC 9106 `t`).
-    pub passes: u32,
-    /// Lanes (the RFC 9106 `p`). They run one after another: the `argon2`
-    /// `parallel` feature is off.
-    pub lanes: u32,
+    pub const fn passes(&self) -> u32 {
+        self.passes
+    }
+
+    /// Lanes (the RFC 9106 `p`).
+    pub const fn lanes(&self) -> u32 {
+        self.lanes
+    }
 }
 
 /// Hardens a low-entropy passphrase, behind an algorithm id (D-044).
@@ -128,18 +220,31 @@ pub trait PassphraseHash: Algorithm {
     /// Cost parameters.
     type Params;
 
-    /// Fills `out` from `passphrase` and `salt` under `params`.
+    /// Fills `out` from `passphrase` and `salt` under `params`. For
+    /// [`Argon2id`], `salt` must be at least [`ARGON2ID_MIN_SALT_LEN`] bytes
+    /// and `out` at least [`ARGON2ID_MIN_OUT_LEN`] bytes; otherwise the
+    /// result is [`Error::Params`] and `out` is wiped.
     fn hash(
         passphrase: &[u8],
         salt: &[u8],
         params: &Self::Params,
         out: &mut [u8],
     ) -> Result<(), Error>;
+
+    /// Hardens `passphrase` straight into a 256-bit key, so the caller holds
+    /// no unwiped output buffer; see [`PassphraseHash::hash`].
+    fn hash_key(passphrase: &[u8], salt: &[u8], params: &Self::Params) -> Result<Key256, Error> {
+        let mut key = Key256::zeroed();
+        Self::hash(passphrase, salt, params, key.as_mut_bytes())?;
+        Ok(key)
+    }
 }
 
 /// Argon2id, version 0x13 (RFC 9106), the kit passphrase hash only.
 #[derive(Clone, Copy, Debug)]
 pub struct Argon2id;
+
+impl sealed::Sealed for Argon2id {}
 
 impl Algorithm for Argon2id {
     const ID: AlgorithmId = AlgorithmId::new(Function::PassphraseHash, "Argon2id");
@@ -154,6 +259,10 @@ impl PassphraseHash for Argon2id {
         params: &Argon2idParams,
         out: &mut [u8],
     ) -> Result<(), Error> {
+        if salt.len() < ARGON2ID_MIN_SALT_LEN || out.len() < ARGON2ID_MIN_OUT_LEN {
+            out.zeroize();
+            return Err(Error::Params);
+        }
         let (ctx, blocks) = argon2id_context(b"", b"", params, out.len())?;
         let mut memory = Zeroizing::new(alloc_blocks(blocks)?);
         argon2id_into(&ctx, passphrase, salt, out, &mut memory)
@@ -224,6 +333,8 @@ mod tests {
     }
 
     /// RFC 9106 §5.3, the Argon2id test vector, copied from the RFC text.
+    /// Its 32 KiB, t = 3 is below the interim floor, so it runs through the
+    /// internal functions; the public API cannot build these parameters.
     #[test]
     fn rfc9106_argon2id_vector() {
         let pwd = [0x01u8; 32];
@@ -247,43 +358,64 @@ mod tests {
     }
 
     #[test]
-    fn argon2id_public_api_is_deterministic_and_salted() {
-        let p = Argon2idParams {
-            memory_kib: 64,
-            passes: 1,
-            lanes: 1,
-        };
+    fn argon2id_public_api_is_salted() {
+        // The floor itself: the slowest test in the crate, so only three
+        // runs. Determinism is shown by the RFC 9106 vector above.
+        let p = Argon2idParams::new(ARGON2ID_MIN_MEMORY_KIB, ARGON2ID_MIN_PASSES, 4).unwrap();
         let mut a = [0u8; 32];
-        let mut b = [0u8; 32];
         let mut c = [0u8; 32];
-        Argon2id::hash(b"passphrase", b"saltsalt", &p, &mut a).unwrap();
-        Argon2id::hash(b"passphrase", b"saltsalt", &p, &mut b).unwrap();
-        Argon2id::hash(b"passphrase", b"saltsal2", &p, &mut c).unwrap();
-        assert_eq!(a, b);
+        Argon2id::hash(b"passphrase", b"saltsaltsaltsalt", &p, &mut a).unwrap();
+        Argon2id::hash(b"passphrase", b"saltsaltsaltsal2", &p, &mut c).unwrap();
         assert_ne!(a, c);
+        assert_ne!(a, [0u8; 32]);
+        let key = Argon2id::hash_key(b"passphrase", b"saltsaltsaltsal2", &p).unwrap();
+        assert_eq!(key.as_bytes(), &c);
+    }
+
+    /// Red-team check 1 of E1.4, S2: no parameters below the interim floor
+    /// or above the ceiling can be built.
+    #[test]
+    fn argon2id_params_enforce_floor_and_ceiling() {
+        let (m0, m1) = (ARGON2ID_MIN_MEMORY_KIB, ARGON2ID_MAX_MEMORY_KIB);
+        let (t0, t1) = (ARGON2ID_MIN_PASSES, ARGON2ID_MAX_PASSES);
+        assert_eq!((m0, t0), (65_536, 3));
+        for (m, t, p) in [(m0, t0, 1), (m1, t1, ARGON2ID_MAX_LANES), (m0, t0, 4)] {
+            let ok = Argon2idParams::new(m, t, p).unwrap();
+            assert_eq!((ok.memory_kib(), ok.passes(), ok.lanes()), (m, t, p));
+        }
+        for (m, t, p) in [
+            (m0 - 1, t0, 4),
+            (m1 + 1, t0, 4),
+            (u32::MAX, t0, 4),
+            (m0, t0 - 1, 4),
+            (m0, t1 + 1, 4),
+            (m0, t0, 0),
+            (m0, t0, ARGON2ID_MAX_LANES + 1),
+            (64, 1, 1),
+        ] {
+            assert_eq!(
+                Argon2idParams::new(m, t, p),
+                Err(Error::Params),
+                "{m} {t} {p}"
+            );
+        }
     }
 
     #[test]
-    fn argon2id_refuses_bad_params() {
-        let mut out = [0u8; 32];
-        let bad = Argon2idParams {
-            memory_kib: 1,
-            passes: 1,
-            lanes: 1,
-        };
+    fn argon2id_refuses_short_salt_or_output_and_wipes_out() {
+        let p = Argon2idParams::new(ARGON2ID_MIN_MEMORY_KIB, ARGON2ID_MIN_PASSES, 4).unwrap();
+        let mut out = [0xAAu8; 32];
         assert_eq!(
-            Argon2id::hash(b"p", b"saltsalt", &bad, &mut out),
+            Argon2id::hash(b"p", &[0u8; ARGON2ID_MIN_SALT_LEN - 1], &p, &mut out),
             Err(Error::Params)
         );
-        let ok = Argon2idParams {
-            memory_kib: 64,
-            passes: 1,
-            lanes: 1,
-        };
+        assert_eq!(out, [0u8; 32]);
+        let mut short = [0xAAu8; ARGON2ID_MIN_OUT_LEN - 1];
         assert_eq!(
-            Argon2id::hash(b"p", b"short", &ok, &mut out),
+            Argon2id::hash(b"p", &[0u8; ARGON2ID_MIN_SALT_LEN], &p, &mut short),
             Err(Error::Params)
         );
+        assert!(short.iter().all(|&b| b == 0));
     }
 
     #[test]
@@ -336,6 +468,15 @@ mod tests {
             Shake256Kdf::derive(b"l", &[b"k"], &mut []),
             Err(Error::Length)
         );
+    }
+
+    #[test]
+    fn derive_key_refuses_no_inputs() {
+        assert_eq!(
+            Shake256Kdf::derive_key(b"l", &[]).unwrap_err(),
+            Error::Length
+        );
+        assert!(Shake256Kdf::derive_key(b"l", &[b""]).is_ok());
     }
 
     #[test]

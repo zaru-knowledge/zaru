@@ -11,14 +11,47 @@
 //!
 //! The caller supplies the 96-bit nonce. AES-GCM-SIV is nonce-misuse
 //! resistant: a repeated nonce reveals only whether two (nonce, associated
-//! data, plaintext) triples were equal, and loses no key. Nonce generation
-//! belongs to the envelope (E1.6), which owns the one randomness source
-//! (ADR-0079, "Randomness").
+//! data, plaintext) triples were equal, and loses no key. That is a safety
+//! net, not permission to reuse nonces: RFC 8452 §9 does "not recommend
+//! using a fixed nonce as a policy", says nonce misuse resistance "is not
+//! intended to be coupled with intentional nonce reuse", and makes it
+//! "RECOMMENDED that AES-GCM-SIV nonces be randomly generated". So a caller
+//! must not use fixed, counter or derived nonces on the strength of this
+//! API taking a nonce argument.
+//!
+//! RFC 8452 §9 bounds for random nonces, each keeping the adversary's
+//! advantage at most 2^-32, per key:
+//!
+//! - 2^32 messages, where each plaintext is at most 8 GiB;
+//! - 2^48 messages, where each plaintext is at most 32 MiB;
+//! - 2^64 messages, where each plaintext is at most 128 KiB.
+//!
+//! The largest padded record (16 MiB, [`crate::pad`]) falls under the
+//! 32 MiB line. The envelope (E1.6) owns random nonce generation, from the
+//! one randomness source (ADR-0079, "Randomness"), and any per-key usage
+//! limit; this wrapper keeps no per-key state and enforces neither.
+//!
+//! # Key commitment
+//!
+//! AES-256-GCM-SIV does not commit to its key: a ciphertext can be built
+//! that opens validly under two different keys (the partitioning-oracle and
+//! "invisible salamander" attacks). That matters most for keys derived from
+//! a passphrase and for records more than one key holder opens. D-009 fixes
+//! the primitive, so this wrapper does not change it; whether the envelope
+//! adds key commitment is asked in owner-queue entry E1.4-4 (E0.9, E1.6).
 //!
 //! # Wiping
 //!
 //! - [`Key256`] holds its bytes in [`Zeroizing`] and has no `Clone`,
 //!   `PartialEq` or byte-printing `Debug`.
+//! - Rust moves are byte copies, and wiping cannot reach the copies a move
+//!   leaves behind. [`Key256::take_from`] and [`Key256::from_slice`] copy
+//!   the 32 bytes through a stack temporary, and every move of a [`Key256`]
+//!   (returning it from those functions or from
+//!   [`crate::kdf::Kdf::derive_key`], or passing it by value) can leave an
+//!   unwiped copy in a dead stack frame. The same holds for the SHAKE256
+//!   hasher state moved into its reader. This is a known limit of
+//!   `zeroize`; pass keys by reference to keep the number of copies low.
 //! - The cipher state is built per call and dropped before return. With the
 //!   `zeroize` features on `aes` and `polyval`, the AES key schedules and the
 //!   POLYVAL state wipe themselves on drop; `aes-gcm-siv` wipes its derived
@@ -49,7 +82,7 @@ use core::fmt;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::Error;
-use crate::alg::{Algorithm, AlgorithmId, Function};
+use crate::alg::{Algorithm, AlgorithmId, Function, sealed};
 
 /// Length of an AES-256-GCM-SIV key in bytes.
 pub const KEY_LEN: usize = 32;
@@ -57,13 +90,16 @@ pub const KEY_LEN: usize = 32;
 pub const NONCE_LEN: usize = 12;
 /// Length of an AES-256-GCM-SIV tag in bytes.
 pub const TAG_LEN: usize = 16;
+/// The longest plaintext RFC 8452 §6 allows, in bytes (2^36).
+pub const P_MAX: u64 = 1 << 36;
 
 /// A 256-bit symmetric key, wiped on drop.
 pub struct Key256(Zeroizing<[u8; KEY_LEN]>);
 
 impl Key256 {
-    /// Takes the key out of `bytes` and wipes `bytes`, so the only copy left
-    /// is inside the returned key.
+    /// Takes the key out of `bytes` and wipes `bytes`. The caller's buffer is
+    /// wiped; stack copies made on the way, and by moving the returned key,
+    /// are not (see "Wiping" in the module documentation).
     pub fn take_from(bytes: &mut [u8; KEY_LEN]) -> Self {
         let key = Self(Zeroizing::new(*bytes));
         bytes.zeroize();
@@ -71,7 +107,8 @@ impl Key256 {
     }
 
     /// Copies the key from `bytes`, which must be exactly [`KEY_LEN`] long.
-    /// The caller still owns, and must wipe, `bytes`.
+    /// The caller still owns, and must wipe, `bytes`. Stack copies are not
+    /// wiped (see "Wiping" in the module documentation).
     pub fn from_slice(bytes: &[u8]) -> Result<Self, Error> {
         let arr: &[u8; KEY_LEN] = bytes.try_into().map_err(|_| Error::Length)?;
         Ok(Self(Zeroizing::new(*arr)))
@@ -148,6 +185,8 @@ pub trait Aead: Algorithm {
 #[derive(Clone, Copy, Debug)]
 pub struct Aes256GcmSiv;
 
+impl sealed::Sealed for Aes256GcmSiv {}
+
 impl Algorithm for Aes256GcmSiv {
     const ID: AlgorithmId = AlgorithmId::new(Function::Aead, "AES-256-GCM-SIV");
 }
@@ -177,6 +216,12 @@ impl Aead for Aes256GcmSiv {
         buf: &mut [u8],
         tag: &[u8; TAG_LEN],
     ) -> Result<(), Error> {
+        // RFC 8452 §6: a ciphertext is never longer than P_MAX. The library
+        // checks C_MAX (P_MAX + 16), so refuse the gap here.
+        if buf.len() as u64 > P_MAX {
+            buf.zeroize();
+            return Err(Error::Aead);
+        }
         let cipher = Inner::new(key.as_bytes().into());
         let tag = InnerTag::from(*tag);
         match cipher.decrypt_inout_detached(
@@ -215,6 +260,12 @@ impl Aead for Aes256GcmSiv {
         aad: &[u8],
         sealed: &[u8],
     ) -> Result<Zeroizing<Vec<u8>>, Error> {
+        // RFC 8452 §6: no valid seal is longer than P_MAX plus the tag. The
+        // library checks C_MAX, which allows 16 bytes more; the tag would
+        // fail anyway, but refuse them before any decryption.
+        if sealed.len() as u64 > P_MAX + TAG_LEN as u64 {
+            return Err(Error::Aead);
+        }
         let ct_len = sealed.len().checked_sub(TAG_LEN).ok_or(Error::Aead)?;
         let (ct, tag) = sealed.split_at(ct_len);
         let tag: &[u8; TAG_LEN] = tag.try_into().map_err(|_| Error::Aead)?;
