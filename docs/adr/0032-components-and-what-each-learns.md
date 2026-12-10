@@ -35,7 +35,6 @@ Layer isolation ([ADR-0030](0030-guarantees-limits-and-non-goals.md), property 5
 - **Transparency log** publishes membership roots, revocation roots, Zaru's server keys, the policy list, release hashes, anonymous key-change marks (from M3) and the backend keys of apps listed on request, signed with SLH-DSA and, from M4, co-signed by witnesses that also sign with SLH-DSA (proposed D-019).
 - **Zaru app (optional, developer choice)**: a separate app that holds keys and asks the user before any app uses them (proposed D-046). After M4, once research sizes it (HAG-77 DS-3); the security-chip mode comes in M3.
 
-- **KMS**, one per cloud.
 
 What each holds and learns:
 

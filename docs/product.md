@@ -2,7 +2,7 @@
 
 2026-12-08 · Tony Nghieu · Supersedes "Umbra Cloud — Developer Platform Plan" (Claude Docs). Binding decisions are in [decisions.md](decisions.md).
 
-**Docs sync 2 (2026-12-09).** Edited to match the owner's answers on hive cards HAG-58 to HAG-77, as `architecture.md` was in docs sync 1. Text that rests on a row of the proposed batch in `decisions.md` cites it as *(proposed D-0xx)*; until the owner approves that row, the table in `decisions.md` stays binding. Change list: [reviews/docs-sync-2/0-change.md](reviews/docs-sync-2/0-change.md).
+**Docs sync 2 (2026-12-09).** Edited to match the owner's answers on hive cards HAG-51 to HAG-77, as `architecture.md` was in docs sync 1. Text that rests on a row of the proposed batch in `decisions.md` cites it as *(proposed D-0xx)*; until the owner approves that row, the table in `decisions.md` stays binding. Change list: [reviews/docs-sync-2/0-change.md](reviews/docs-sync-2/0-change.md).
 
 ## Product
 
@@ -12,7 +12,7 @@ The promise in one line: **see no user, hear no query, speak no secret.** The th
 
 Three things make it a product rather than a protocol:
 
-- **It drops into existing apps.** A Flutter app changes its sign-in screen and adds one package. The backend adds a small server SDK and verifies a proof at sign-in (strict mode, the only mode; proposed D-034). Zaru issues no OIDC tokens: compatibility mode is dropped for good (PLAN-3).
+- **It drops into existing apps.** A Flutter app changes its sign-in screen and adds one package. The backend adds a small server SDK and verifies a proof at sign-in (strict mode, the only mode; proposed D-034, pending owner approval). Zaru issues no OIDC tokens: compatibility mode is dropped for good (HAG-67 Q1; proposed D-012 removal, pending owner approval).
 - **Privacy is the default, not a tier.** Every app gets anonymous sign-in, encrypted storage and private reads.
 - **Zaru runs the hard parts.** The transparency log, PIR servers, algorithm rotation and audits are operated for the developer, with no access to plaintext or identities.
 
@@ -30,13 +30,13 @@ The developer chooses, per app, among options that all meet one security floor (
 | Delete level | Set by E0.9, which designs the levels (ADR-0071) | Several levels; at erase-everything, each record has its own key, destroyed on delete | ADR-0071, proposed D-042 |
 | Out-of-band channel secret | None | A secret handed over outside the network (a QR code at a desk, a code in a letter) | Proposed D-041 |
 
-Example: a clinic app chooses Listed, the security-chip mode and a W of 15 minutes; a notes app keeps every default. Both get the same sign-in and vault guarantees against the D-004 attacker.
+Example: a clinic app chooses Listed, the security-chip mode and a W of 15 minutes; a notes app keeps every default. Both meet the same security floor (proposed D-045). They differ in what the host app can read (proposed D-003 (4)) and in whether the backend's keys appear in Zaru's log.
 
 ## Services
 
 | Service | Familiar analogue | Developer gets | Zaru can see |
 |---|---|---|---|
-| **Zaru Identity** | Firebase Auth, Cognito, Auth0 | Anonymous STARK sign-in, per-app pseudonymous user IDs, verified by the app's own backend | Enrolled and revoked leaves only; never a sign-in, proof or nullifier |
+| **Zaru Identity** | Firebase Auth, Cognito, Auth0 | Anonymous STARK sign-in, per-app pseudonymous user IDs, verified by the app's own backend | That a leaf was enrolled or revoked; never which member signed in, or to which app (a strict-mode sign-in never reaches Zaru) |
 | **Zaru Vault** | Firestore, S3 | Encrypted records with private reads (PIR) and anonymous writes | Padded ciphertext and aggregate load |
 | **Zaru Log** | Certificate Transparency | Public, auditable roots, keys, release hashes, anonymous key-change marks (M3) and, for listed apps, backend keys | Public data only; that *some* account changed keys at a time |
 | **Zaru Recovery** | Account recovery | Printed recovery kit and restore flow (MVP) | Nothing |

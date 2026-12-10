@@ -2,7 +2,7 @@
 
 2026-12-08 · Task E0.6 · Seeded from [decisions.md](decisions.md) and [architecture.md](architecture.md). Revised 2026-12-09 after independent review and the owner's first answers, and again after the red team and the third review.
 
-**Docs sync 2 (2026-12-09).** `architecture.md` was edited to match the owner's answers on hive cards HAG-58 to HAG-77 (docs sync 1, plus the HAG-77 answers in docs sync 2). Section 1a lists what those answers changed here; rows that described compatibility mode or ML-DSA-87 are marked superseded rather than deleted, so findings and answers keep their history. Citations `[A:n]` still point at the earlier `architecture.md` (commit `c53b4a0`, the planning-docs commit; an earlier id, `edb7400`, was lost in a history rewrite); new text cites `architecture.md` by section name. Change list: [reviews/docs-sync-2/0-change.md](reviews/docs-sync-2/0-change.md).
+**Docs sync 2 (2026-12-09).** `architecture.md` was edited to match the owner's answers on hive cards HAG-51 to HAG-77 (docs sync 1, plus the HAG-77 answers in docs sync 2). Section 1a lists what those answers changed here; rows that described compatibility mode or ML-DSA-87 are marked superseded rather than deleted, so findings and answers keep their history. Citations `[A:n]` still point at the earlier `architecture.md` (commit `c53b4a0`, the planning-docs commit; `edb7400` was its SHA-1 id before the SHA-256 conversion, mapped in [reviews/sha256-conversion.md](reviews/sha256-conversion.md)); new text cites `architecture.md` by section name. Change list: [reviews/docs-sync-2/0-change.md](reviews/docs-sync-2/0-change.md).
 
 This document says who attacks Zaru, what they are after, where trust changes hands, and, for every guarantee in D-002 and every limit in D-003, which mechanism upholds it and which open problem still threatens it.
 
@@ -76,7 +76,7 @@ The attacker records all traffic [A:25]. It follows that a later break also open
 | Zero-knowledge proofs | STARK with Keccak commitments, at least 128-bit proven soundness | Hashes and Reed–Solomon proximity | D-006, [A:37] |
 | Key exchange | ML-KEM-1024 + Classic McEliece, SHAKE256 combiner | Lattices and codes; both must break | D-007, [A:38] |
 | Signatures (every one Zaru makes, and log witnesses) | SLH-DSA-SHAKE-256s only | Hash only | D-008, [A:39]; proposed D-008 |
-| ~~Size-bound signatures (tokens)~~ | ~~ML-DSA-87~~ | *Superseded:* with no tokens, ML-DSA-87 keeps a registered algorithm id and is not built (proposed D-008, HAG-67 Q2) | D-008, [A:40] |
+| ~~Size-bound signatures (tokens)~~ | ~~ML-DSA-87~~ | *Superseded:* with no tokens, ML-DSA-87 is not built (proposed D-008, HAG-67 Q2). *Agent text, following proposed D-044:* it keeps a registered algorithm id | D-008, [A:40] |
 | Symmetric encryption | AES-256-GCM-SIV | Symmetric; 128-bit margin against Grover at 256-bit keys | D-009, [A:41] |
 | Passphrase hardening (kit only) | Argon2id | No number theory. What it is worth against unlimited memory is not stated (F-19) | [A:42] |
 | Private reads | LWE-based PIR | Lattices only (F-24) | D-013, [A:43] |
@@ -658,4 +658,4 @@ Requirements placed on other tasks: E3.1 records what WebAuthn PRF rests on (ADR
 - It does not resolve OP-1 to OP-7. E0.9 does, by ADR [A:182].
 - It does not pick libraries (E1.1), a proving stack (E2.1) or a PIR scheme (E11.1).
 - It is not the developer-facing threat model on the docs site (E9.5).
-- It does not set its own rank. The owner answered E0.6-18 on 2026-12-09: this document joins the reading order in `CLAUDE.md` after `architecture.md` and never outranks it ([ADR-0039](adr/0039-adr-acceptance-and-threat-model-rank.md)). Until `CLAUDE.md` is changed to say so, treat this document as a record of the docs at commit `c53b4a0`, plus the owner answers recorded in section 9. Where an answer and an older doc differ, a task stops and asks the owner (stop condition 10), as section 1 says.
+- It does not set its own rank. The owner answered E0.6-18 on 2026-12-09: this document joins the reading order in `CLAUDE.md` after `architecture.md` and never outranks it ([ADR-0039](adr/0039-adr-acceptance-and-threat-model-rank.md)). `CLAUDE.md` now says so (its reading order, D-029). This document records the docs at commit `c53b4a0`, plus the owner answers in sections 1a and 9. Where an answer and an older doc differ, a task stops and asks the owner (stop condition 10), as section 1 says.

@@ -19,7 +19,7 @@ D-005 to D-009 choose the hash, proof system, key exchange, signatures and symme
 | Hash, commitments, Merkle trees, KDF | SHAKE256, 512-bit outputs for long-lived values (conflict with D-005 open: ADR-0072, owner-queue E0.6-26 (b)) | FIPS 202 | Yes |
 | Zero-knowledge proofs | STARK with Keccak commitments; ≥128-bit proven soundness | Transparent, no trusted setup | Yes (hashes + Reed–Solomon proximity) |
 | Key exchange | ML-KEM-1024 + Classic McEliece, SHAKE256 combiner | FIPS 203; ISO/IEC 18033-2 (2026) | Yes |
-| Signatures (every one Zaru makes, and log witnesses) | SLH-DSA-SHAKE-256s only (proposed D-008). ML-DSA-87 keeps a registered algorithm id and is not built | FIPS 205 | Yes (hash only) |
+| Signatures (every one Zaru makes, and log witnesses) | SLH-DSA-SHAKE-256s only (proposed D-008). *Agent text, following proposed D-044:* ML-DSA-87 keeps a registered algorithm id and is not built | FIPS 205 | Yes (hash only) |
 | Symmetric encryption | AES-256-GCM-SIV | RFC 8452 | Yes |
 | Passphrase hardening (kit only) | Argon2id | RFC 9106 | Yes |
 | Private reads | LWE-based PIR (YPIR / SimplePIR family) | Research, production-tested | Yes |

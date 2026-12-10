@@ -15,16 +15,16 @@ Zaru is an open-source platform for anonymous, zero-knowledge sign-in and privat
 
 ## Non-negotiables
 
-- **Nothing load-bearing may rest on number theory** (D-004). No RSA, no finite-field or elliptic-curve DH/DSA, no pairings, no Groth16, KZG or BBS+. The only classical piece left is TLS, kept as hygiene. There is no elliptic-curve signature anywhere in Zaru: the owner answered "No elliptic-curve signatures in Zaru at all. We must be quantum secure." (ADR-0076), compatibility mode and its ES256 token are dropped for good (PLAN-3), and hardware P-256 keys are not used even as an extra layer (ADR-0046).
-- **Use only the approved primitives** (D-005 to D-009, D-011): SHAKE256, Keccak-committed STARKs, ML-KEM-1024 + Classic McEliece, SLH-DSA-SHAKE-256s, AES-256-GCM-SIV, Argon2id. SLH-DSA is the only signature Zaru makes; log witnesses sign with it too. ML-DSA-87 keeps a registered algorithm id and is not built (proposed D-008, from HAG-67 Q2). One algorithm per job, behind an algorithm id, so it can be swapped later (proposed D-044). **Never hand-roll a primitive.** Wrap the libraries pinned in E1.1.
+- **Nothing load-bearing may rest on number theory** (D-004). No RSA, no finite-field or elliptic-curve DH/DSA, no pairings, no Groth16, KZG or BBS+. The only classical piece left is TLS, kept as hygiene (proposed D-012 removal, pending owner approval). There is no elliptic-curve signature anywhere in Zaru: the owner answered "No elliptic-curve signatures in Zaru at all. We must be quantum secure." (ADR-0076), compatibility mode and its ES256 token are dropped for good (HAG-67 Q1; proposed D-012 removal and D-034, pending owner approval), and hardware P-256 keys are not used even as an extra layer (ADR-0046; proposed D-011, pending owner approval).
+- **Use only the approved primitives** (D-005 to D-009, D-011): SHAKE256, Keccak-committed STARKs, ML-KEM-1024 + Classic McEliece, SLH-DSA-SHAKE-256s, AES-256-GCM-SIV, Argon2id. SLH-DSA is the only signature Zaru makes; log witnesses sign with it too (proposed D-008, pending owner approval; HAG-67 Q2, HAG-64). *Agent text, following proposed D-044:* ML-DSA-87 keeps a registered algorithm id and is not built. One algorithm per job, behind an algorithm id, so it can be swapped later (proposed D-044, pending owner approval). **Never hand-roll a primitive.** Wrap the libraries pinned in E1.1.
 - **The server must never learn identities or IP addresses.** Never log identifiers, pseudonyms, nullifiers, IPs or per-user timing. All client traffic goes through OHTTP.
 - **Never rely on TLS** for confidentiality or authentication (D-010).
 - **Biometric gating must be cryptographic** (hardware-bound keys), never a `local_auth` boolean.
 - **Stubs never reach production.** They're excluded by a build flag and refused by production servers.
 - **Speed never overrides security choices** (D-026).
-- **Developer options never go below the security floor** (proposed D-045, D-036). Offer no weaker option, such as trusting the first key seen.
-- **Strict mode is the only integration mode** (proposed D-034). The app's backend verifies the proof; Zaru is never contacted for a sign-in.
-- **Commit nothing that identifies a machine or a person.** No absolute local paths, account names, secrets or keys in any committed file. Owner, on HAG-76: "Ensure code and files committed are always secure from hereon out."
+- **Developer options never go below the security floor** (proposed D-045 and D-036, pending owner approval). Offer no weaker option, such as trusting the first key seen.
+- **Strict mode is the only integration mode** (proposed D-034, pending owner approval). The app's backend verifies the proof; Zaru is never contacted for a sign-in.
+- **Commit nothing that identifies a machine or a person.** No absolute local paths, local machine account names, secrets or keys in any committed file. Owner, on HAG-76: "Ensure code and files committed are always secure from hereon out."
 
 ## How to work a task
 

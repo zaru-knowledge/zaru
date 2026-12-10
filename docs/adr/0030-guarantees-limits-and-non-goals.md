@@ -16,7 +16,7 @@ D-002 promises full zero knowledge both ways, D-003 accepts its limits, and D-00
 
 Plaintext and long-term secrets exist only on a user's unlocked device. Every layer beyond the device holds only ciphertext, commitments or proofs. Nothing load-bearing rests on number theory, so an attacker who can factor and solve discrete logs gains nothing (D-004).
 
-Five properties, each tested by the red team (E13):
+These five properties are each tested by the red team (E13):
 
 1. **No server-side plaintext.** No Zaru service, operator or admin holds a key that decrypts user data. Compromising the whole cloud yields ciphertext only.
 2. **No number-theory dependence.** Every key exchange, signature, proof and hash uses lattice-, code- or hash-based constructions, or symmetric crypto.

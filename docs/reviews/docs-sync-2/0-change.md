@@ -2,7 +2,7 @@
 
 - **Branch:** `docs-sync-2`, from `main` `453d641` (the rewritten history). Not pushed, not merged.
 - **Task:** hive work `zaru-docs-sync-2`: (1) redo the six HAG-77 answers, which docs sync 1 applied after its check had started and which therefore did not merge; (2) sync `CLAUDE.md`, `docs/product.md` and `docs/threat-model.md` with the owner's answers; (3) re-sync ADR-0030 to ADR-0037 to `architecture.md`, leaving them Proposed; (4) add to `CLAUDE.md` that merges go through a pull request on GitHub, never a direct push.
-- **Source of truth:** the `q`, `a` and `chosen` fields of hive cards HAG-58 to HAG-77 in the hive `tasks.json`. Every quoted owner answer added by this branch was checked by script against those fields; all match.
+- **Source of truth:** the `q`, `a` and `chosen` fields of hive cards HAG-51 to HAG-77 in the hive `tasks.json`. Every quoted owner answer added by this branch was checked by script against those fields; all match.
 - **Binding status:** nothing here approves a row of `decisions.md`. Text that rests on a proposed row cites it as *(proposed D-0xx)*. ADR-0030 to ADR-0037 stay Proposed.
 - **Review class:** every file touched is a protected path, so the branch needs the second review and the red team.
 
@@ -70,11 +70,13 @@ The threat model records what the docs said; its `[A:n]` citations point at the 
 
 ## 5. ADR-0030 to ADR-0037
 
-Each Decision section is now the matching `architecture.md` section, copied by script so the two agree word for word (relative links adjusted for `docs/adr/`). Each record:
+Each Decision section is now the matching `architecture.md` section, copied by script so the two agree word for word (relative links adjusted for `docs/adr/`; fix 1 aligned the two lines that differed). ADR-0032 adds one framing line, "What each holds and learns:", between its two copied sections. Each record:
 
 - stays **Proposed**; its status line says it records `architecture.md` as edited on 2026-12-09, and that text marked *(proposed D-0xx)* binds only once the owner approves that row;
 - replaces its "Changed by" list with a "Folded in by the re-sync" line naming the answers now in the text;
 - updates its Consequences: findings now answered, task ids (E2.7, E3.7, E3.8, E4.5, E5.9), and E5.2 and E5.4 out of scope.
+
+What moves them to Accepted: the merge of this branch plus consultant review (ADR-0054); under proposed D-029 (addition), also `architecture.md` matching, which it now does. God accepts them after review.
 
 ADR-0034 and ADR-0035 get new titles to match (no longer "the two flows"; withholding added), and `docs/adr/README.md` follows.
 
