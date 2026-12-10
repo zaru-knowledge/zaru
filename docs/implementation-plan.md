@@ -12,7 +12,7 @@ The MVP is done when a developer can take an existing Flutter app, add one packa
 
 **Definition of done (milestone M3)**
 
-- [ ] `flutter pub add zaru_flutter` works on iOS and Android. Web is built and tested on the same schedule but released only with signed bundles (E12.11, M4; ADR-0078). Until then web builds carry the lower-assurance statement (ADR-0068)
+- [ ] `flutter pub add zaru_flutter` works on iOS and Android. Web is released only with signed bundles (E12.11, M4; ADR-0078). Until then web builds carry the lower-assurance statement (ADR-0068)
 - [ ] `ZaruSignInButton` signs a user in with biometric unlock and a background STARK proof; Zaru can't tell which user
 - [ ] Strict mode: a backend verifies sign-in with the Rust or Node server SDK, and Zaru isn't contacted
 - [ ] Zero-knowledge authorization: a backend checks with the server SDK that a user holds a role or attribute it issued, without learning which user (ADR-0077; HAG-70 "Yes, M3"; issuer is the app's own backend, PLAN-6)

@@ -3,7 +3,7 @@
 - **Branch:** `marker-pass`, from `main` `21b1845` (approval batch 1 merged, PR #3). Pushed for a pull request; not merged.
 - **Task:** hive work `zaru-marker-pass`. D-001 to D-047 now bind, so the markers that said a row was proposed or pending owner approval come out. Meaning is unchanged.
 - **Files:** `CLAUDE.md`, `docs/architecture.md`, `docs/product.md`, `docs/threat-model.md`, `docs/owner-queue.md`, `docs/implementation-plan.md` (it carried the same markers) and ADR-0030 to ADR-0037.
-- **ADR-0030 to ADR-0037 stay Proposed.** Under D-029 they are accepted after consultant review. A script confirms each Decision section still matches `architecture.md` word for word.
+- **ADR-0030 to ADR-0037 stay Proposed.** Under D-029 they are accepted after consultant review. A script confirms each Decision section still matches `architecture.md` word for word, except one linking line that was already there at `21b1845`: ADR-0032:39, "What each holds and learns:", which joins two `architecture.md` sections.
 
 ## How
 
