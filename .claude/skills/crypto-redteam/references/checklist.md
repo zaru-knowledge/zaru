@@ -22,8 +22,8 @@ HMAC-SHA-256, ChaCha20-Poly1305 and X25519 are all off the list. Source:
 D-005 to D-009; architecture "Cryptographic baseline".
 
 1.3 **Parameter set and the floor.** Is the exact parameter set pinned and
-named: ML-KEM-1024 [FIPS203] §8 Table 2; mceliece6960119 or mceliece6688128
-[MCE-SPEC]; SLH-DSA-SHAKE-256s [FIPS205] §11 Table 2; AES with 256-bit keys
+named: ML-KEM-1024 [FIPS203] §8 Table 2; HQC-5 [FIPS207] once final
+([HQC-SPEC] until then, for reading only); SLH-DSA-SHAKE-256s [FIPS205] §11 Table 2; AES with 256-bit keys
 [RFC8452]? Is every stated level counted against a quantum attacker (D-036)?
 The floor's number is set by E0.9 (D-036, D-045); until then report any
 parameter below the NIST category of the approved sets ([NIST-CFP] §4.A.5
@@ -63,25 +63,33 @@ every target the build ships? ADR-0079's constant-time evidence covers aarch64
 and x86_64 only; its graph was also resolved for `armv7-linux-androideabi` and
 `wasm32-unknown-unknown` (web SDK at M4), so do not skip those.
 
-## 3. Classic McEliece
+## 3. HQC
 
-3.1 **Variant pinned.** Which of the specification's variants (plain or `f`)
-and which parameter set? Do client and server agree, and does the algorithm
-id say it? [MCE-SPEC]; D-007; ADR-0079 (KEM pins wait on H4-2).
+3.1 **Variant pinned, standard final.** Is the parameter set HQC-5, and does
+the algorithm id say it? Was any HQC code written before FIPS 207 was final,
+or with a library that has not passed the ADR-0079 checks? Either is a
+finding (D-007). [FIPS207]; [HQC-SPEC]; ADR-0079; `docs/research/mceliece-h4-2.md`.
 
-3.2 **Constant-time decoding.** Are syndrome computation, Berlekamp-Massey
-and root finding constant time? Decoding is the classical leak in code-based
-KEMs [MCBITS]. Is key generation's retry loop free of secret-dependent
-timing that a co-located attacker can see?
+3.2 **Constant-time sampling and decoding.** Are fixed-weight vector
+sampling, the rejection loops and the decoder free of secret-dependent
+timing? Published timing attacks on HQC target exactly these [HQC-TIMING].
+Phones have no AVX2, so check the portable or NEON path, not only the
+desktop one.
 
 3.3 **Implicit rejection and re-encryption.** Does decapsulation of an
 invalid ciphertext return the specified pseudorandom key without an error
-path? [MCE-SPEC] (decapsulation).
+path, and is the re-encryption comparison constant time? [FIPS207];
+[HQC-SPEC] (decapsulation).
 
-3.4 **Public-key size handling.** The ~1 MB key travels by OHTTP and the
-rendezvous mailbox (architecture "Pairing"). Is it authenticated end to end
-(QR commitment, D-040 chain, or log) before use, and is truncation or a
+3.4 **Public-key size handling.** The ~7 KB key (7,237 B; ciphertext
+14,421 B) does not fit a QR code and travels by OHTTP and the rendezvous
+mailbox (architecture "Pairing"). Is it authenticated end to end (QR
+commitment, D-040 chain, or log) before use, and is truncation or a
 substituted key detected before any secret is encapsulated to it?
+
+3.5 **Classic McEliece not built.** Classic McEliece keeps a registered
+algorithm id only (D-007). Any McEliece code, crate or accepted algorithm id
+in a negotiation is a finding.
 
 ## 4. KEM combiner and transcript binding
 
@@ -360,7 +368,7 @@ over the hybrid KEM, gateway keys pinned and checked against the log (E14.1)?
 Is the HPKE sequence number bounded ([RFC9180] §5.2)? HPKE's Auth modes need
 a KEM that provides `AuthEncap()` and `AuthDecap()`, which are optional; for a
 KEM without them "only mode_base or mode_psk are supported" ([RFC9180] §5).
-Neither ML-KEM nor Classic McEliece defines them, so any use of an Auth mode
+Neither ML-KEM nor HQC defines them, so any use of an Auth mode
 is a finding.
 
 16.2 **What the server learns.** Compare the change against architecture

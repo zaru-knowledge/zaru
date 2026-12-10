@@ -1,6 +1,6 @@
 ---
 name: crypto-redteam
-description: Adversarial cryptography review for Zaru. Use when reviewing, red-teaming or attacking a cryptographic design, protocol, primitive choice, parameter set, key schedule, KEM combiner, AEAD use, signature use, zero-knowledge circuit or proof system, nullifier or pseudonym scheme, transparency log, pairing, recovery or key custody, or the code that implements any of these; when writing an attack brief for a starred (★) task; when building or checking a Tamarin or ProVerif model; or when a finding needs a primary source. Triggers on words such as crypto review, crypto red team, crypto attack brief, ML-KEM, McEliece, SLH-DSA, SHAKE256, AES-GCM-SIV, Argon2id, STARK, FRI, Fiat-Shamir, nullifier, unlinkability, transcript binding, domain separation, nonce reuse, constant time, zeroize, downgrade, algorithm id, split view, KDF, key derivation, padding, HPKE, OHTTP, PIR, Merkle, supply chain, Cargo.lock, Tamarin, ProVerif.
+description: Adversarial cryptography review for Zaru. Use when reviewing, red-teaming or attacking a cryptographic design, protocol, primitive choice, parameter set, key schedule, KEM combiner, AEAD use, signature use, zero-knowledge circuit or proof system, nullifier or pseudonym scheme, transparency log, pairing, recovery or key custody, or the code that implements any of these; when writing an attack brief for a starred (★) task; when building or checking a Tamarin or ProVerif model; or when a finding needs a primary source. Triggers on words such as crypto review, crypto red team, crypto attack brief, ML-KEM, HQC, McEliece, SLH-DSA, SHAKE256, AES-GCM-SIV, Argon2id, STARK, FRI, Fiat-Shamir, nullifier, unlinkability, transcript binding, domain separation, nonce reuse, constant time, zeroize, downgrade, algorithm id, split view, KDF, key derivation, padding, HPKE, OHTTP, PIR, Merkle, supply chain, Cargo.lock, Tamarin, ProVerif.
 ---
 
 # Zaru crypto red team
@@ -46,10 +46,11 @@ red-team briefs are "written without the implementer's notes").
    (D-004), even as an "extra layer" (ADR-0046, ADR-0076).
 3. **Approved primitives only** (D-005 to D-009, D-011, architecture
    "Cryptographic baseline"): SHAKE256, Keccak-committed STARKs, ML-KEM-1024
-   with Classic McEliece (mceliece6960119 or mceliece6688128), SLH-DSA-SHAKE-256s,
-   AES-256-GCM-SIV, Argon2id, LWE-based PIR, HPKE with the hybrid KEM. A
-   primitive not on the list is a finding (for example HQC, X25519, ML-DSA
-   built and used, ChaCha20-Poly1305, HKDF-SHA-256). A hand-rolled primitive
+   with HQC-5 (D-007 as changed on HAG-18), SLH-DSA-SHAKE-256s,
+   AES-256-GCM-SIV, Argon2id, LWE-based PIR, HPKE with the hybrid KEM. HQC
+   code written before FIPS 207 is final is a finding (D-007). A primitive not
+   on the list is a finding (for example Classic McEliece or ML-DSA built and
+   used, both registered ids only; X25519, ChaCha20-Poly1305, HKDF-SHA-256). A hand-rolled primitive
    is a finding (CLAUDE.md non-negotiables; libraries are pinned in ADR-0079).
 4. **Never propose a fix that weakens a guarantee.** If the only fix needs a
    different primitive, a changed decision or a weaker promise, the finding
@@ -112,7 +113,7 @@ A ★ task needs at least three red-team agents with different briefs (D-024,
 plan E13). Split along these lines, one brief each, and give each agent the
 code and spec, not the implementer's notes:
 
-- **Primitive and implementation** (E13.2): misuse of ML-KEM, McEliece,
+- **Primitive and implementation** (E13.2): misuse of ML-KEM, HQC,
   SLH-DSA, AES-256-GCM-SIV, SHAKE256, Argon2id; constant time; zeroization;
   randomness; encodings; known-answer and edge-case vectors and where they
   came from; API misuse resistance, resource ceilings and the dependency

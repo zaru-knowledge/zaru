@@ -26,7 +26,7 @@ report.
 The failure mode of protocol models is a primitive stronger in the model
 than in reality. Model each one no stronger than its standard:
 
-- **KEM (ML-KEM-1024, Classic McEliece).** `encaps(pk, r)` returns a
+- **KEM (ML-KEM-1024, HQC-5).** `encaps(pk, r)` returns a
   ciphertext and a key; `decaps(sk, ct)` returns the key. Do not model the key
   as bound to `pk` or to `ct` unless the construction makes it so: ML-KEM is
   not MAL-BIND-K-CT or MAL-BIND-K-PK [SCHMIEG24], and [CDM24] gives the
