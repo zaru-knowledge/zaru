@@ -316,11 +316,27 @@ different suite, or one family only? [BBFGKZ16] gives the definitions;
 
 11.4 **Registered but unbuilt or non-final ids** (ML-DSA-87, Classic
 McEliece, any pre-final HQC id, any single-KEM id such as ML-KEM alone): is
-there any code path that accepts them, in negotiation, the policy list or a
-test configuration that can reach a release? A single-KEM id is a finding
-whenever a production release can accept it. Until FIPS 207 is final, a
-development or beta build that uses ML-KEM-1024 alone, clearly marked, is
-allowed and is not a finding by itself; production must refuse it (D-007).
+there any code path that accepts them, in negotiation, a policy list or a
+configuration that can reach production? For a single-KEM id:
+- **Production.** A single-KEM id is a finding when anything in production
+  can accept it: a production release of a client or SDK, a server, a gateway, a relay,
+  or a signed policy list that production trusts. Production code refuses it
+  in code, whatever a policy list or a peer says (D-007 "production refuses
+  it"). Ask for a negative test: a production client, server and gateway
+  each reject a handshake and an envelope carrying the test id.
+- **Test builds.** Until FIPS 207 is final, a development or beta build
+  (scope of public betas: owner question pending on HAG-18) may use
+  ML-KEM-1024 alone, clearly marked (D-007). "Clearly marked" means its own
+  suite id, carried and authenticated as in 11.1; reusing the hybrid id is
+  also a finding under 3.1. It still needs its own key-derivation label, and
+  no ML-KEM key pair or data sealed under the test id may be reused in, or
+  carried into, hybrid or production use.
+- **Still a finding in any build:** a single-KEM id that is not marked as
+  above; a negotiation in which a peer that offers the hybrid can end on the
+  test id (11.3); a policy list naming the test id that is signed by a key
+  production trusts; and any use of the test id once FIPS 207 is final.
+  Record FIPS 207's status on the review date from the primary source
+  ([FIPS207] in `sources.md`).
 
 ## 12. Zero-knowledge proofs
 

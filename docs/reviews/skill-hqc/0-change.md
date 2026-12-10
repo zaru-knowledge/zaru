@@ -36,4 +36,4 @@ Sizes and standard status come from `docs/research/mceliece-h4-2.md`. Claim to v
 | 11.4: a single-KEM id is a finding whenever a production release can accept it; until FIPS 207 is final, a clearly marked development or beta build using ML-KEM-1024 alone is allowed and not a finding by itself; production must refuse it. Cites D-007 only (owner answer on HAG-18, "Yes, test builds only"), not the plan's agent-reading mechanics. | `.claude/skills/crypto-redteam/references/checklist.md:317` |
 | Plan E1.2: the "ML-KEM half and the combiner proceed now" marker now reads "agent reading of the HAG-18 answer, pending review" | `docs/implementation-plan.md:97` |
 
-Skill change: review and crypto red team before merge (HAG-82).
+Skill change: review and crypto red team before merge (HAG-82). Fix 1 rewrote 11.4 after review and red team 1: `docs/reviews/skill-11-4/2-fix-report.md`.
