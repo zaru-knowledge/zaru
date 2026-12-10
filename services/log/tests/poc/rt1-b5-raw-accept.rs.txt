@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: disallowed method `tokio::net::TcpListener::accept`
+// Red team 1, B5: the peer address from a raw accept loop, word for word.
+pub async fn raw_accept(l: &tokio::net::TcpListener) -> u64 {
+    match l.accept().await {
+        Ok((_s, a)) => match a.ip() {
+            std::net::IpAddr::V4(v4) => u64::from(u32::from(v4)),
+            std::net::IpAddr::V6(_) => 0,
+        },
+        Err(_) => 0,
+    }
+}

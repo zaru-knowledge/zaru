@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: disallowed method `axum::serve::Listener::accept`
+// Red team 1, B5: the peer address through axum's listener trait.
+pub async fn via_trait(mut l: tokio::net::TcpListener) -> std::net::SocketAddr {
+    let (_s, a) = axum::serve::Listener::accept(&mut l).await;
+    a
+}

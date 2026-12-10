@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: disallowed method `std::process::abort`
+// Red team 4, S2: ending the process outside zaru_service::run, here as a
+// one-bit signal of request data.
+pub fn f(id: &str) {
+    if id.ends_with('c') {
+        std::process::abort();
+    }
+}

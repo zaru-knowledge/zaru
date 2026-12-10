@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Red team 3, S2: a copy of stdin's descriptor is a writer when stdin is a
+// socket or terminal that also carries the log stream.
+use std::io::Write;
+use std::os::fd::AsFd;
+fn main() {
+    let id = leak::start();
+    let fd = std::io::stdin().as_fd().try_clone_to_owned().unwrap();
+    let mut f = std::fs::File::from(fd);
+    let _ = writeln!(f, "A4 write to a clone of stdin: {id}");
+}

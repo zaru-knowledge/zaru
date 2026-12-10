@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: disallowed method `tokio::runtime::Builder::thread_name`
+// Red team 4, B1: a runtime of the service's own whose threads carry a
+// name from data.
+pub fn rt(id: &str) -> std::io::Result<tokio::runtime::Runtime> {
+    tokio::runtime::Builder::new_multi_thread()
+        .thread_name(id)
+        .build()
+}
