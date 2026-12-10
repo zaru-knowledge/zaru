@@ -1,9 +1,30 @@
 [package]
 name = "zaru"
 version = "0.0.0"
-description = "Zaru core library (scaffold only; no functionality yet)."
+description = "Zaru core library: AEAD, KDF and padding wrappers (E1.4)."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+rust-version.workspace = true
 
+# Pins and feature lines: ADR-0079, selection table. Every crate is an exact
+# pin with default features off; Cargo.lock is committed.
 [dependencies]
+aes-gcm-siv = { version = "=0.12.1", default-features = false, features = ["aes", "zeroize"] }
+# `zeroize` on aes and polyval: the aes-gcm-siv `zeroize` feature wipes only
+# its own subkey buffers, not the AES key schedules or the POLYVAL state
+# (checked in E1.4, ADR-0079 "Buffer wiping"). Feature lines beyond the ADR
+# table: listed for owner approval in the pull request.
+aes = { version = "=0.9.4", default-features = false, features = ["zeroize"] }
+polyval = { version = "=0.7.3", default-features = false, features = ["zeroize"] }
+shake = { version = "=0.1.0", default-features = false, features = ["zeroize"] }
+keccak = { version = "=0.2.2", default-features = false }
+argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "zeroize"] }
+# Already in the ADR-0079 graph (1.9.2); used directly for `Zeroizing`.
+# `alloc` gives the `Vec` impls the wrappers need.
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
+
+[dev-dependencies]
+# The Keccak under SLH-DSA (fips205 -> sha3 0.10.9 -> keccak 0.1.6). ADR-0079
+# has E1.4 run the FIPS 202 SHAKE256 vectors through it too. Tests only.
+sha3 = { version = "=0.10.9", default-features = false }

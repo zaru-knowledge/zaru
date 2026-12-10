@@ -16,6 +16,8 @@ Each entry needs:
 
 Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a finding, F-01 to F-18, in [threat-model.md](threat-model.md) section 9. Entries E0.6-19 to E0.6-29 were added on 2026-12-09 after an independent review of the threat model, and match findings F-19 to F-29. Entries E0.6-30 and E0.6-31 follow from owner answers and have no finding of their own. Entries E0.6-32 and E0.6-33 come from the independent re-review (findings R3, R4 and R13), copied in [docs/reviews/e0.6-threat-model/](reviews/e0.6-threat-model/3-re-review-FAIL-narrow.md). Entries E0.6-34 to E0.6-38 come from the E0.6 red team (B2, S4, S5, S8, B1) and E0.6-39 from the third review (N6). PLAN-1 and PLAN-2 come from the plan review the owner asked for; PLAN-3 to PLAN-8 are its questions Q1 to Q6 (card HAG-67), copied from the card word for word. Thirty-seven entries were answered on 2026-12-09, up to 15:16:26Z, and are under "Answered"; E0.6-34 to E0.6-36 were answered "research first" and the research runs separately. E0.6-26 has answers for parts (a) and (b); part (c) was settled on 2026-12-10 when D-003 was approved on HAG-79, and the entry stays open for (d). E0.6-37, E0.6-38 and PLAN-3 to PLAN-8 were answered on 2026-12-09 (cards HAG-67 and HAG-70) and are under "Answered"; so is H1-2 (card HAG-17, "Free for now"). E0.6-34 to E0.6-36, E0.6-16 and PLAN-2 carry the owner's follow-up answers (cards HAG-58, HAG-63, HAG-64, HAG-65, HAG-70). OTK-1 records card HAG-75 (one-time keys), which had no entry. All of these were recorded by docs sync 1 ([reviews/docs-sync-1/0-change.md](reviews/docs-sync-1/0-change.md)). E0.6-39 was answered "No" on 2026-12-09 (card HAG-70) and is under "Answered". E0.1-14 comes from applying the answer to E0.1-12 (card HAG-59) and was answered on 2026-12-09; it is under "Answered". E1.1-1 to E1.1-10 come from task E1.1 ([ADR-0079](adr/0079-crypto-library-selection.md)); the owner answered all ten on 2026-12-09 (card HAG-74, "Approve all 10"), and they are under "Answered". E1.1-11 records the owner's confirmation, on the same card, of how that answer's note is enforced; it is under "Answered" too. References like `[A:46]` mean line 46 of `architecture.md`, and `[PR:93]` line 93 of `product.md`, at commit `c53b4a0` (the planning-docs commit; `edb7400` was its SHA-1 id before the SHA-256 conversion, mapped in [reviews/sha256-conversion.md](reviews/sha256-conversion.md)). E0.2-1 and E0.2-2 come from task E0.2 (CI, branch `e0.2-ci`); both were answered on 2026-12-09 (card HAG-73) and are under "Answered". E0.2-3 comes from the second review of E0.2 (B3); it was answered on 2026-12-09 (card HAG-73, third question) and is under "Answered".
 
+E1.4-1 to E1.4-3 come from task E1.4 (branch `e1.4-aead-kdf-pad`, `zaru::aead`, `zaru::kdf`, `zaru::pad`). The branch implements each recommendation so the reviews can run, and does not merge before the answers.
+
 **Most urgent:** E0.6-26 part (d) bears on E0.9 (part (c) was settled when D-003 was approved on HAG-79). E0.1 and E0.2 (the protected-path list and the required checks) merged on 2026-12-09 without them; whether (d) is now moot under "protected by default" is for the owner.
 
 ### E0.6-26 — Four places where the docs disagree: which wording is right?
@@ -203,6 +205,38 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - A new company, jurisdiction chosen with counsel. Pro: limited liability, clean IP ownership. Con: setup time and cost.
   - An existing entity. Pro: no setup. Con: unknown fit.
 - **Recommendation:** ask counsel to advise on entity and jurisdiction as part of H6, before the trademark filing.
+
+### E1.4-1 — Size buckets: exact sizes, encoding, and what the bucket counts
+- **Date:** 2026-12-10
+- **Stop condition:** 1 (clarification: a data format the docs do not settle).
+- **Question:** `architecture.md` (Vault, write step 2) says records are padded to "4 KB, 64 KB, 1 MB, 16 MB". Three points are open: (a) does "KB" mean 1,024 bytes (4 KiB = 4,096) or 1,000 bytes (4,000)? (b) how is the true length recorded so the padding can be removed? (c) does the bucket size count the padded plaintext (the stored record is then the bucket plus the 16-byte tag and the E1.5 envelope header) or the whole stored ciphertext?
+- **Blocks:** merging E1.4 (`zaru::pad`); the vault write format (E6.x) and the published test vectors (E1.8).
+- **Options:**
+  - (a) Powers of two (4,096 / 65,536 / 1,048,576 / 16,777,216). Pro: usual for storage, aligns with pages. Con: none found. Or powers of ten. Pro: none found. Con: unusual sizes.
+  - (b) A 4-byte big-endian length before the data, then zero bytes. Pro: O(1) to remove, strict check (one encoding per record). Con: 4 bytes of overhead. Or ISO/IEC 7816-4 (a 0x80 byte, then zeros). Pro: 1 byte of overhead. Con: removal scans from the end.
+  - (c) The bucket counts the padded plaintext. Pro: independent of the envelope format, so E1.5 can change its header freely. Con: stored sizes are the bucket plus a fixed overhead, not round numbers. Or the bucket counts the stored ciphertext. Pro: round stored sizes. Con: the padding must know the envelope overhead.
+- **Recommendation:** powers of two, the 4-byte length prefix, and the bucket counting the padded plaintext. The branch implements these. Either way only the bucket leaks, as the threat model states (S-5).
+
+### E1.4-2 — How the SHAKE256 KDF frames its inputs
+- **Date:** 2026-12-10
+- **Stop condition:** 1 (clarification: a data format the docs do not settle).
+- **Question:** D-009 says "KDFs are built on SHAKE256", and `architecture.md` writes derivations as plain concatenation, for example `SHAKE256("addr" ‖ k_coll ‖ seq)`. Plain concatenation of variable-length parts can make two different input lists hash the same bytes. How should the KDF frame its inputs?
+- **Blocks:** merging E1.4 (`zaru::kdf::Shake256Kdf`); every derivation E0.9 writes; the published test vectors (E1.8).
+- **Options:**
+  - A length before every part and the output length at the end: `SHAKE256(enc(label) ‖ enc(input_1) ‖ … ‖ u64be(out_len))`, `enc(x) = u64be(len(x)) ‖ x`. Pro: injective; a short output is not a prefix of a long one; plain SHAKE256 (D-005, D-009). Con: our own framing, not a NIST-named construction.
+  - KMAC256 or TupleHash256 (NIST SP 800-185). Pro: standard framing with test vectors. Con: built on cSHAKE256, a different padding from plain SHAKE256 (is that still "SHAKE256" under D-009?), and the pinned `shake 0.1.0` has no cSHAKE, so a new crate would be needed (stop condition 1, new dependency).
+  - Plain concatenation, as `architecture.md` writes it, with E0.9 fixing every field length. Pro: matches the docs' formulas. Con: each formula must be checked for ambiguity by hand.
+- **Recommendation:** the first option (the branch implements it); E0.9 states every derivation in terms of it.
+
+### E1.4-3 — Turn on wiping in `aes` and `polyval` (feature lines beyond ADR-0079)
+- **Date:** 2026-12-10
+- **Stop condition:** 1 (dependency features); ADR-0079 says every row turns on "only the features listed".
+- **Question:** ADR-0079 left open what the `aes-gcm-siv` `zeroize` feature wipes ("checked in E1.4"). E1.4 read the 0.12.1 source: it wipes only its own derived subkey buffers. It does not turn on `aes/zeroize` or `polyval/zeroize`, so with the ADR's feature lines the AES key schedules (which hold the key) and the POLYVAL state are freed without being wiped. May E1.4 turn on `zeroize` in `aes =0.9.4` and `polyval =0.7.3`, and depend directly on `zeroize =1.9.2` with its `alloc` feature (for wiping `Vec` buffers)?
+- **Blocks:** merging E1.4.
+- **Options:**
+  - Turn them on. Pro: the key schedule and the hash state are wiped on drop; no new crate (`zeroize 1.9.2` is already in the ADR graph), no new version. Con: three feature lines the ADR did not list.
+  - Keep the ADR lines. Pro: no change to the record. Con: key material stays in freed memory, against the ADR's rule that `zaru::aead` wipes key bytes.
+- **Recommendation:** turn them on (the branch does), and add the lines to ADR-0079's table once approved.
 
 ## Answered
 
