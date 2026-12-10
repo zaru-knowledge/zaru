@@ -76,7 +76,7 @@ The audit window depends on when the dependent tasks finish, so the dates are le
 4. **Assurance already done:**
    - formal model results (E10.1);
    - red-team suites and every past break with its regression test (E13);
-   - consultant sign-offs (H4).
+   - the D-048 review records (they replace consultant sign-offs, HAG-82).
 5. **Focus questions:**
    - ZK firm: under-constrained circuits, Fiat–Shamir transcript completeness, soundness parameters against proven bounds.
    - Crypto firm: combiner binding, constant-time behaviour, nonce and suite misuse, downgrade, OHTTP key pinning, and the server never logging identifiers or IPs.
