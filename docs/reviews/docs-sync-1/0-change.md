@@ -96,8 +96,10 @@ No answers had arrived on HAG-77 when fix 1 started. Answers since then, quoted 
 - DS-4: "One combined number; developer chooses whether apps check it"
 - DS-5: "Wait until M4 is near"
 - DS-6: "Correct"
+- DS-1: "Move it to a new decision D-034"
+- DS-2: "Any two sign the middle key and master-key changes"
 
-DS-1 and DS-2 are still open.
+All six are answered.
 
 ## 6. Threat note
 

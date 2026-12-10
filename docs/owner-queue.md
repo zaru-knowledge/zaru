@@ -1947,7 +1947,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > SLH-DSA only
 
-- **Effect:** Proposed D-040 ("Three, any two sign"; what the keys sign is owner question DS-2, pending), D-045; D-008 and D-019 (witnesses "SLH-DSA only"); plan rows E5.9, E4.3.
+- **Effect:** Proposed D-040 ("Three, any two sign"; HAG-77 DS-2: "Any two sign the middle key and master-key changes"), D-045; D-008 and D-019 (witnesses "SLH-DSA only"); plan rows E5.9, E4.3.
 
 ### E0.6-36 — May strict-mode traffic rest on the key exchange alone?
 

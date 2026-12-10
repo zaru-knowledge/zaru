@@ -132,7 +132,7 @@ The proof reveals only `R`, `P`, `N`, `app_id` and the challenge.
 
 Zaru is never contacted, beyond the client's PIR fetch of a fresh Merkle path.
 
-**How the app knows its backend's key (proposed D-040).** A handshake only proves that the other side holds *some* key, so the app must know the right key beforehand. The developer keeps three offline master keys, built into the app; any two of them must sign (what they sign: owner question DS-2, pending). They vouch, through a medium-term key, for the backend's short-lived D-007 key, which the server SDK renews automatically.
+**How the app knows its backend's key (proposed D-040).** A handshake only proves that the other side holds *some* key, so the app must know the right key beforehand. The developer keeps three offline master keys, built into the app; any two of them must sign each medium-term key and every master-key change (HAG-77 DS-2), so one stolen master key can do nothing. They vouch, through that medium-term key, for the backend's short-lived D-007 key, which the server SDK renews automatically.
 - *Unlisted (default):* Zaru vouches for nothing and the app is in no public list.
 - *Listed (on request):* each new backend key is also recorded in Zaru's public log. Zaru records only; it never signs. Zaru could stop a listed app within about one backend-key lifetime (about 7 days) by refusing to record its next key; it cannot pose as the app.
 - No "trust the first key you see" option exists (proposed D-045).
