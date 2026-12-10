@@ -146,6 +146,47 @@ class SafeList(Case):
         self.assertIn("red-team check (E13)", r["review_gates"])
         self.assertIn("second independent review", r["review_gates"])
 
+    def test_crypto_redteam_skill_needs_star_gates(self):
+        r = self.change({b".claude/skills/Crypto-RedTeam/SKILL.md": (R, b"z\n")})
+        self.assertEqual(r["grade"], "protected")
+        self.assertEqual(r["star_paths"], [pp.show(b".claude/skills/Crypto-RedTeam/SKILL.md")])
+        self.assertIn("star gates REQUIRED", pp.render_text(r))
+        self.assertIn("Star gates required", pp.render_markdown(r))
+
+    def test_lookalike_skill_paths_fail_closed(self):
+        # Check 4 of PR #10: U+017F (long s), U+212A (Kelvin K), fullwidth
+        # letters and a zero-width joiner. Each needs the star gates and is
+        # refused by M11.
+        for name in (".claude/\u017fkills/crypto-redteam/SKILL.md",
+                     ".claude/s\u212aills/crypto-redteam/SKILL.md",
+                     ".claude/\uff53\uff4b\uff49\uff4c\uff4c\uff53/crypto-redteam/SKILL.md",
+                     ".claude/skills/crypto\u200d-redteam/SKILL.md"):
+            with self.subTest(name=name):
+                raw = name.encode("utf-8")
+                r = self.change({raw: (R, b"z\n")})
+                self.assertEqual(r["grade"], "protected")
+                self.assertEqual(r["star_paths"], [pp.show(raw)])
+                self.assertIn(pp.show(raw), r["banned"])
+
+    def test_any_non_ascii_path_refused_and_starred(self):
+        raw = "docs/caf\u00e9.md".encode("utf-8")
+        r = self.change({raw: (R, b"z\n")})
+        self.assertIn(pp.show(raw), r["banned"])
+        self.assertEqual(r["star_paths"], [pp.show(raw)])
+        self.assertTrue(any("non-ASCII" in x for x in self.path(r, raw)["reasons"]))
+
+    def test_removing_non_ascii_path_refused(self):
+        raw = "docs/caf\u00e9.md".encode("utf-8")
+        base = dict(base_entries())
+        base[raw] = (R, b"old\n")
+        r = self.change(drop=(raw,), base=base)
+        self.assertIn(pp.show(raw), r["banned"])
+
+    def test_other_paths_need_no_star_gates(self):
+        r = self.change({b"core/zaru/src/lib.rs": (R, b"x\n")})
+        self.assertEqual(r["star_paths"], [])
+        self.assertNotIn("star gates REQUIRED", pp.render_text(r))
+
     def test_safe_research_notes(self):
         r = self.change({b"docs/research/pq-signatures.md": (R, b"y\n"), NOTE: (R, b"y\n")})
         self.assertEqual(r["grade"], "light")
@@ -730,6 +771,32 @@ class AllowedEntries(Case):
         b, h = self.head({b".kiro": (S, b""), b".gitmodules": (R, GITMODULES_KIRO), NOTE: (R, b"edited\n")})
         r = self.both_ban(b, h, [".gitmodules", ".kiro"])
         self.assertProtected(r, NOTE)
+
+    # Check 4 of PR #10: look-alike non-ASCII paths, refused by the checker
+    # and by the plain-git job, deletes included.
+    def test_non_ascii_paths_refused_by_both(self):
+        for name in (".claude/\u017fkills/crypto-redteam/SKILL.md",
+                     ".claude/s\u212aills/crypto-redteam/SKILL.md",
+                     ".claude/\uff53\uff4b\uff49\uff4c\uff4c\uff53/crypto-redteam/SKILL.md",
+                     ".claude/skills/crypto\u200d-redteam/SKILL.md"):
+            with self.subTest(name=name):
+                raw = name.encode("utf-8")
+                b, h = self.head({raw: (R, b"z\n")})
+                r = pp.check(self.repo.dir, b, h)
+                self.assertEqual(r["banned"], [pp.show(raw)])
+                self.assertEqual(self.run_cli(b, h)[0], 1)
+                rc, out = self.run_job(b, h)
+                self.assertEqual(rc, 1, out)
+                self.assertIn("non-ASCII", out)
+
+    def test_non_ascii_delete_refused_by_job(self):
+        raw = "docs/caf\u00e9.md".encode("utf-8")
+        base = dict(base_entries())
+        base[raw] = (R, b"old\n")
+        b, h = self.head({}, base=base, drop=(raw,))
+        rc, out = self.run_job(b, h)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("non-ASCII", out)
 
     # Attempt f: a bare gitlink, no .gitmodules.
     def test_bare_gitlink(self):

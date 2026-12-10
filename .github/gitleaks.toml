@@ -32,3 +32,42 @@ description = "crate name libcrux-secrets followed by another libcrux crate name
 targetRules = ["generic-api-key"]
 regexTarget = "match"
 regexes = ['''^libcrux-secrets[\s,;:='"`]*libcrux-[a-z0-9]+(-[a-z0-9]+)*[.,;]?[\s'"`]*$''']
+
+# Public, official test vectors under core/zaru/tests/vectors/<source>/
+# (card E1.4, PR #9): RFC 8452 Appendix C (AES-GCM-SIV, the IETF text, in
+# rfc8452/) and Project Wycheproof aes_gcm_siv_test.json (C2SP/wycheproof,
+# in wycheproof/). generic-api-key reads their key fields as secrets: each
+# value is a published test key that protects nothing. Seen on 2026-12-10
+# in core/zaru/tests/vectors/rfc8452/appendix-c2-c3.txt (lines "Key =",
+# "Record authentication key =", "Record encryption key =", 32 hex digits)
+# and core/zaru/tests/vectors/wycheproof/aes_gcm_siv_test.json ("key":
+# fields, 32 and 64 hex digits). The NIST CAVP SHAKE256 files (nist-cavp/)
+# have no key field and need no entry.
+#
+# Each entry needs both (AND): the file is directly in that source folder
+# with a lower-case name of that source's type, and the whole line is one
+# key field of that source with a value of exactly 32 or 64 lower-case hex
+# digits (a 128-bit or 256-bit AES key, the sizes these sources use). Any
+# other key name ("private_key", "password", "twilio_auth_token"...), any
+# other length or case, anything else on the line, and any value anywhere
+# else still fails. Residual risk: a real 128-bit or 256-bit hex key pasted
+# into one of these two folders under one of these key fields passes; see
+# README.md, "Commits". A new source or field needs its own reviewed change
+# here. The hook's forms scan writes only paths of these two folders
+# (VECTOR_PATH in tools/git-hooks/pre-commit) at their repo path, and
+# refuses any other name under core/zaru/tests/vectors/; keep them in step.
+[[allowlists]]
+description = "RFC 8452 Appendix C key lines (published AES-GCM-SIV test keys)"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^core/zaru/tests/vectors/rfc8452/[a-z0-9_-]+\.txt$''']
+regexTarget = "line"
+regexes = ['''^\s*(?:Key|Record authentication key|Record encryption key)[ ]+=[ ]+(?:[0-9a-f]{32}|[0-9a-f]{64})\s*$''']
+
+[[allowlists]]
+description = "Wycheproof \"key\" fields (published AES-GCM-SIV test keys)"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^core/zaru/tests/vectors/wycheproof/[a-z0-9_-]+\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"key": "(?:[0-9a-f]{32}|[0-9a-f]{64})",?\s*$''']

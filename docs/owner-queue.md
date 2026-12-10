@@ -198,6 +198,7 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - KMS-wrapped keys: the KMS encrypts the SLH-DSA key and signing runs in an isolated workload. Pro: managed key storage. Con: the private key leaves the KMS in use, which weakens "keys never leave KMS" (E5.5).
   - Wait for providers to add support. Pro: matches D-020 as written. Con: unknown timeline; blocks E4.1 in production.
 - **Recommendation:** none yet. This is a security trade-off. Ask the PQ/protocol consultant (H4) for input, then decide; E15.2 records the result as an ADR. Details in `docs/owner/H2-cloud-accounts.md`.
+- **Status, 2026-12-10:** no consultant is retained (HAG-82, D-048), so the input comes from a research note under the D-048 review instead; the decision stays with the owner.
 
 ### H4-1 · May one firm both consult (H4) and audit (H5)?
 - **Date:** 2026-12-09
@@ -209,6 +210,7 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - Allowed, with different teams inside the firm. Pro: larger pool. Con: weaker independence.
   - Allowed without conditions. Pro: simplest. Con: the auditor reviews its own advice.
 - **Recommendation:** strict separation. The audit should test the design the consultants helped shape.
+- **Status, 2026-12-10:** moot for now. On HAG-82 the owner chose no consultants (D-048), so no firm consults. If consultants are retained later, this question returns.
 
 ### H4-2 · BSI advises against Classic McEliece in new designs (D-007)
 - **Date:** 2026-12-09
@@ -227,6 +229,7 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
   - Ask the H4 PQ consultant for an opinion before E1.1 pins libraries. Pro: expert input before any code depends on it. Con: needs H4 first.
   - Replace or add a second code-based KEM, such as HQC once standardized. Pro: follows BSI's preference. Con: changes a binding decision; HQC standard timing unverified.
 - **Recommendation:** ask the PQ consultant (option 2) before E1.1 pins libraries, then decide under H7.
+- **Status, 2026-12-10:** on HAG-82 the owner chose in-house research instead of consultants: "let's attempt to do our own research to determine the best way to go about this is". H4-2 now rests on agent research, `docs/research/mceliece-h4-2.md` (PR #6), and the owner's decision on it. No KEM code before then.
 
 ### H5-1 · Will external audit reports be published?
 - **Date:** 2026-12-09
@@ -251,6 +254,22 @@ Entries E0.6-1 to E0.6-18 come from the threat model (task E0.6). Each matches a
 - **Recommendation:** ask counsel to advise on entity and jurisdiction as part of H6, before the trademark filing.
 
 ## Answered
+
+### HAG82-1 · How long does the published spec stay open for outside comment?
+- **Date:** 2026-12-10
+- **Stop condition:** 1 (clarification). From the red team of PR #10 (N5): D-048 check (4), "the spec published openly in the public repo for outside comment", sets no comment window.
+- **Question asked on HAG-82:** "How long should the published spec stay open for public comment before it is approved?" The owner replied: "What do you mean by this". A plain rewording went to the orchestrator: once the protocol spec is posted publicly, how long do we wait for outside comments before approving it and building on it?
+- **Blocks:** nothing now; E0.9 drafting continues. It sets when an E0.9 part may be approved.
+- **Options:**
+  - No fixed wait: approve once the agent checks pass; fix later comments as they come. Pro: fastest. Con: outside readers may not have looked.
+  - 2 weeks. Pro: a short window for outside readers. Con: small delay per part.
+  - 30 days. Pro: common for public security reviews. Con: about a month per part.
+- **Recommendation:** 2 weeks; the outside audit (H5) still comes before launch.
+- **Answered 2026-12-10T05:25:53Z (HAG-82):** the reworded question: "When the protocol spec (the rulebook for how Zaru’s cryptography works) is posted publicly, how long do we wait for outside comments before approving it and building on it?" Chosen:
+  > No fixed wait
+
+  Option detail: "approve once our checks pass; fix later comments as they come". Applied in D-048 and `CLAUDE.md` (merge policy).
+
 
 The owner gave these answers on the hive ASK board on 2026-12-09. Each is recorded word for word from the card, with the question as the card asked it where a card asked more than once, and with the ADR that records it. Where an answer chose an option, that option is quoted as the card showed it; text that comes from the entry and not from the card is labelled as entry text. Where an answer is free text, any reading of it is in the ADR under "How it is applied (agent reading, not owner words)".
 
