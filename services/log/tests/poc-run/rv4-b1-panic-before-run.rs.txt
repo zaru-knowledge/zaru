@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Review 4, B1, as the review wrote it: building the router checks a
+// stored record and panics. With POC_CONTROL the router is built in `main`
+// before `run`, the shape the fix refuses: std's own panic hook prints the
+// payload. Without it, `run` calls the builder after silencing the streams
+// and installing its panic hook: nothing is printed, and `run` exits 1.
+use std::process::ExitCode;
+
+use axum::Router;
+use zaru_log::Schema;
+
+fn routes() -> Router {
+    zaru_log::Event::info(leak::M::Started).emit();
+    let id = std::env::args().nth(1).unwrap_or_default();
+    assert!(id.is_empty(), "bad stored record {id}");
+    Router::new()
+}
+
+fn service() -> Schema {
+    Schema::new().messages::<leak::M>()
+}
+
+fn main() -> ExitCode {
+    if std::env::var_os("POC_CONTROL").is_some() {
+        let built = routes();
+        return zaru_service::run(move || built, service);
+    }
+    zaru_service::run(routes, service)
+}

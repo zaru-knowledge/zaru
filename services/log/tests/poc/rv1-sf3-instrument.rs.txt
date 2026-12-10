@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: unlinked crate `tracing`
+// Review 1, should-fix 3: instrument behind cfg_attr.
+#[cfg_attr(all(), tracing::instrument)]
+pub fn f(ip: &str) -> usize { ip.len() }

@@ -1,0 +1,30 @@
+[package]
+name = "zaru-log"
+version = "0.0.0"
+description = "Zaru's log crate (E0.4): typed log events, the only crate in the services workspace that depends on tracing."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "zaru_log"
+
+[dependencies]
+libc.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+# An audited crate: the workspace lints at "deny", not "forbid", so its
+# audited spots can allow one use each (tests/structure.rs lists them and
+# fails on any other). `unsafe_code` is at "deny" for two spots, the dup2
+# call of silence_std_streams and the setrlimit and prctl calls of
+# harden_process. Every other crate uses
+# `[lints] workspace = true`.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+disallowed_macros = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"

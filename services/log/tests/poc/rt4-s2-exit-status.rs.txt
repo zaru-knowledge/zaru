@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: disallowed method `std::process::exit`
+// Red team 4, S2: 8 bits of request data in the exit status, which systemd
+// and Kubernetes record. Only zaru_service::run ends a service.
+pub fn f(id: &str) {
+    let h = id.bytes().fold(0u8, u8::wrapping_add);
+    std::process::exit(i32::from(h));
+}

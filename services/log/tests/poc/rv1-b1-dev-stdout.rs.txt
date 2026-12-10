@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: disallowed method `std::fs::OpenOptions::open`
+// Review 1, B1: stdout opened as a file.
+pub fn f(ip: &str) {
+    use std::io::Write;
+    if let Ok(mut out) = std::fs::OpenOptions::new().write(true).open("/dev/stdout") {
+        let _ = writeln!(out, "{ip}");
+    }
+}

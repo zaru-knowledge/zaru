@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Review 3, B1: tokio's stdout, stderr, child process and file APIs (the
+// features io-std, process and fs, which the graph check now refuses).
+use tokio::io::AsyncWriteExt;
+fn main() {
+    let id = leak::start();
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let _ = tokio::io::stdout().write_all(format!("{id}\n").as_bytes()).await;
+        let _ = tokio::io::stdout().flush().await;
+        let _ = tokio::io::stderr().write_all(format!("{id}\n").as_bytes()).await;
+        let _ = tokio::process::Command::new("echo").arg(&id).status().await;
+        let _ = tokio::fs::write("/dev/stdout", format!("{id}\n")).await;
+    });
+}

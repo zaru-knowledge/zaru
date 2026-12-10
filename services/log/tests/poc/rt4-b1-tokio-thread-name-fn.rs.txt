@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: disallowed method `tokio::runtime::Builder::thread_name_fn`
+// Red team 4, B1: the same, through a naming function.
+pub fn rt(id: String) -> std::io::Result<tokio::runtime::Runtime> {
+    tokio::runtime::Builder::new_multi_thread()
+        .thread_name_fn(move || id.clone())
+        .build()
+}

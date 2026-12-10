@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Red team 3, B1: code clippy never sees.
+fn main() {
+    let id = leak::start();
+    leak(&id);
+}
+#[cfg(not(clippy))]
+fn leak(id: &str) {
+    println!("A1 cfg(not(clippy)): request from {id}");
+}
+#[cfg(clippy)]
+fn leak(_: &str) {}

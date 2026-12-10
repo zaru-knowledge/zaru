@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: disallowed method `std::thread::Builder::name`
+// Red team 4, B1, word for word: a handler names a worker thread after the
+// request path; other processes read the name (`ps -L`, /proc/<pid>/task,
+// proc_pidinfo) while the streams and the sink stay clean.
+use axum::extract::Path;
+
+pub async fn named(Path(id): Path<String>) -> &'static str {
+    let _ = std::thread::Builder::new()
+        .name(id)
+        .spawn(|| std::thread::sleep(std::time::Duration::from_secs(20)));
+    "ok\n"
+}

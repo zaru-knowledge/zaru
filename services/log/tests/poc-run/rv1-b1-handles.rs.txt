@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Review 1, B1: handles on stdout and stderr, renamed, locked, and a file
+// opened on /dev/stdout and /dev/stderr.
+use std::io::Write;
+use std::io::stderr as quiet;
+fn main() {
+    let id = leak::start();
+    let _ = writeln!(std::io::stdout().lock(), "{id}");
+    let _ = writeln!(quiet(), "{id}");
+    let _ = std::fs::write("/dev/stdout", format!("{id}\n"));
+    let _ = std::fs::write("/dev/stderr", format!("{id}\n"));
+    let _ = std::io::stdout().flush();
+}

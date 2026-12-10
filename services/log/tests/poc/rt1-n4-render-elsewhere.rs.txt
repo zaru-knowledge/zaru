@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// expect: method `render` is private
+// Red team 1, N4: the metrics text served by a route of the service.
+use std::sync::Arc;
+use zaru_service::metrics::Metrics;
+pub fn f(m: Arc<Metrics>) -> String {
+    m.render()
+}

@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Red team 3, B2: an imported main returning a Result.
+mod entry {
+    pub fn start() -> Result<(), String> {
+        let id = leak::start();
+        Err(format!("A5 imported main: {id}"))
+    }
+}
+use entry::start as main;
