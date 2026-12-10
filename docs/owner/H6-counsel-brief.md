@@ -38,7 +38,7 @@ Prepared 2026-12-09 by an agent. **This is not legal advice.** It collects the o
   - mobile builds through TestFlight and app stores (H3).
 - **Cryptography used** (D-005 to D-009):
   - SHAKE256 (FIPS 202);
-  - ML-KEM-1024 (FIPS 203) plus Classic McEliece (ISO-standardized June 2026, per D-007), joined by a SHAKE256 combiner the project specifies;
+  - ML-KEM-1024 (FIPS 203) plus HQC-5 (FIPS 207, not yet final; D-007 as changed on HAG-18, replacing Classic McEliece), joined by a SHAKE256 combiner the project specifies;
   - SLH-DSA (FIPS 205) and ML-DSA-87 (FIPS 204);
   - AES-256-GCM-SIV (RFC 8452) and Argon2id (RFC 9106);
   - STARK zero-knowledge proofs built on published research;

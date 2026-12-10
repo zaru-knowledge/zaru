@@ -16,6 +16,8 @@ ML-KEM-1024 is not touched by these attacks, so Zaru's key exchange is still lev
 
 **Technically.** Option (b) in §4: D-007 becomes ML-KEM-1024 + HQC-5 under the same SHAKE256 combiner and one hybrid algorithm id (D-044), with Classic McEliece kept as a registered but unbuilt algorithm id, as D-008 already does for ML-DSA-87. HQC-5 parameters are frozen at the FIPS 207 draft, not at the 2026-11-09 v5.1 specification. If FIPS 207 or a usable library is not ready by a gate the owner sets, the question comes back to the owner (§6, Q3); Zaru does not ship ML-KEM alone without an owner decision, because D-041 says "every renewal uses both families".
 
+*Note, 2026-12-10: on HAG-18 the owner chose "ML-KEM + HQC" (option detail "different math family; wait for its standard (expected 2027)"). D-007 gates the HQC half on the final FIPS 207, not on the draft this note proposes, and pins the hybrid id to the final parameter set. D-007 outranks this note.*
+
 ## 1. What the sources say
 
 ### 1.1 BSI notes of 29 September 2026 (read first-hand) [S1]
@@ -150,9 +152,9 @@ Each option is scored against: the floor (level 5 against the D-004 attacker, D-
 
 **Technical.**
 
-1. Change D-007 to "hybrid ML-KEM-1024 + HQC-5 (as in FIPS 207 once its initial public draft is published), joined by a SHAKE256 combiner over both shared secrets and ciphertexts", keep the rationale "Two unrelated math families (lattices, codes)", and record Classic McEliece as a registered, unbuilt algorithm id (as ML-DSA-87 is in D-008), so it can come back by signed policy if later analysis rehabilitates it (D-044).
+1. Change D-007 to "hybrid ML-KEM-1024 + HQC-5 (as in FIPS 207 once its initial public draft is published), joined by a SHAKE256 combiner over both shared secrets and ciphertexts", keep the rationale "Two unrelated math families (lattices, codes)", and record Classic McEliece as a registered, unbuilt algorithm id (as ML-DSA-87 is in D-008), so it can come back by signed policy if later analysis rehabilitates it (D-044). *(Superseded: D-007 gates on the final FIPS 207; see the note in the summary.)*
 2. Update D-041's limit wording to name HQC-5, and ADR-0036 / ADR-0007 / ADR-0079 where they cite "~1 MB" or the McEliece pick.
-3. E1.2: build the ML-KEM half and the combiner with known-answer tests on the ADR-0079 schedule; the HQC half waits for (i) the FIPS 207 draft, (ii) a library choice question to the owner (new dependency), with the ADR-0079 checks (constant-time evidence on phones, test vectors from the draft, maintenance).
+3. E1.2: build the ML-KEM half and the combiner with known-answer tests on the ADR-0079 schedule; the HQC half waits for (i) the FIPS 207 draft (superseded: the final FIPS 207, per D-007), (ii) a library choice question to the owner (new dependency), with the ADR-0079 checks (constant-time evidence on phones, test vectors from the draft, maintenance).
 4. E1.1 benchmarks: replace item 4 (McEliece) with HQC-5 on each phone.
 5. Re-check when BSI's TR-02102-1 revision appears (early 2027) and if a team response or a new cost paper appears.
 

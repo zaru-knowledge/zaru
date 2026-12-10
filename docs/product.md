@@ -109,7 +109,7 @@ No meter is designed yet. Zaru attributes no read, write or sign-in to a tenant 
 
 ## Compliance and legal
 
-- **FIPS 140-3.** HQC is not FIPS-approved until FIPS 207 is final (D-007 as changed on HAG-18; Classic McEliece, the earlier pick, isn't FIPS-approved either), so a FIPS mode would need an approved-only suite as a separate policy-list entry. That's post-MVP, and it's an explicit trade-off against D-007.
+- **FIPS 140-3.** HQC is not FIPS-approved until FIPS 207 is final (D-007 as changed on HAG-18; Classic McEliece, the earlier pick, isn't FIPS-approved either), so there is no FIPS mode before then. Any FIPS mode keeps both families (D-007, D-041): once FIPS 207 is final both halves are FIPS standards, and whether the hybrid is approved as built is checked against NIST SP 800-227 then. That's post-MVP.
 - **Export control.** Open-source encryption needs an EAR §742.15(b) notification before publication (an owner task, drafted by agents).
 - **Lawful access.** Zaru can hand over ciphertext and the little metadata it holds, but has no technical means to decrypt content or identify users. Legal review is needed per market before launch.
 

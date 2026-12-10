@@ -22,7 +22,7 @@ Record `00NN` restates decision `D-0NN`, with the decision and its reason copied
 | [0004](0004-threat-model-number-theory-breaker.md) | Threat model: the number-theory breaker | Accepted | D-004 |
 | [0005](0005-hashing.md) | Hashing: SHAKE256 | Accepted | D-005 |
 | [0006](0006-zero-knowledge-proofs.md) | Zero-knowledge proofs: Keccak-committed STARKs | Accepted | D-006 |
-| [0007](0007-hybrid-key-exchange.md) | Key exchange: hybrid ML-KEM-1024 + Classic McEliece | Accepted | D-007 |
+| [0007](0007-hybrid-key-exchange.md) | Key exchange: hybrid ML-KEM-1024 + Classic McEliece (dated note: D-007 changed to HQC-5 on HAG-18) | Accepted | D-007 |
 | [0008](0008-signatures.md) | Signatures: SLH-DSA-SHAKE-256s, ML-DSA-87 where size forces it | Accepted | D-008 |
 | [0009](0009-symmetric-encryption.md) | Symmetric encryption: AES-256-GCM-SIV | Accepted | D-009 |
 | [0010](0010-never-trust-tls.md) | Never trust TLS | Accepted | D-010 |
@@ -115,7 +115,7 @@ Each records an answer the owner gave to an entry in [owner-queue.md](../owner-q
 | [0076](0076-no-elliptic-curve-signatures-anywhere.md) | No elliptic-curve signatures anywhere in Zaru (changes ADR-0046 in part) | Accepted | PLAN-1 | 2026-12-09 |
 | [0077](0077-zero-knowledge-authorization-early.md) | Zero-knowledge authorization is to be got right early | Accepted | PLAN-2 | 2026-12-09 |
 | [0078](0078-no-web-release-until-signed-bundles.md) | No web release until signed bundles exist; ask the consultants about app delivery | Accepted | HAG-51 (ask 2) | 2026-12-09 |
-| [0079](0079-crypto-library-selection.md) | Cryptographic library selection and pinned versions | Accepted (owner 2026-12-09); KEM pins wait on H4-2 | E1.1 | 2026-12-09 |
+| [0079](0079-crypto-library-selection.md) | Cryptographic library selection and pinned versions | Accepted (owner 2026-12-09); H4-2 answered on HAG-18 (ML-KEM pin on or after 2026-12-23; HQC waits for final FIPS 207) | E1.1 | 2026-12-09 |
 | [0080](0080-stand-in-merge-gates.md) | Stand-in merge gates until CI, the regression app and the red-team harness exist | Accepted | HAG-7 | 2026-12-09 |
 
 ## ADRs the docs already call for

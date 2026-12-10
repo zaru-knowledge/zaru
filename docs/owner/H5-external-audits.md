@@ -28,7 +28,7 @@ Prepared 2026-12-09 by an agent from public pages (URLs inline). Nobody was cont
 | **X41 D-Sec** | Hash-based XMSS chain review, 2018: https://raw.githubusercontent.com/theQRL/audits/master/X41-theQRL-Review-2018-Final-Report.pdf ; QUIC libraries for OSTIF, 2025: https://www.x41-dsec.de/static/reports/X41-OSTIF-NG-2025-Audit-Report-Public.pdf | Yes: https://www.x41-dsec.de/references/ | https://www.x41-dsec.de/contact/ |
 | NCC Group Cryptography Services | PQ research (https://www.nccgroup.com/research/bat-a-fast-and-small-key-encapsulation-mechanism/); no public ML-KEM/ML-DSA audit report found | Yes: https://research.nccgroup.com/category/public-reports/ | https://www.nccgroup.com/contact-us/ |
 
-**Gap:** no public third-party audit of any OHTTP, Classic McEliece or SLH-DSA implementation was found. Whoever is chosen will be doing partly new work.
+**Gap:** no public third-party audit of any OHTTP, Classic McEliece or SLH-DSA implementation was found. Whoever is chosen will be doing partly new work. *Note, 2026-12-10: Classic McEliece is no longer built (D-007 as changed on HAG-18); no HQC-5 library is audited either (ADR-0079).*
 
 ## First message (ready to send; one per firm, fill the brackets)
 
@@ -40,7 +40,7 @@ Prepared 2026-12-09 by an agent from public pages (URLs inline). Nobody was cont
 >
 > Planned scope:
 > - [ZK firm: STARK circuits with Keccak/SHAKE256 commitments (membership with a SHAKE256-512 Merkle tree, revocation non-membership, rate-limit nullifiers), the verifier library, and soundness parameters set to at least 128 bits of proven soundness]
-> - [Crypto/protocol firm: a Rust crypto core wrapping ML-KEM-1024 + Classic McEliece (SHAKE256 combiner), SLH-DSA-SHAKE-256s, ML-DSA-87, AES-256-GCM-SIV and Argon2id; OHTTP with post-quantum HPKE; the protocol specification; and the identity, vault and PIR services]
+> - [Crypto/protocol firm: a Rust crypto core wrapping ML-KEM-1024 + HQC-5 (SHAKE256 combiner; D-007 as changed on HAG-18, Classic McEliece registered and not built), SLH-DSA-SHAKE-256s, ML-DSA-87, AES-256-GCM-SIV and Argon2id; OHTTP with post-quantum HPKE; the protocol specification; and the identity, vault and PIR services]
 >
 > The code is being written now; we expect it to be ready for audit around [date]. Could you tell me:
 > - your earliest available windows and how far ahead you book;
