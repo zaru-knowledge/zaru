@@ -120,6 +120,12 @@ def m11_file(path: bytes) -> bool:
 
 def m11_reason(path: bytes, old: tuple[str, str] | None, new: tuple[str, str] | None) -> str | None:
     """M11 for one path in one diff: why the change may not write it, or None."""
+    if any(b > 0x7F for b in path):
+        # Check 4 of PR #10: look-alike letters (U+017F, U+212A, fullwidth,
+        # zero-width joiners) can name a protected file on a case-folding
+        # checkout while a byte comparison misses it. Refuse the class:
+        # no path in a change may hold a non-ASCII byte, removals included.
+        return f"M11: the path {show(path)!r} holds a non-ASCII byte; non-ASCII paths are refused"
     if new is None:
         return None  # removing an entry is allowed
     if m11_file(path):
@@ -164,14 +170,23 @@ STAR_GATES = (
     "ProVerif models; spec published for outside comment)"
 )
 # Owner, HAG-82: "Yes, treat skill changes as high-risk". A change under this
-# folder (compared without regard to case, like the safe list) gets the star
-# gates whatever the plan says about the task.
-STAR_PATH_PREFIX = ".claude/skills/crypto-redteam/"
+# folder (compared without regard to ASCII case, like the safe list) gets the
+# star gates whatever the plan says about the task.
+STAR_PATH_PREFIX = b".claude/skills/crypto-redteam/"
 
 
-def star_paths(results: list[dict]) -> list[str]:
-    """Paths of the change that need the star gates on their own (HAG-82)."""
-    return [r["path"] for r in results if r["path"].casefold().startswith(STAR_PATH_PREFIX)]
+def star_paths(paths: list[bytes]) -> list[str]:
+    """Paths of the change that need the star gates on their own (HAG-82).
+
+    Works on the raw path bytes, never on show() output. Any path with a byte
+    outside printable ASCII fails closed: it needs the star gates, because a
+    look-alike letter may name the skill folder on a case-folding checkout.
+    """
+    out = []
+    for p in paths:
+        if any(not (0x20 <= b <= 0x7E) for b in p) or p.lower().startswith(STAR_PATH_PREFIX):
+            out.append(show(p))
+    return out
 
 
 class CheckError(Exception):
@@ -823,7 +838,7 @@ def check(repo: str, base: str, head: str, list_rev: str | None = None) -> dict:
         "warnings": warnings,
         "review_gates": REVIEW_GATES[grade],
         "star_gates": STAR_GATES,
-        "star_paths": star_paths(results),
+        "star_paths": star_paths(sorted(seen)),
     }
 
 

@@ -139,7 +139,10 @@ jobs:
       # of one (gitmod~1, gitatt~1). diff-tree -r lists no
       # folders (040000) and does not descend into a submodule, so a nested
       # submodule shows as its own 160000 line. Paths are only printed,
-      # never run. tools/test_protected_paths.py runs this script too.
+      # never run. Any path with a non-ASCII byte fails too, deletes included
+      # (check 4 of PR #10): with core.quotePath on, git writes such a byte as
+      # an octal escape from \\200 to \\377. tools/test_protected_paths.py runs
+      # this script too.
       - name: fail on any banned tree entry
         env:
           EVENT: ${{ github.event_name }}
@@ -162,7 +165,7 @@ jobs:
           out="$RUNNER_TEMP/banned-entries"
           : > "$out"
           for c in $(git rev-list "$(git merge-base "$base" "$head")..$head"); do
-            git diff-tree -r -m --root --no-renames --no-commit-id --raw "$c" |
+            git -c core.quotePath=true diff-tree -r -m --root --no-renames --no-commit-id --raw "$c" |
               awk -v c="$c" '
                 {
                   tab = index($0, "\t"); split(substr($0, 1, tab - 1), m, " ")
@@ -170,6 +173,7 @@ jobs:
                   sub(/^"/, "", name); sub(/"$/, "", name); sub(/.*\//, "", name)
                   name = tolower(name); sub(/[. ]+$/, "", name)
                 }
+                path ~ /\\[23][0-7][0-7]/ { print c "  non-ASCII  " path; next }
                 m[5] == "D" { next }
                 m[2] != "100644" && m[2] != "100755" { print c "  mode " m[2] "  " path; next }
                 name == ".gitmodules" || name == ".gitattributes" || name ~ /^(gitmod|gitatt)~[0-9]+$/ {
@@ -179,7 +183,7 @@ jobs:
           done
           if [ -s "$out" ]; then
             cat "$out"
-            echo "::error::this change writes a tree entry that is not a regular file or a folder (a symlink 120000, a submodule 160000 or any other git mode), or writes a .gitmodules or .gitattributes file. Only modes 100644, 100755 and 040000 are allowed; symlinks, submodules, .gitmodules and .gitattributes are banned in this repo (rule M11 in .github/protected-paths). Replace the entry with a regular file, or ask the owner for an exception (docs/owner-queue.md or an owner-needed issue) before merging."
+            echo "::error::this change writes a tree entry that is not a regular file or a folder (a symlink 120000, a submodule 160000 or any other git mode), or writes a .gitmodules or .gitattributes file, or touches a path with a non-ASCII byte. Only modes 100644, 100755 and 040000 are allowed; symlinks, submodules, .gitmodules and .gitattributes are banned in this repo (rule M11 in .github/protected-paths). Replace the entry with a regular file, or ask the owner for an exception (docs/owner-queue.md or an owner-needed issue) before merging."
             exit 1
           fi
           echo "no banned tree entry"
