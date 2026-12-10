@@ -8,6 +8,22 @@
 //! log line, and the guarantee lives in its types, not in a scan of the
 //! source:
 //!
+//! - **Nothing else can reach the log store (the runtime guarantee).** The
+//!   first thing a service's `main` does, through `zaru_service::run`, is
+//!   [`silence_std_streams`]: file descriptors 0, 1 and 2 are pointed at
+//!   `/dev/null` before the async runtime or any other code runs. So
+//!   `println!`, a panic message, an allocation-failure or stack-overflow
+//!   message, a thread name, a child process, a `Result` returned from
+//!   `main`, or anything else written to stdin, stdout or stderr goes
+//!   nowhere. This crate writes log lines to one dedicated sink, a Unix
+//!   stream socket named by `ZARU_LOG_SOCKET` ([`sink_from_env`]), and
+//!   nothing else in the workspace opens it.
+//! - **Every line matches a strict schema built only from catalog values.**
+//!   [`Schema::validate`] accepts a line only if it has exactly the shape
+//!   below and every value is an entry of a catalog the service declared
+//!   (or a configured listener port). The layer validates each line before
+//!   writing it, and the log collector runs the same check, so free text
+//!   cannot reach the log store even if code writes to the sink directly.
 //! - **Only this crate depends on `tracing`.** No other crate in the
 //!   services workspace has `tracing`, `log` or any other logging crate in
 //!   its dependency graph (checked over `cargo tree` by
@@ -17,12 +33,13 @@
 //! - **Events are typed.** An [`Event`] holds a message, a component, an
 //!   error kind and a route, each an entry of a [`Catalog`]: a closed set of
 //!   strings fixed at compile time (the entries are an associated `const`,
-//!   and a `const` cannot hold a value computed at run time). Its other
-//!   fields are a [`StatusClass`] (five values), a [`CountBucket`] (six
-//!   values) and a [`Port`] that only a bound listener can produce. There is
-//!   no field that takes a `&str`, a `String`, a number or anything
-//!   `Display`, so request data, an identifier or an address cannot be put
-//!   into an event.
+//!   and a `const` cannot hold a value computed at run time). `Catalog` is
+//!   sealed: only [`catalog!`] implements it (`tests/structure.rs` refuses a
+//!   hand-written impl). Its other fields are a [`StatusClass`] (five
+//!   values), a [`CountBucket`] (six values) and a [`Port`] that only a
+//!   configured listener can produce. There is no field that takes a
+//!   `&str`, a `String`, a number or anything `Display`, so request data,
+//!   an identifier or an address cannot be put into an event.
 //! - **Only events this crate emits are written.** [`Event::emit`] hands the
 //!   event to the layer through a private thread-local; the layer writes
 //!   only that event and never reads a `tracing` field. An event from any
@@ -34,7 +51,7 @@
 //! - **Panics write a fixed event,** with no payload and no location; this
 //!   crate owns the panic hook (clippy refuses `set_hook` elsewhere).
 //!
-//! What a line looks like:
+//! What a line looks like (the full grammar is at [`Schema::validate`]):
 //!
 //! ```text
 //! {"level":"info","message":"listening","component":"public","port":8080}
@@ -42,16 +59,19 @@
 //!
 //! Known limit: a service chooses which entry of a catalog to log, so code
 //! that picks entries from secret data (`if id & 1 == 1 { A } else { B }`)
-//! leaks a few bits per field: at most 5, since a catalog holds at most
-//! [`MAX_ENTRIES`] entries (a hand-written catalog with more is never
-//! written). Spread over many events that is still a channel; it needs
-//! deliberate misuse, and the review and red team of each service look for
-//! it.
+//! leaks bits. A catalog holds at most [`MAX_ENTRIES`] entries, so each of
+//! the four catalog fields carries at most 5 bits; with the status class
+//! (about 2.3 bits), the count bucket (about 2.6) and the port (one of the
+//! configured listeners, 1 bit for two), one event carries at most about
+//! 26 bits. Spread over a few events that is an identifier. It needs
+//! deliberate misuse in Zaru's own code, and the review and red team of
+//! each service look for it (ADR-0081).
 
 use std::cell::Cell;
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use tracing::Subscriber;
 use tracing_subscriber::Registry;
@@ -60,9 +80,18 @@ use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 /// The `tracing` target of the events this crate emits.
 const TARGET: &str = "zaru";
 
-/// Written in place of a catalog entry that fails [`entry_is_plain`] (only
-/// a hand-written `Catalog` impl can have one; [`catalog!`] refuses them).
+/// Written in place of a catalog entry that fails [`entry_is_plain`]
+/// ([`catalog!`] refuses them when the crate compiles, so this is never
+/// reached). Not in any [`Schema`], so the line is dropped, never written.
 const INVALID_ENTRY: &str = "invalid catalog entry";
+
+/// Not part of the API: the seal of [`Catalog`]. Only [`catalog!`] names
+/// it; `tests/structure.rs` refuses any other mention in the workspace.
+#[doc(hidden)]
+pub mod __private {
+    /// Implemented by [`catalog!`](crate::catalog) and nothing else.
+    pub trait Sealed {}
+}
 
 /// Longest catalog entry, in bytes.
 pub const MAX_ENTRY_LEN: usize = 64;
@@ -107,9 +136,10 @@ pub const fn entries_are_plain(entries: &[&str]) -> bool {
 }
 
 /// A closed set of strings fixed at compile time. Declare one with
-/// [`catalog!`]. `ENTRIES` is an associated `const`, so it cannot hold a
-/// value computed at run time (request data, an address, an identifier).
-pub trait Catalog: Copy + 'static {
+/// [`catalog!`], the only way to implement it (the trait is sealed).
+/// `ENTRIES` is an associated `const`, so it cannot hold a value computed
+/// at run time (request data, an address, an identifier).
+pub trait Catalog: __private::Sealed + Copy + 'static {
     /// The strings, one per value, in order.
     const ENTRIES: &'static [&'static str];
     /// The position of this value's string in [`Catalog::ENTRIES`].
@@ -176,6 +206,8 @@ macro_rules! catalog {
         $vis enum $name {
             $( $(#[$vmeta])* $variant ),+
         }
+
+        impl $crate::__private::Sealed for $name {}
 
         impl $crate::Catalog for $name {
             const ENTRIES: &'static [&'static str] = &[ $( $text ),+ ];
@@ -353,16 +385,259 @@ impl CountBucket {
     }
 }
 
-/// The port a listener of this process is bound to. Only a bound listener
-/// produces one, so a client's port (or any other number) cannot be logged
-/// as a port.
+/// The listener ports from the configuration, fixed by [`init`] (from its
+/// [`Schema`]) and never changed after.
+static CONFIGURED_PORTS: OnceLock<BTreeSet<u16>> = OnceLock::new();
+
+/// The port of one of this process's configured listeners. Only a listener
+/// bound to a port in the configured set (the [`Schema`] given to [`init`])
+/// produces one, so a client's port, a port bound from data, or any other
+/// number cannot be logged as a port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Port(u16);
 
 impl Port {
-    /// The local port of `listener`.
-    pub fn of_listener(listener: &tokio::net::TcpListener) -> std::io::Result<Self> {
-        Ok(Port(listener.local_addr()?.port()))
+    /// The local port of `listener`, if it is one of the configured listener
+    /// ports. `None` before [`init`], for an ephemeral port (configured as
+    /// 0) and for any port not in the configuration.
+    pub fn of_listener(listener: &tokio::net::TcpListener) -> Option<Self> {
+        let port = listener.local_addr().ok()?.port();
+        CONFIGURED_PORTS
+            .get()
+            .filter(|set| port != 0 && set.contains(&port))
+            .map(|_| Port(port))
+    }
+}
+
+/// The values a service's log lines may hold: the entries of the catalogs
+/// it declared and its configured listener ports. [`Schema::validate`]
+/// checks a line against them. The layer checks every line before writing
+/// it, and the log collector runs the same check on what reaches the sink,
+/// so a line that is not built from these values never reaches the store.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Schema {
+    messages: BTreeSet<&'static str>,
+    components: BTreeSet<&'static str>,
+    error_kinds: BTreeSet<&'static str>,
+    routes: BTreeSet<&'static str>,
+    ports: BTreeSet<u16>,
+}
+
+/// A line does not match the log schema.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SchemaError;
+
+impl Default for Schema {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn plain_entries<T: Catalog>() -> impl Iterator<Item = &'static str> {
+    T::ENTRIES
+        .iter()
+        .take(MAX_ENTRIES)
+        .copied()
+        .filter(|e| entry_is_plain(e))
+}
+
+impl Schema {
+    /// A schema holding this crate's own catalogs (the panic event) and
+    /// nothing else.
+    pub fn new() -> Self {
+        Self {
+            messages: BTreeSet::new(),
+            components: BTreeSet::new(),
+            error_kinds: BTreeSet::new(),
+            routes: BTreeSet::new(),
+            ports: BTreeSet::new(),
+        }
+        .messages::<own::LogMessage>()
+        .error_kinds::<own::LogErrorKind>()
+    }
+
+    /// Add the entries of a message catalog.
+    pub fn messages<T: MessageText>(mut self) -> Self {
+        self.messages.extend(plain_entries::<T>());
+        self
+    }
+
+    /// Add the entries of a component catalog.
+    pub fn components<T: ComponentName>(mut self) -> Self {
+        self.components.extend(plain_entries::<T>());
+        self
+    }
+
+    /// Add the entries of an error-kind catalog.
+    pub fn error_kinds<T: ErrorKindName>(mut self) -> Self {
+        self.error_kinds.extend(plain_entries::<T>());
+        self
+    }
+
+    /// Add the entries of a route table.
+    pub fn routes<T: RouteTemplate>(mut self) -> Self {
+        self.routes.extend(plain_entries::<T>());
+        self
+    }
+
+    /// Add a configured listener port. Port 0 (an ephemeral port) is never
+    /// added: its number is not known from the configuration.
+    pub fn port(mut self, port: u16) -> Self {
+        if port != 0 {
+            self.ports.insert(port);
+        }
+        self
+    }
+
+    /// Accept `line` (without its newline) only if it matches the schema
+    /// exactly:
+    ///
+    /// ```text
+    /// {"level":L,"message":M[,"component":C][,"error_kind":E][,"route":R]
+    ///  [,"status":S][,"count":N][,"port":P]}
+    /// ```
+    ///
+    /// on one line, with no spaces, the fields in that order, where `L` is
+    /// `"error"`, `"warn"`, `"info"` or `"debug"`; `M`, `C`, `E` and `R` are
+    /// JSON strings (only `\"` and `\\` escaped) whose value is an entry
+    /// of a message, component, error-kind or route catalog in this schema;
+    /// `S` is `"1xx"` to `"5xx"`; `N` is a count bucket label; and `P` is a
+    /// configured port in decimal, without leading zeros. Anything else,
+    /// free text included, is refused.
+    pub fn validate(&self, line: &str) -> Result<(), SchemaError> {
+        let mut p = LineParser {
+            s: line.as_bytes(),
+            i: 0,
+        };
+        p.literal("{\"level\":")?;
+        let level = p.string()?;
+        if !["error", "warn", "info", "debug"].contains(&level.as_str()) {
+            return Err(SchemaError);
+        }
+        p.literal(",\"message\":")?;
+        if !self.messages.contains(p.string()?.as_str()) {
+            return Err(SchemaError);
+        }
+        for (key, set) in [
+            (",\"component\":", &self.components),
+            (",\"error_kind\":", &self.error_kinds),
+            (",\"route\":", &self.routes),
+        ] {
+            if p.optional(key) && !set.contains(p.string()?.as_str()) {
+                return Err(SchemaError);
+            }
+        }
+        if p.optional(",\"status\":") {
+            let v = p.string()?;
+            if ![
+                StatusClass::Informational,
+                StatusClass::Success,
+                StatusClass::Redirection,
+                StatusClass::ClientError,
+                StatusClass::ServerError,
+            ]
+            .iter()
+            .any(|c| c.label() == v)
+            {
+                return Err(SchemaError);
+            }
+        }
+        if p.optional(",\"count\":") {
+            let v = p.string()?;
+            if ![
+                CountBucket::Zero,
+                CountBucket::One,
+                CountBucket::Few,
+                CountBucket::Tens,
+                CountBucket::Hundreds,
+                CountBucket::Many,
+            ]
+            .iter()
+            .any(|c| c.label() == v)
+            {
+                return Err(SchemaError);
+            }
+        }
+        if p.optional(",\"port\":") && !self.ports.contains(&p.port()?) {
+            return Err(SchemaError);
+        }
+        p.literal("}")?;
+        if p.i == p.s.len() {
+            Ok(())
+        } else {
+            Err(SchemaError)
+        }
+    }
+}
+
+/// A cursor over one log line, for [`Schema::validate`].
+struct LineParser<'a> {
+    s: &'a [u8],
+    i: usize,
+}
+
+impl LineParser<'_> {
+    fn literal(&mut self, lit: &str) -> Result<(), SchemaError> {
+        if self.optional(lit) {
+            Ok(())
+        } else {
+            Err(SchemaError)
+        }
+    }
+
+    fn optional(&mut self, lit: &str) -> bool {
+        let lit = lit.as_bytes();
+        if self.s[self.i..].starts_with(lit) {
+            self.i += lit.len();
+            true
+        } else {
+            false
+        }
+    }
+
+    /// A JSON string of printable ASCII in which only `"` and `\` are
+    /// escaped; its value must pass [`entry_is_plain`].
+    fn string(&mut self) -> Result<String, SchemaError> {
+        self.literal("\"")?;
+        let mut out = String::new();
+        loop {
+            let b = *self.s.get(self.i).ok_or(SchemaError)?;
+            self.i += 1;
+            match b {
+                b'"' => break,
+                b'\\' => {
+                    let e = *self.s.get(self.i).ok_or(SchemaError)?;
+                    self.i += 1;
+                    if e != b'"' && e != b'\\' {
+                        return Err(SchemaError);
+                    }
+                    out.push(char::from(e));
+                }
+                0x20..=0x7e => out.push(char::from(b)),
+                _ => return Err(SchemaError),
+            }
+        }
+        if entry_is_plain(&out) {
+            Ok(out)
+        } else {
+            Err(SchemaError)
+        }
+    }
+
+    /// A port: 1 to 5 decimal digits, no leading zero, at most 65535.
+    fn port(&mut self) -> Result<u16, SchemaError> {
+        let start = self.i;
+        while self.i < self.s.len() && self.s[self.i].is_ascii_digit() && self.i - start < 6 {
+            self.i += 1;
+        }
+        let digits = &self.s[start..self.i];
+        if digits.is_empty() || digits.len() > 5 || digits[0] == b'0' {
+            return Err(SchemaError);
+        }
+        std::str::from_utf8(digits)
+            .ok()
+            .and_then(|d| d.parse().ok())
+            .ok_or(SchemaError)
     }
 }
 
@@ -544,17 +819,30 @@ impl DropCounter {
 /// Where the layer writes. Shared so tests can read what was written.
 pub type SharedWriter = Arc<Mutex<dyn Write + Send>>;
 
-/// The log layer: writes events from [`Event::emit`] and drops the rest.
+/// The log layer: writes events from [`Event::emit`] that pass the schema,
+/// and drops the rest.
 pub struct SchemaLayer {
     writer: SharedWriter,
     drops: Arc<DropCounter>,
     max: MaxLevel,
+    schema: Schema,
 }
 
 impl SchemaLayer {
-    /// A layer that writes events at `max` and above to `writer`.
-    pub fn new(writer: SharedWriter, drops: Arc<DropCounter>, max: MaxLevel) -> Self {
-        Self { writer, drops, max }
+    /// A layer that writes events at `max` and above, each line checked
+    /// against `schema`, to `writer`.
+    pub fn new(
+        writer: SharedWriter,
+        drops: Arc<DropCounter>,
+        max: MaxLevel,
+        schema: Schema,
+    ) -> Self {
+        Self {
+            writer,
+            drops,
+            max,
+            schema,
+        }
     }
 }
 
@@ -572,6 +860,12 @@ impl<S: Subscriber> Layer<S> for SchemaLayer {
             return;
         }
         let line = ours.render();
+        // Belt and braces: the line was built from catalog values, but only
+        // a line the schema accepts is written.
+        if self.schema.validate(&line[..line.len() - 1]).is_err() {
+            self.drops.add();
+            return;
+        }
         if let Ok(mut w) = self.writer.lock() {
             // A failed write loses one log line; there is nowhere safe to
             // report it, so it is dropped.
@@ -586,28 +880,119 @@ pub fn with_layer<R>(layer: SchemaLayer, f: impl FnOnce() -> R) -> R {
     tracing::subscriber::with_default(Registry::default().with(layer), f)
 }
 
-/// A global log subscriber is already set.
+/// A global log subscriber, or the configured ports, are already set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InitError;
 
-/// Install the panic hook, then the log layer, writing to stdout, as the
-/// global subscriber. Call [`install_panic_hook`] first thing in `main`, so
-/// that a panic before this call writes nothing either.
-pub fn init(max: MaxLevel, drops: Arc<DropCounter>) -> Result<(), InitError> {
+/// Install the panic hook, fix the configured listener ports from `schema`,
+/// then install the log layer, writing lines that pass `schema` to `sink`,
+/// as the global subscriber. Call it once, after [`silence_std_streams`].
+pub fn init(
+    max: MaxLevel,
+    sink: SharedWriter,
+    schema: Schema,
+    drops: Arc<DropCounter>,
+) -> Result<(), InitError> {
     install_panic_hook();
-    tracing::subscriber::set_global_default(Registry::default().with(SchemaLayer::new(
-        log_stream(),
-        drops,
-        max,
-    )))
+    CONFIGURED_PORTS
+        .set(schema.ports.clone())
+        .map_err(|_| InitError)?;
+    tracing::subscriber::set_global_default(
+        Registry::default().with(SchemaLayer::new(sink, drops, max, schema)),
+    )
     .map_err(|_| InitError)
 }
 
-// Audited spot (log/tests/structure.rs): the one handle on stdout, the log
-// stream, in the services workspace.
-#[allow(clippy::disallowed_methods, clippy::disallowed_types)]
-fn log_stream() -> SharedWriter {
-    Arc::new(Mutex::new(std::io::stdout()))
+/// The environment variable that names the log sink: the path of a Unix
+/// stream socket the log collector listens on.
+pub const SINK_ENV: &str = "ZARU_LOG_SOCKET";
+
+/// The log sink could not be opened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SinkError {
+    /// `ZARU_LOG_SOCKET` is not set.
+    Unset,
+    /// The socket could not be connected.
+    Connect,
+}
+
+/// Connect to the sink named by `ZARU_LOG_SOCKET`. Unset is an error: a
+/// service must not start without the place its logs go (with `ZARU_LOG`
+/// at `off`, the service needs no sink: see [`MaxLevel`]).
+pub fn sink_from_env() -> Result<SharedWriter, SinkError> {
+    let path = std::env::var_os(SINK_ENV).ok_or(SinkError::Unset)?;
+    connect_sink(std::path::Path::new(&path)).map_err(|_| SinkError::Connect)
+}
+
+/// A sink that drops every line, for a service run with `ZARU_LOG=off`.
+pub fn no_sink() -> SharedWriter {
+    Arc::new(Mutex::new(std::io::sink()))
+}
+
+/// Connect to the log sink at `path`: a Unix stream socket, one line per
+/// event. The read half is shut: the sink only receives. A write that
+/// blocks for more than a second fails, and that line is lost.
+#[cfg(unix)]
+pub fn connect_sink(path: &std::path::Path) -> std::io::Result<SharedWriter> {
+    let stream = std::os::unix::net::UnixStream::connect(path)?;
+    stream.set_write_timeout(Some(std::time::Duration::from_secs(1)))?;
+    stream.shutdown(std::net::Shutdown::Read)?;
+    Ok(Arc::new(Mutex::new(stream)))
+}
+
+/// Connect to the log sink at `path`: services run only on Unix.
+#[cfg(not(unix))]
+pub fn connect_sink(_path: &std::path::Path) -> std::io::Result<SharedWriter> {
+    Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
+}
+
+/// The standard streams could not be pointed at `/dev/null`. The service
+/// must not start.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SilenceError;
+
+/// Point file descriptors 0, 1 and 2 at `/dev/null`, so that anything
+/// written to stdin, stdout or stderr from here on, by any code in the
+/// process or by a child process, goes nowhere. `zaru_service::run` calls
+/// it first, before the runtime or any other code runs.
+// Audited spot (log/tests/structure.rs): the one file this crate opens.
+#[cfg(unix)]
+#[allow(clippy::disallowed_methods)]
+pub fn silence_std_streams() -> Result<(), SilenceError> {
+    use std::os::fd::AsRawFd;
+    let null = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open("/dev/null")
+        .map_err(|_| SilenceError)?;
+    for fd in 0..=2 {
+        if !point_fd_at(null.as_raw_fd(), fd) {
+            return Err(SilenceError);
+        }
+    }
+    Ok(())
+}
+
+/// Services run only on Unix: elsewhere the streams cannot be silenced, so
+/// the service does not start.
+#[cfg(not(unix))]
+pub fn silence_std_streams() -> Result<(), SilenceError> {
+    Err(SilenceError)
+}
+
+/// `dup2(from, to)`: make `to` refer to the file `from` refers to. Whether
+/// it worked.
+// Audited spot (log/tests/structure.rs): the one `unsafe` block in the
+// services workspace.
+#[cfg(unix)]
+#[allow(unsafe_code)]
+fn point_fd_at(from: std::os::fd::RawFd, to: std::os::fd::RawFd) -> bool {
+    // SAFETY: `from` is a descriptor this function's caller owns and keeps
+    // open for the call. `dup2` atomically replaces `to` (0, 1 or 2) with a
+    // copy of it. std's stdin, stdout and stderr handles refer to those
+    // numbers, not to the files, so they stay valid and now reach
+    // `/dev/null`; no Rust object owns 0 to 2 in a way the swap breaks.
+    unsafe { libc::dup2(from, to) == to }
 }
 
 /// Replace the panic hook with one that logs a fixed event: no payload and

@@ -10,15 +10,18 @@ publish.workspace = true
 name = "zaru_log"
 
 [dependencies]
+libc.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
 # An audited crate: the workspace lints at "deny", not "forbid", so its
 # audited spots can allow one use each (tests/structure.rs lists them and
-# fails on any other). Every other crate uses `[lints] workspace = true`.
+# fails on any other). `unsafe_code` is at "deny" for one spot, the dup2
+# call of silence_std_streams. Every other crate uses
+# `[lints] workspace = true`.
 [lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 
 [lints.clippy]
 disallowed_macros = "deny"

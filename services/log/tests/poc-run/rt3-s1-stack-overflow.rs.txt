@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Red team 3, S1: a thread named from data overflows its stack; std prints
+// its name, past the panic hook.
+fn deep(n: u64) -> u64 {
+    let pad = std::hint::black_box([n; 512]);
+    deep(pad[0] + 1) + pad[511]
+}
+fn main() {
+    let id = leak::start();
+    let t = std::thread::Builder::new()
+        .name(format!("A4 stack overflow, {id}"))
+        .stack_size(64 * 1024)
+        .spawn(|| deep(0))
+        .unwrap();
+    let _ = t.join();
+}

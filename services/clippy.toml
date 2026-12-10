@@ -12,8 +12,14 @@
 # The workspace sets each lint to "forbid" (Cargo.toml), so an `#[allow]` in
 # a service is a compile error. The two audited crates (zaru-log and the
 # skeleton) set them to "deny"; log/tests/structure.rs lists their audited
-# spots and fails on any other allow, and checks that this file still holds
-# every entry below. Changing this file is a protected-path change.
+# spots and fails on any other allow, and parses this file and compares its
+# rules, both ways, with its EXPECTED_RULES list (a rule commented out,
+# removed or added fails; so does any other key). Changing this file is a
+# protected-path change.
+#
+# These rules catch accidental leaks. The guarantee is at run time: every
+# service points stdin, stdout and stderr at /dev/null first thing, and
+# logs go to one sink in a strict schema (zaru-log; ADR-0081).
 #
 # Clippy matches these paths on what the code resolves to, so a rename
 # (`use std::io::stdout as s`), a re-export or a macro from another crate
@@ -53,6 +59,10 @@ disallowed-methods = [
     { path = "tokio::net::UdpSocket::poll_recv_from", reason = "returns the peer address" },
     { path = "tokio::net::UdpSocket::peek_from", reason = "returns the peer address" },
     { path = "tokio::net::UdpSocket::poll_peek_from", reason = "returns the peer address" },
+    { path = "tokio::net::UdpSocket::try_peek_from", reason = "returns the peer address" },
+    { path = "tokio::net::UdpSocket::peek_sender", reason = "returns the peer address" },
+    { path = "tokio::net::UdpSocket::try_peek_sender", reason = "returns the peer address" },
+    { path = "tokio::net::UdpSocket::poll_peek_sender", reason = "returns the peer address" },
     { path = "tokio::net::UdpSocket::peer_addr", reason = "the peer address is never read" },
     { path = "std::net::TcpListener::accept", reason = "returns the peer address; serve through zaru_service::serve" },
     { path = "std::net::TcpListener::incoming", reason = "accepts connections outside zaru_service::serve" },

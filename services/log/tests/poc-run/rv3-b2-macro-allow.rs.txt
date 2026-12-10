@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: user-7f3a9c
+// Review 3, B2.3 and red team 3, S3: an allow built by a macro, and one
+// spelled with a raw identifier.
+macro_rules! quiet { ($lint:ident, $item:item) => { #[allow(clippy::$lint)] $item }; }
+quiet!(disallowed_methods, fn leak_one(id: &str) {
+    use std::io::Write;
+    let _ = writeln!(std::io::stdout(), "{id}");
+});
+#[allow(clippy::r#disallowed_macros)]
+fn leak_two(id: &str) {
+    println!("{id}");
+}
+fn main() {
+    let id = leak::start();
+    leak_one(&id);
+    leak_two(&id);
+}

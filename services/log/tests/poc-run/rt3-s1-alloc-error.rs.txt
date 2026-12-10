@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// marker: 8338076
+// Red team 3, S1: std's allocation-failure message carries any usize
+// (0x7f3a9c = 8338076), past the panic hook, then aborts.
+fn main() {
+    let _ = leak::start();
+    let secret = 0x7f_3a9c;
+    std::alloc::handle_alloc_error(std::alloc::Layout::from_size_align(secret, 1).unwrap());
+}

@@ -6,7 +6,7 @@ use std::io::Write;
 use std::sync::{Arc, Mutex};
 
 use zaru_log::{
-    CountBucket, DropCounter, Event, MaxLevel, Port, RouteTemplate, SchemaLayer, SharedWriter,
+    CountBucket, DropCounter, Event, MaxLevel, RouteTemplate, Schema, SchemaLayer, SharedWriter,
     StatusClass, with_layer,
 };
 
@@ -48,12 +48,28 @@ impl Write for Buf {
     }
 }
 
+zaru_log::catalog! {
+    enum Other: MessageText {
+        NotDeclared => "not in the schema",
+    }
+}
+
+/// The schema of this test "service": every catalog above but `Other`.
+fn schema() -> Schema {
+    Schema::new()
+        .messages::<Msg>()
+        .components::<Comp>()
+        .error_kinds::<Kind>()
+        .routes::<Route>()
+        .port(8080)
+}
+
 /// Run `f` under the layer; return the lines written and the drop count.
 fn capture(max: MaxLevel, f: impl FnOnce()) -> (Vec<String>, u64) {
     let buf = Buf::default();
     let writer: SharedWriter = Arc::new(Mutex::new(buf.clone()));
     let drops = Arc::new(DropCounter::default());
-    with_layer(SchemaLayer::new(writer, drops.clone(), max), f);
+    with_layer(SchemaLayer::new(writer, drops.clone(), max, schema()), f);
     let text = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
     (text.lines().map(str::to_owned).collect(), drops.total())
 }
@@ -79,21 +95,77 @@ fn a_typed_event_is_written_in_the_fixed_shape() {
     assert_eq!(drops, 0);
 }
 
-#[tokio::test]
-async fn a_port_comes_from_a_bound_listener() {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let (lines, _) = capture(MaxLevel::Info, || {
+#[test]
+fn every_line_written_passes_the_schema() {
+    let (lines, _) = capture(MaxLevel::Debug, || {
         Event::info(Msg::Listening)
-            .port(Port::of_listener(&listener).unwrap())
+            .component(Comp::Public)
+            .error_kind(Kind::Io)
+            .route(Route::Record)
+            .status(StatusClass::of(500))
+            .count(CountBucket::of(3))
             .emit();
+        Event::debug(Msg::Stored).emit();
     });
+    assert_eq!(lines.len(), 2);
+    for line in &lines {
+        assert_eq!(schema().validate(line), Ok(()), "{line}");
+    }
+}
+
+#[test]
+fn an_event_from_an_undeclared_catalog_is_dropped() {
+    let (lines, drops) = capture(MaxLevel::Info, || {
+        Event::info(Other::NotDeclared).emit();
+    });
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(drops, 1);
+}
+
+#[test]
+fn the_schema_refuses_free_text_and_anything_out_of_shape() {
+    let s = schema();
+    let good = r#"{"level":"info","message":"listening","component":"public","port":8080}"#;
+    assert_eq!(s.validate(good), Ok(()));
     assert_eq!(
-        lines,
-        [format!(
-            r#"{{"level":"info","message":"listening","port":{port}}}"#
-        )]
+        s.validate(r#"{"level":"error","message":"a thread panicked","error_kind":"panic"}"#),
+        Ok(())
     );
+    assert_eq!(
+        s.validate(r#"{"level":"error","message":"record \"stored\"","route":"/v1/records/{addr}","status":"4xx","count":"1000+"}"#),
+        Ok(())
+    );
+    for bad in [
+        // Free text, wherever it is put.
+        "user-7f3a9c",
+        "A1 cfg(not(clippy)): request from user-7f3a9c",
+        r#"{"level":"info","message":"user-7f3a9c"}"#,
+        r#"{"level":"info","message":"listening","component":"user-7f3a9c"}"#,
+        r#"{"level":"info","message":"listening","route":"/v1/records/user-7f3a9c"}"#,
+        r#"{"level":"info","message":"listening","user":"user-7f3a9c"}"#,
+        r#"{"level":"info","message":"listening"} user-7f3a9c"#,
+        r#"{"level":"info","message":"listening"}{"level":"info","message":"user-7f3a9c"}"#,
+        // An entry of another field's catalog.
+        r#"{"level":"info","message":"public"}"#,
+        // A number where a bucket or class goes; a port not configured.
+        r#"{"level":"info","message":"listening","count":"8338076"}"#,
+        r#"{"level":"info","message":"listening","status":"404"}"#,
+        r#"{"level":"info","message":"listening","port":7000}"#,
+        r#"{"level":"info","message":"listening","port":08080}"#,
+        r#"{"level":"info","message":"listening","port":"8080"}"#,
+        // Shape: order, spacing, levels, escapes, duplicates.
+        r#"{"message":"listening","level":"info"}"#,
+        r#"{"level":"info", "message":"listening"}"#,
+        r#"{"level":"trace","message":"listening"}"#,
+        r#"{"level":"info","message":"listen\u0069ng"}"#,
+        r#"{"level":"info","message":"listening","component":"public","component":"public"}"#,
+        r#"{"level":"info","message":"listening"}"#.trim_end_matches('}'),
+        "",
+    ] {
+        assert_eq!(s.validate(bad), Err(zaru_log::SchemaError), "{bad}");
+    }
+    // A newline is not part of a line.
+    assert!(s.validate(&format!("{good}\n")).is_err());
 }
 
 #[test]
@@ -143,32 +215,6 @@ fn levels_parse_strictly() {
 #[test]
 fn route_templates_build_the_router() {
     assert_eq!(Route::Record.template(), "/v1/records/{addr}");
-}
-
-/// A hand-written catalog whose entry is not plain: the entry is replaced,
-/// never written.
-#[derive(Clone, Copy)]
-struct Bad;
-
-impl zaru_log::Catalog for Bad {
-    const ENTRIES: &'static [&'static str] = &["line\nbreak"];
-    fn index(self) -> usize {
-        0
-    }
-}
-
-impl zaru_log::MessageText for Bad {}
-impl zaru_log::ComponentName for Bad {}
-
-#[test]
-fn an_entry_that_is_not_plain_is_never_written() {
-    let (lines, _) = capture(MaxLevel::Info, || {
-        Event::info(Bad).component(Bad).emit();
-    });
-    assert_eq!(
-        lines,
-        [r#"{"level":"info","message":"invalid catalog entry"}"#]
-    );
 }
 
 #[test]

@@ -16,7 +16,11 @@
 //! - serving through [`net::PrivateListener`], which drops the peer address
 //!   and bounds idle connections and the connection count;
 //! - logging through the `zaru-log` crate, whose events are typed: no free
-//!   text, no identifiers. This crate does not depend on `tracing`.
+//!   text, no identifiers. This crate does not depend on `tracing`;
+//! - the runtime guarantee: [`run`] first points stdin, stdout and stderr at
+//!   `/dev/null`, so nothing written there reaches a log; log lines go to
+//!   the sink `ZARU_LOG_SOCKET` names, each checked against the service's
+//!   [`Schema`].
 //!
 //! The server must never learn identities or IP addresses: nothing here
 //! reads the peer address, and clippy refuses code in the services
@@ -36,7 +40,7 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use zaru_log::{Event, MaxLevel, Port, RouteTemplate};
+use zaru_log::{Event, MaxLevel, Port, RouteTemplate, Schema};
 
 use crate::metrics::{Metrics, UNMATCHED_ROUTE};
 use crate::net::{Limits, PrivateListener};
@@ -251,6 +255,17 @@ pub struct Config {
     pub limits: Limits,
 }
 
+impl Default for Config {
+    /// Loopback on the default ports.
+    fn default() -> Self {
+        Self {
+            listen: SocketAddr::from(([127, 0, 0, 1], 8080)),
+            admin_listen: SocketAddr::from(([127, 0, 0, 1], 9090)),
+            limits: Limits::default(),
+        }
+    }
+}
+
 impl Config {
     /// Read the configuration from the environment.
     pub fn from_env() -> Result<Self, String> {
@@ -279,14 +294,18 @@ fn addr_from_env(name: &str, default: &str) -> Result<SocketAddr, String> {
 pub async fn serve(config: Config, public: Router, admin: AdminRouter) -> std::io::Result<()> {
     let public_listener = tokio::net::TcpListener::bind(config.listen).await?;
     let admin_listener = tokio::net::TcpListener::bind(config.admin_listen).await?;
-    Event::info(SkeletonMessage::Listening)
-        .component(SkeletonComponent::Public)
-        .port(Port::of_listener(&public_listener)?)
+    // The port only when it is a configured one (not an ephemeral port).
+    for (component, listener) in [
+        (SkeletonComponent::Public, &public_listener),
+        (SkeletonComponent::Admin, &admin_listener),
+    ] {
+        let event = Event::info(SkeletonMessage::Listening).component(component);
+        match Port::of_listener(listener) {
+            Some(port) => event.port(port),
+            None => event,
+        }
         .emit();
-    Event::info(SkeletonMessage::Listening)
-        .component(SkeletonComponent::Admin)
-        .port(Port::of_listener(&admin_listener)?)
-        .emit();
+    }
     if !config.admin_listen.ip().is_loopback() {
         // Allowed (a container must widen it), but only the platform may
         // reach it: say so in the log (red team 1, N3).
@@ -311,21 +330,57 @@ pub async fn serve(config: Config, public: Router, admin: AdminRouter) -> std::i
     Ok(())
 }
 
-/// A service's whole `main`: install the panic hook first, read `ZARU_LOG`,
-/// start logging, read the configuration, then serve `routes` on the public
-/// listener and the metrics on the admin listener. Returns the exit code;
-/// failures before logging starts exit with a code and print nothing.
-pub fn run(routes: Router) -> ExitCode {
-    // First: a panic from here on writes no payload.
+/// The log schema of a service: the skeleton's own catalogs, the configured
+/// listener ports, and `service`, which holds the service's own catalogs
+/// (`Schema::new().messages::<MyMessage>()...`). The log collector checks
+/// what reaches the sink against the same schema.
+pub fn schema(config: &Config, service: Schema) -> Schema {
+    service
+        .messages::<SkeletonMessage>()
+        .components::<SkeletonComponent>()
+        .error_kinds::<SkeletonError>()
+        .routes::<SkeletonRoute>()
+        .port(config.listen.port())
+        .port(config.admin_listen.port())
+}
+
+/// A service's whole `main`: point stdin, stdout and stderr at `/dev/null`
+/// first, before anything else runs, then install the panic hook, read
+/// `ZARU_LOG` and the configuration, connect the log sink
+/// (`ZARU_LOG_SOCKET`), start logging with the schema of [`schema`], and
+/// serve `routes` on the public listener and the metrics on the admin
+/// listener. `service` holds the service's own log catalogs. Returns the
+/// exit code; failures before logging starts exit with code 2 and print
+/// nothing (there is nowhere to print).
+pub fn run(routes: Router, service: Schema) -> ExitCode {
+    // First, before the runtime or any other code: nothing written to the
+    // standard streams from here on, by any code, reaches a log.
+    if zaru_log::silence_std_streams().is_err() {
+        return ExitCode::from(2);
+    }
+    // A panic from here on writes no payload.
     zaru_log::install_panic_hook();
     let Ok(level) = MaxLevel::from_env() else {
         return ExitCode::from(2);
     };
+    let config = Config::from_env();
+    let sink = if level == MaxLevel::Off {
+        zaru_log::no_sink()
+    } else {
+        match zaru_log::sink_from_env() {
+            Ok(sink) => sink,
+            Err(_) => return ExitCode::from(2),
+        }
+    };
+    let schema = match &config {
+        Ok(config) => schema(config, service),
+        Err(_) => schema(&Config::default(), service),
+    };
     let metrics = Arc::new(Metrics::default());
-    if zaru_log::init(level, metrics.log_drop_counter()).is_err() {
+    if zaru_log::init(level, sink, schema, metrics.log_drop_counter()).is_err() {
         return ExitCode::from(2);
     }
-    let Ok(config) = Config::from_env() else {
+    let Ok(config) = config else {
         Event::error(SkeletonMessage::InvalidConfig)
             .error_kind(SkeletonError::Config)
             .emit();
