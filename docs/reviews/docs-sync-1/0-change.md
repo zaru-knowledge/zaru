@@ -90,7 +90,14 @@ These are asked on card HAG-77; **the card's wording rules**, and it is copied h
 - **DS-5.** "**DS-5. SLH-DSA-only log checkers may need recruiting or funding.**" Options: "Draft an outreach and funding pack (H10) now; spend nothing until you approve"; "Wait until M4 is near". Recommended: the first.
 - **DS-6.** "**DS-6. Confirm the default limit (4) in D-003:** by default, the app that embeds Zaru can read its own users` keys and decrypted data in that app (never other apps); stronger custody (security chip, separate Zaru app) is a developer option. Read from your HAG-63 answer "seems to be a developer optional feature, so both are good"." Options: "Correct"; "Change it" ("Say how"). Recommended: the first.
 
-No answers had arrived on HAG-77 when fix 1 started.
+No answers had arrived on HAG-77 when fix 1 started. Answers since then, quoted from the card's humanQA and applied in [3-ds-answers.md](3-ds-answers.md):
+
+- DS-3: "Chip mode in M3; Zaru app after M4, once research sizes it and answers your questions about it"
+- DS-4: "One combined number; developer chooses whether apps check it"
+- DS-5: "Wait until M4 is near"
+- DS-6: "Correct"
+
+DS-1 and DS-2 are still open.
 
 ## 6. Threat note
 

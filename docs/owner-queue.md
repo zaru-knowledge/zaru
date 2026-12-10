@@ -1745,7 +1745,7 @@ The owner gave these answers on the hive ASK board on 2026-12-09. Each is record
 
   > Yes, test it
 
-- **Effect:** Proposed D-003 (4) and D-046; plan rows E3.6 to E3.8. Where the Zaru app sits (MVP or later) is owner question DS-3.
+- **Effect:** Proposed D-003 (4) and D-046; plan rows E3.6 to E3.8. HAG-77 DS-3: "Chip mode in M3; Zaru app after M4, once research sizes it and answers your questions about it" (E3.7 in M3; E3.8 after M4). HAG-77 DS-6 confirmed the wording of D-003 (4): "Correct".
 
 ### E0.6-35 — How does a strict-mode client learn its backend's key?
 
