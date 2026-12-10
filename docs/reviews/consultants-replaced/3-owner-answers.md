@@ -10,4 +10,6 @@
 
 The card summary of the approved wording said formal proofs come "before the spec is approved"; the approved text says the E10.1 models gate acceptance of the E0.9 ADRs and of anything built on them. The approved text is kept.
 
-**Rows awaiting owner wording approval:** none.
+**Second commit (comment period):** the owner answered the reworded question "No fixed wait" (2026-12-10T05:25:53Z; option detail "approve once our checks pass; fix later comments as they come"). D-048 gains that sentence, quoting the option detail; `CLAUDE.md` merge policy says "with no fixed wait (HAG-82)"; HAG82-1 moves to "Answered" in `docs/owner-queue.md`.
+
+**Rows awaiting owner wording approval:** none. The comment-period sentence in D-048 is the owner's chosen option detail, word for word.
