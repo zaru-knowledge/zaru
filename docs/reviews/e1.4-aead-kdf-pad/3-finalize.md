@@ -30,6 +30,10 @@ Source for every answer: hive card HAG-81, `humanQA`, quoted word for word.
 
 "Agent default" markers on the approved Argon2id bounds (`core/zaru/src/kdf.rs`) now read "interim bound approved by the owner". The "pending the owner's answer" notes in `pad.rs` and `kdf.rs` and the "listed for owner approval" note in `Cargo.toml` are replaced by the answers.
 
+## History and the secret scan: PR #17 replaces #9
+
+The secret scan checks every commit from the base to the head, and every commit of PR #9 (and a merge of `main` into it) adds the upper-case `.rsp` names and `vectors/README.md`. Running `tools/git-hooks/pre-commit --range origin/main <tip>` on the finished branch failed on those old commits (11 commits checked, all the findings file-name findings), and the pre-push hook refuses the same commits. A rename on top cannot fix that, and the brief forbids a force push. So the finished tree (`688ea77`, local only, never pushed) is one commit on `main` in the new branch `e1.4-aead-kdf-pad-2` (PR #17), with the same tree; the commit message lists the squashed commits. The same range check on it: 1 commit, clean. `e1.4-aead-kdf-pad` and PR #9 are left as they were (tip `db183b1`); close #9 when #17 merges.
+
 ## Points for the integrator
 
 - **D-049, not D-048.** The next free number on `main` is D-048, but open PR #10 (`consultants-replaced`) already uses D-048. The row says it is an owner answer; the words beyond "Add the key fingerprint" and its option detail (own KDF label, constant-time check before decrypting) come from the entry's recommended option and are marked as agent-written in the row.
