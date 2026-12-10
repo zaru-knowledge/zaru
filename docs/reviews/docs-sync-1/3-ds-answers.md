@@ -1,4 +1,3 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
 # Docs sync 1: owner answers DS-1 to DS-6 (card HAG-77)
 
 Quotes are copied by script from the card's humanQA. Every D-entry stays PROPOSED; these answers settle wording or placement inside the batch, they approve no row.
