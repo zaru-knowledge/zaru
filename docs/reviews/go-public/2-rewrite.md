@@ -106,4 +106,4 @@ These files cite ids that the rewrite changed. They are left as written; resolve
 
 ## Status
 
-Not pushed. Merged pull request #1 (head branch `e0.2-ci`) keeps GitHub's read-only ref `refs/pull/1/head` at the old commit `259f2f1`, whose tree still holds both files with the old path. Only GitHub can remove that ref, so a force-push alone would leave the old text readable once the repo is public. The owner decides the next step (HAG-76).
+Pushed to a recreated repo. On HAG-76 the owner chose to delete and recreate the GitHub repo `zaru-knowledge/zaru` with the clean history. The old repo, with merged pull request #1 and its read-only ref `refs/pull/1/head` at the old commit `259f2f1`, was deleted. A new SHA-256 repo of the same name was created with the recorded settings, and only the rewritten `main` (tip `86d9df7`, plus this status commit) was pushed to it. Branch `e0.2-ci` and pull request #1 were not carried over.
