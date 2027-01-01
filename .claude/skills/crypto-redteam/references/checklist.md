@@ -324,13 +324,17 @@ configuration that can reach production? For a single-KEM id:
   in code, whatever a policy list or a peer says (D-007 "production refuses
   it"). Ask for a negative test: a production client, server and gateway
   each reject a handshake and an envelope carrying the test id.
-- **Test builds.** Until FIPS 207 is final, a development or beta build
-  (scope of public betas: owner question pending on HAG-18) may use
-  ML-KEM-1024 alone, clearly marked (D-007). "Clearly marked" means its own
-  suite id, carried and authenticated as in 11.1; reusing the hybrid id is
-  also a finding under 3.1. It still needs its own key-derivation label, and
+- **Test builds.** Until FIPS 207 is final, a development or beta build,
+  public betas included, may use ML-KEM-1024 alone, clearly marked (D-007).
+  "Clearly marked" means its own suite id, carried and authenticated as in
+  11.1; reusing the hybrid id is also a finding under 3.1. It still needs its
+  own key-derivation label, and
   no ML-KEM key pair or data sealed under the test id may be reused in, or
   carried into, hybrid or production use.
+- **Public betas** (D-007, contained): a beta that reaches real users is a
+  finding if it is not labelled to them as using one key exchange, if it
+  shares any key with production, or if it has no path that re-protects its
+  data with the full ML-KEM + HQC pair when HQC ships.
 - **Still a finding in any build:** a single-KEM id that is not marked as
   above; a negotiation in which a peer that offers the hybrid can end on the
   test id (11.3); a policy list naming the test id that is signed by a key
